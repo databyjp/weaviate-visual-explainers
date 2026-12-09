@@ -130,7 +130,7 @@ svg.wires text{fill:var(--fg2);font:550 13.5px var(--mono)}
 /* filter tree */
 .node{padding:10px 14px;border-radius:10px;background:var(--paper);color:var(--ink);font:600 14.5px var(--mono);white-space:nowrap;box-shadow:0 12px 24px -12px #000c}
 .node.root{background:var(--amber);color:var(--ink)}
-.reqpanel .cl{font:12px/1.42 var(--mono)}
+.reqpanel .cl{font:13px/1.5 var(--mono)}
 
 /* tiles + bars */
 .tile{width:214px;height:64px;border-radius:11px;background:var(--paper);color:var(--ink);padding:9px 12px;box-shadow:0 12px 24px -14px #000c;transition:opacity .6s,filter .6s,transform .6s var(--ease),box-shadow .4s}
@@ -237,27 +237,6 @@ svg.wires text{fill:var(--fg2);font:550 13.5px var(--mono)}
   <div class="a note" style="left:50px;top:560px;width:1100px;text-align:center" data-in="1">The catalog is illustrative. Every request and reply is captured from the real Python client talking to a local fixture server.</div>
 </section>
 
-<!-- NOTES · INTRO -->
-<section class="scene" data-id="notes-intro">
-  <div class="a card" style="left:50px;top:50px;width:560px;height:420px" data-hl="1">
-    <div class="label" style="color:var(--ana-ink)">multi-tenant collection</div><h3 style="font-size:1.7rem">Second Brain</h3>
-    <div class="sub">A personal notes app. Each user is a tenant of the <code>Notes</code> collection, and their notes are private to them.</div>
-    <div style="position:relative;height:126px;margin:18px 0 16px">
-      <div class="tenant" style="left:0;background:color-mix(in srgb,var(--ana) 22%,var(--paper));border:1.5px solid var(--ana)">ana<div class="note" style="color:var(--ink2)">4 notes</div></div>
-      <div class="tenant" style="left:166px;background:color-mix(in srgb,var(--ben) 22%,var(--paper));border:1.5px solid var(--ben)">ben<div class="note" style="color:var(--ink2)">3 notes</div></div>
-      <div class="tenant" style="left:332px;background:var(--paper2);border:1.5px dashed var(--paper-line);color:var(--ink3)">cara<div class="note" style="color:var(--ink3)">inactive</div></div>
-    </div>
-    <div class="pre" style="color:var(--ink);font-size:14px;background:var(--paper2);border-radius:8px;padding:10px 12px">notes.<b style="color:var(--ana-ink)">with_tenant(user.id)</b>.query.<b>hybrid</b>(q)</div>
-  </div>
-  <div class="a dark" style="left:650px;top:50px;width:500px;padding:18px 22px" data-in="1"><div class="label">follow two users</div>
-    <ol class="journey"><li><i>1</i><b>Users</b><span>The same code runs for everyone, with a different tenant</span></li>
-    <li><i>2</i><b>Request</b><span>The tenant is a single field of the request</span></li>
-    <li><i>3</i><b>Server</b><span>Each tenant's notes live in their own shard</span></li>
-    <li><i>4</i><b>Results</b><span>Same query, different answers</span></li>
-    <li><i>5</i><b>Guards</b><span>What happens when the tenant is wrong</span></li></ol></div>
-  <div class="a note" style="left:50px;top:560px;width:1100px;text-align:center" data-in="1">The notes are illustrative. Every request, reply and error is captured from the real Python client talking to a local fixture server.</div>
-</section>
-
 <!-- SHOP · UI -->
 <section class="scene" data-id="shop-ui">
   <div class="a shop" style="left:40px;top:30px;width:540px;height:580px">
@@ -285,8 +264,8 @@ svg.wires text{fill:var(--fg2);font:550 13.5px var(--mono)}
   <div class="a dark" style="left:30px;top:20px;width:490px;padding:12px 16px"><div class="label">filters argument</div><div class="pre" style="font-size:13.5px">Filter.by_property(<span class="s">"in_stock"</span>).equal(<span class="k">True</span>)
   &amp; Filter.by_property(<span class="s">"price"</span>).less_than(<span class="s">200</span>)</div></div>
   <svg class="wires"><path class="solid" d="M 290 222 L 150 280 M 290 222 L 380 280" style="stroke:var(--line2)"/>
-    <path class="draw solid" d="M 440 298 C 500 298 500 360 546 360" data-in="1"/>
-    <path class="draw solid" d="M 557 218 L 550 218 L 550 505 L 557 505" data-in="1"/>
+    <path class="draw solid" d="M 440 298 C 500 298 500 290 546 290" data-in="1"/>
+    <path class="draw solid" d="M 557 144 L 550 144 L 550 436 L 557 436" data-in="1"/>
     <text x="462" y="336" text-anchor="end" data-in="1">_FilterToGRPC.convert →</text></svg>
   <div class="a label" style="left:30px;top:120px;color:var(--fg3)">Python objects · client side</div>
   <div class="a node root" style="left:212px;top:180px" data-hl="1">_FilterAnd  &amp;</div>
@@ -294,7 +273,7 @@ svg.wires text{fill:var(--fg2);font:550 13.5px var(--mono)}
   <div class="a node" style="left:310px;top:280px" data-hl="1-2">price &lt; 200</div>
   <div class="a dark" style="left:30px;top:420px;width:490px;padding:12px 16px" data-in="2"><div class="label" style="color:var(--amber)">int stays int on the wire</div><div style="font-size:.95rem;margin-top:4px">Python <code>200</code> is sent as <code>value_int</code>. <code>price</code> is a number property, so the server converts the value to float before it compares.</div></div>
   <div class="a dark" style="left:30px;top:420px;width:490px;padding:12px 16px" data-in="3"><div class="label">one request, separate jobs</div><div style="font-size:.95rem;margin-top:4px"><code>hybrid_search</code> carries the text and where to look. <code>filters</code> says what to exclude. <code>properties</code> and <code>metadata</code> say what to send back.</div></div>
-  <div class="a dark reqpanel" style="left:560px;top:14px;width:610px;height:612px;padding:10px 16px"><div class="label" style="margin-bottom:4px">SearchRequest · captured</div><div id="shopreq"></div></div>
+  <div class="a dark reqpanel" style="left:560px;top:14px;width:610px;height:612px;padding:10px 16px"><div class="label" style="margin-bottom:4px">SearchRequest (protobuf) · captured</div><div id="shopreq"></div></div>
 </section>
 
 <!-- SHOP · SERVER -->
@@ -316,7 +295,7 @@ svg.wires text{fill:var(--fg2);font:550 13.5px var(--mono)}
     <div class="a" id="shopResults" style="left:0;top:176px;width:540px;height:300px"></div>
     <div class="a note" style="left:20px;top:520px;width:500px;color:var(--ink2)" data-in="3">3 results · ranked by Weaviate · rendered by the shop</div>
   </div>
-  <div class="a dark" style="left:620px;top:6px;width:550px;height:462px;padding:10px 16px"><div class="label" style="margin-bottom:4px">SearchReply · first result (captured)</div><div id="shopreply"></div></div>
+  <div class="a dark" style="left:620px;top:6px;width:550px;height:462px;padding:10px 16px"><div class="label" style="margin-bottom:4px">SearchReply (protobuf) · captured</div><div id="shopreply"></div></div>
   <svg class="wires"><path class="draw solid" d="M 895 470 L 895 484" data-in="1"/></svg>
   <div class="a card" style="left:620px;top:486px;width:550px;padding:10px 16px" data-in="1"><div class="label">result.objects[0] · Python</div>
     <div class="pre" style="color:var(--ink);font-size:13.5px">.properties      {<span style="color:var(--vec-ink)">'name'</span>: 'Trailblazer GTX', <span style="color:var(--vec-ink)">'price'</span>: <b>149.0</b>}
@@ -324,108 +303,13 @@ svg.wires text{fill:var(--fg2);font:550 13.5px var(--mono)}
 .uuid            UUID('…0001')</div><div class="sub" style="margin-top:4px"><code>number_value</code> decodes to a Python <code>float</code>: the shop gets <b>149.0</b>, not 149.</div></div>
 </section>
 
-<!-- NOTES · USERS -->
-<section class="scene" data-id="notes-users">
-  <div class="a phone" style="left:30px;top:30px;width:250px;height:560px"><div class="notch"></div>
-    <div class="appbar"><div class="avatar ana">A</div><div class="who">Ana<small>Second Brain</small></div></div>
-    <div class="q" id="anaq"></div><div class="privacy">🔒 only Ana can see these notes</div></div>
-  <div class="a phone" style="left:920px;top:30px;width:250px;height:560px"><div class="notch"></div>
-    <div class="appbar"><div class="avatar ben">B</div><div class="who">Ben<small>Second Brain</small></div></div>
-    <div class="q" id="benq"></div><div class="privacy">🔒 only Ben can see these notes</div></div>
-  <div class="a dark" style="left:305px;top:30px;width:590px;padding:14px 16px" data-in="2"><div class="label" style="margin-bottom:6px">notes backend · Python · same code for every user</div><div class="pre" style="font-size:13.6px" id="notescode"></div></div>
-  <div class="a card" style="left:470px;top:330px;width:260px;padding:10px 14px" data-in="3"><div class="label">notes</div><div class="pre" style="color:var(--ink);font-size:13.5px">CollectionAsync("Notes")
-.tenant → None</div></div>
-  <svg class="wires"><path class="draw" d="M 600 396 C 600 440 450 430 450 470" data-in="3" style="stroke:var(--ana)"/><path class="draw" d="M 600 396 C 600 440 750 430 750 470" data-in="3" style="stroke:var(--ben)"/>
-    <path class="draw" d="M 320 520 C 300 520 300 400 282 400" data-in="3" style="stroke:var(--ana)"/><path class="draw" d="M 880 520 C 900 520 900 400 918 400" data-in="3" style="stroke:var(--ben)"/></svg>
-  <div class="a card" style="left:320px;top:472px;width:260px;padding:10px 14px;border:2px solid var(--ana)" data-in="3" data-from="470,330"><div class="label" style="color:var(--ana-ink)">mine · for Ana</div><div class="pre" style="color:var(--ink);font-size:13.5px">CollectionAsync("Notes")
-.tenant → <b>"ana"</b></div></div>
-  <div class="a card" style="left:620px;top:472px;width:260px;padding:10px 14px;border:2px solid var(--ben)" data-in="3" data-from="470,330"><div class="label" style="color:var(--ben-ink)">mine · for Ben</div><div class="pre" style="color:var(--ink);font-size:13.5px">CollectionAsync("Notes")
-.tenant → <b>"ben"</b></div></div>
-  <div class="a note" style="left:305px;top:600px;width:590px;text-align:center" data-in="3"><code>with_tenant</code> returns a new handle without any network I/O. The original <code>notes</code> handle is unchanged.</div>
-</section>
-
-<!-- NOTES · WIRE -->
-<section class="scene" data-id="notes-wire">
-  <div class="a dark" style="left:40px;top:20px;width:520px;padding:12px 16px;border-color:var(--ana)"><div class="label" style="margin-bottom:4px;color:var(--ana)">Ana's SearchRequest · captured</div><div id="anareq"></div></div>
-  <div class="a dark" style="left:640px;top:20px;width:520px;padding:12px 16px;border-color:var(--ben)"><div class="label" style="margin-bottom:4px;color:var(--ben)">Ben's SearchRequest · captured</div><div id="benreq"></div></div>
-  <div class="a" id="eqcol" style="left:580px;top:55px;width:40px"></div>
-  <div class="a dark" style="left:40px;top:430px;width:520px;padding:12px 16px" data-in="1"><div class="label">where the tenant comes from</div><div class="pre" style="font-size:13px;margin-top:4px">notes.with_tenant("ana")       <span class="c"># handle stores tenant</span>
-  → _BaseExecutor.__tenant      <span class="c"># posts.query, notes.query…</span>
-  → _QueryGRPC(…, tenant, …)    <span class="c"># fresh builder per call</span>
-  → SearchRequest(tenant=self._tenant)</div></div>
-  <div class="a dark" style="left:640px;top:430px;width:520px;padding:12px 16px" data-in="2"><div class="label" style="color:var(--amber)">no filter needed</div>
-    <div style="margin-top:6px;font-size:.98rem">Neither request has a <code style="color:var(--accent)">filters</code> field. The tenant names the shard to search, so other users' notes are never candidates and nothing has to be excluded afterwards.</div></div>
-</section>
-
-<!-- NOTES · SERVER -->
-<section class="scene" data-id="notes-server">
-  <div class="a router" style="left:30px;top:240px;width:300px" data-cls="1:live;3:live">
-    <div class="label" style="margin-bottom:4px">router · multi-tenant</div>
-    tenant set?       <span class="ok">✓</span><br>shard = tenant    <span class="ok">✓</span><br>tenant exists?    <span class="ok">✓</span><br>status ACTIVE?    <span class="ok">✓</span></div>
-  <div class="a coll" style="left:360px;top:20px;width:810px;height:590px"><div class="hd">Notes · multi-tenant collection</div></div>
-  <div class="a drawer ana" id="dAna" style="left:380px;top:50px;width:260px;height:540px" data-cls="2:live;3:dim"><div class="dh"><b>ana</b><span class="pill ana">ACTIVE</span><code>shard "ana"</code></div><div class="rowbox" id="rowsAna"></div></div>
-  <div class="a drawer ben" id="dBen" style="left:655px;top:50px;width:260px;height:540px" data-cls="2:dim;3:live"><div class="dh"><b>ben</b><span class="pill ben">ACTIVE</span><code>shard "ben"</code></div><div class="rowbox" id="rowsBen"></div></div>
-  <div class="a drawer cold" style="left:930px;top:50px;width:225px;height:540px" data-cls="2:dim"><div class="dh"><b style="color:var(--fg3)">cara</b><span class="pill off">INACTIVE</span></div>
-    <div class="a note" style="left:14px;top:60px;width:195px">Shard not loaded. Files stay on disk until the tenant is activated.</div></div>
-  <div class="a packet ana" data-at="0:40,170;1:180,225;2:510,330;3:510,330"><span class="tag">tenant: "ana"</span></div>
-  <div class="a packet ben" data-at="0:40,430;1:40,430;2:40,430;3:180,225>785,330"><span class="tag">tenant: "ben"</span></div>
-</section>
-
-<!-- NOTES · RESULTS -->
-<section class="scene" data-id="notes-results">
-  <div class="a phone" style="left:30px;top:30px;width:250px;height:560px"><div class="notch"></div>
-    <div class="appbar"><div class="avatar ana">A</div><div class="who">Ana<small>Second Brain</small></div></div>
-    <div class="q">ideas from the Lisbon trip</div><div id="anaRes"></div></div>
-  <div class="a phone" style="left:920px;top:30px;width:250px;height:560px"><div class="notch"></div>
-    <div class="appbar"><div class="avatar ben">B</div><div class="who">Ben<small>Second Brain</small></div></div>
-    <div class="q">ideas from the Lisbon trip</div><div id="benRes"></div></div>
-  <div class="a panel" style="left:305px;top:30px;width:590px;height:270px" data-in="1"><div style="padding:12px 16px"><div class="ph">Ana's shard · why this order?</div><div class="note"><span class="sw kw"></span> 0.25 × keyword + <span class="sw vec"></span> 0.75 × vector</div></div><div class="rowbox" id="whyAna"></div></div>
-  <div class="a panel" style="left:305px;top:320px;width:590px;height:230px" data-in="2"><div style="padding:12px 16px"><div class="ph">Ben's shard</div><div class="note">same query, different data</div></div><div class="rowbox" id="whyBen"></div></div>
-</section>
-
-<!-- NOTES · GUARDS -->
-<section class="scene" data-id="notes-guards">
-  <div class="a label" style="left:30px;top:6px">client sends</div><div class="a label" style="left:420px;top:6px">tenant field</div><div class="a label" style="left:720px;top:6px;color:var(--amber)">server answers · Python raises WeaviateQueryError</div>
-  <div class="a lane" style="left:20px;top:30px;width:1160px;height:150px" data-in="0"></div>
-  <div class="a lane" style="left:20px;top:195px;width:1160px;height:150px" data-in="1"></div>
-  <div class="a lane" style="left:20px;top:360px;width:1160px;height:150px" data-in="2"></div>
-  <div class="a dark" style="left:36px;top:60px;width:370px;padding:10px 14px" data-in="0"><div class="pre" style="font-size:13px"><span class="c"># forgot with_tenant</span>
-notes.query.hybrid(q)</div></div>
-  <div class="a dark" style="left:36px;top:225px;width:370px;padding:10px 14px" data-in="1"><div class="pre" style="font-size:13px"><span class="c"># typo in the tenant name</span>
-notes.with_tenant(<span class="s">"anna"</span>).query.hybrid(q)</div></div>
-  <div class="a dark" style="left:36px;top:390px;width:370px;padding:10px 14px" data-in="2"><div class="pre" style="font-size:13px"><span class="c"># user's tenant is inactive</span>
-notes.with_tenant(<span class="s">"cara"</span>).query.hybrid(q)</div></div>
-  <div class="a pre" style="left:420px;top:85px;font-size:14.5px" data-in="0" id="g0t"></div>
-  <div class="a pre" style="left:420px;top:250px;font-size:14.5px" data-in="1" id="g1t"></div>
-  <div class="a pre" style="left:420px;top:415px;font-size:14.5px" data-in="2" id="g2t"></div>
-  <div class="a wall" style="left:690px;top:45px;height:120px" data-in="0" data-cls="0:hit"></div>
-  <div class="a wall" style="left:690px;top:210px;height:120px" data-in="1" data-cls="1:hit"></div>
-  <div class="a wall" style="left:690px;top:375px;height:120px" data-in="2" data-cls="2:hit"></div>
-  <div class="a packet bad" data-in="0" data-at="0:400,140>680,140>620,140"></div>
-  <div class="a packet bad" data-in="1" data-at="1:400,305>680,305>620,305"></div>
-  <div class="a packet bad" data-in="2" data-at="2:400,470>680,470>620,470"></div>
-  <div class="a" style="left:720px;top:55px;width:440px" data-in="0"><div class="err" id="g0e"></div><div class="note" style="margin-top:6px">The client doesn't check tenants. The server's router refuses an empty tenant for a multi-tenant collection.</div></div>
-  <div class="a" style="left:720px;top:220px;width:440px" data-in="1"><div class="err" id="g1e"></div><div class="note" style="margin-top:6px">No shard called <code>anna</code>. Tenant names are exact identifiers.</div></div>
-  <div class="a" style="left:720px;top:385px;width:440px" data-in="2"><div class="err" id="g2e"></div><div class="note" style="margin-top:6px" data-in="3">If the collection enables <code class="okish">auto_tenant_activation</code>, the read activates <code>cara</code> instead of failing.</div></div>
-  <div class="a dark" style="left:20px;top:530px;width:1160px;padding:12px 18px;border-color:color-mix(in srgb,var(--amber) 55%,transparent)" data-in="4"><div class="label" style="color:var(--amber)">who chooses the tenant</div><div style="font-size:1rem;margin-top:3px">Weaviate searches only the tenant the request names. Your app chooses that name, so derive it from the authenticated session, never from request input.</div></div>
-</section>
-
 <!-- SHOP · RECAP -->
 <section class="scene" data-id="shop-recap">
   <div class="a dark take" style="left:50px;top:40px;width:530px;height:200px"><div class="label">1 · text ranks</div><h3>The query orders the results</h3><p>BM25 scores the words, vector search scores the meaning, and Weaviate adds them with weights 0.25 and 0.75.</p></div>
-  <div class="a dark take" style="left:620px;top:40px;width:530px;height:200px"><div class="label" style="color:var(--amber)">2 · filters exclude</div><h3>Checkboxes become a filter tree</h3><p><code>Filter</code> objects travel as <code>filters { AND … }</code> in the request. Products that fail are dropped before anything is ranked.</p></div>
+  <div class="a dark take" style="left:620px;top:40px;width:530px;height:200px"><div class="label" style="color:var(--amber)">2 · filters exclude</div><h3>Checkboxes become a filter tree</h3><p><code>Filter</code> objects travel as <code>Filters(operator=OPERATOR_AND, …)</code> in the request. Products that fail are dropped before anything is ranked.</p></div>
   <div class="a dark take" style="left:50px;top:270px;width:530px;height:200px" data-in="1"><div class="label">3 · the client translates</div><h3>Python in, Python out</h3><p>The client builds a <code>SearchRequest</code> and decodes the <code>SearchReply</code>. The ranking happens on the server.</p></div>
   <div class="a dark take" style="left:620px;top:270px;width:530px;height:200px" data-in="1"><div class="label">4 · types follow the schema</div><h3>200 goes out, 149.0 comes back</h3><p>The filter sends Python's <code>200</code> as an int. <code>price</code> is a number property, so the reply decodes to a float.</p></div>
   <div class="a note" style="left:50px;top:520px;width:1100px;text-align:center" data-in="1">Requests and replies captured from the Weaviate Python client at <code>aad8c6ff</code>. Server behavior described from Weaviate at <code>ecb637e476</code>.</div>
-</section>
-
-<!-- NOTES · RECAP -->
-<section class="scene" data-id="notes-recap">
-  <div class="a dark take" style="left:50px;top:40px;width:530px;height:200px;border-color:color-mix(in srgb,var(--ana) 50%,transparent)"><div class="label" style="color:var(--ana)">1 · a handle per user</div><h3><code style="font-size:.9em">with_tenant(user.id)</code></h3><p>Returns a new collection handle bound to that tenant. No network call; the original handle is unchanged.</p></div>
-  <div class="a dark take" style="left:620px;top:40px;width:530px;height:200px"><div class="label">2 · one field on the wire</div><h3><code style="font-size:.9em">tenant: "ana"</code></h3><p>The only difference between Ana's and Ben's requests. No filter is needed to keep their notes apart.</p></div>
-  <div class="a dark take" style="left:50px;top:270px;width:530px;height:200px" data-in="1"><div class="label" style="color:var(--amber)">3 · routing, not filtering</div><h3>Each tenant is its own shard</h3><p>The server checks that the tenant exists and is active, then searches only that shard. Other users' notes are never candidates.</p></div>
-  <div class="a dark take" style="left:620px;top:270px;width:530px;height:200px;border-color:color-mix(in srgb,var(--coral) 50%,transparent)" data-in="1"><div class="label" style="color:var(--coral)">4 · refused, not widened</div><h3>Wrong tenants fail loudly</h3><p>A missing, unknown or inactive tenant raises <code>WeaviateQueryError</code>. Take the tenant from the authenticated session, never from user input.</p></div>
-  <div class="a note" style="left:50px;top:520px;width:1100px;text-align:center" data-in="1">See also: <a href="show-me-hybrid-shop.html" style="color:var(--accent)">the single-tenant shop</a>, where a filter scopes the search. For client internals, see <a href="show-me-hybrid-animated.html" style="color:var(--accent)">the step-by-step walkthrough</a>.</div>
 </section>
 
 </div></div>
@@ -433,7 +317,7 @@ notes.with_tenant(<span class="s">"cara"</span>).query.hybrid(q)</div></div>
 <nav class="bar" aria-label="Chapters"><button id="restart" title="Back to the start (R)">↺ Restart</button><div class="chapters" id="chapters"></div><span class="count" id="count"></span><span class="byline">Created 9 December 2026 · <a href="https://x.com/_jphwang" target="_blank" rel="noopener">@_jphwang</a></span></nav>
 </div>
 <script>
-const CAP={"data": {"alpha": 0.75, "products": [{"n": 1, "name": "Trailblazer GTX", "price": 149, "in_stock": true, "kw": 3.4, "vec": 0.86}, {"n": 2, "name": "Stormstride Runner", "price": 129, "in_stock": true, "kw": 2.2, "vec": 0.88}, {"n": 3, "name": "AquaGuard Road 2", "price": 179, "in_stock": true, "kw": 3.9, "vec": 0.7}, {"n": 4, "name": "Summit Pro GTX", "price": 249, "in_stock": true, "kw": 4.2, "vec": 0.9}, {"n": 5, "name": "Puddle Sprinter", "price": 99, "in_stock": false, "kw": 3.0, "vec": 0.82}, {"n": 6, "name": "Merino Running Socks", "price": 24, "in_stock": true, "kw": 1.6, "vec": 0.41}, {"n": 7, "name": "Rain Shell Jacket", "price": 189, "in_stock": true, "kw": 1.9, "vec": 0.38}, {"n": 8, "name": "Featherlight Racer", "price": 159, "in_stock": true, "kw": 2.0, "vec": 0.64}, {"n": 9, "name": "Hydration Vest", "price": 89, "in_stock": true, "kw": 0.0, "vec": 0.3}, {"n": 10, "name": "Trail Gaiters", "price": 39, "in_stock": false, "kw": 1.2, "vec": 0.45}], "tenants": {"ana": {"status": "HOT", "notes": [{"n": 101, "title": "Lisbon trip: tram 28 and pastel de nata ideas", "kw": 4.1, "vec": 0.86}, {"n": 102, "title": "Ideas backlog", "kw": 1.3, "vec": 0.62}, {"n": 103, "title": "Packing list for Portugal", "kw": 1.0, "vec": 0.91}, {"n": 104, "title": "Book notes: Thinking in Systems", "kw": 0.4, "vec": 0.2}]}, "ben": {"status": "HOT", "notes": [{"n": 201, "title": "Lisbon conference talk notes", "kw": 3.0, "vec": 0.8}, {"n": 202, "title": "Ideas for the team offsite", "kw": 1.8, "vec": 0.83}, {"n": 203, "title": "Grocery list", "kw": 0.0, "vec": 0.12}]}, "cara": {"status": "COLD", "notes": []}}}, "shop": {"request": "collection: \"Products\"\nproperties {\n  non_ref_properties: \"name\"\n  non_ref_properties: \"price\"\n}\nmetadata {\n  uuid: true\n  score: true\n}\nlimit: 3\nfilters {\n  operator: OPERATOR_AND\n  filters {\n    operator: OPERATOR_EQUAL\n    value_boolean: true\n    target {\n      property: \"in_stock\"\n    }\n  }\n  filters {\n    operator: OPERATOR_LESS_THAN\n    value_int: 200\n    target {\n      property: \"price\"\n    }\n  }\n}\nhybrid_search {\n  query: \"waterproof running shoes\"\n  properties: \"name\"\n  properties: \"description\"\n  use_alpha_param: true\n}\nuses_123_api: true\nuses_125_api: true\nuses_127_api: true", "reply": "results {\n  properties {\n    target_collection: \"Products\"\n    non_ref_props {\n      fields {\n        key: \"name\"\n        value {\n          text_value: \"Trailblazer GTX\"\n        }\n      }\n      fields {\n        key: \"price\"\n        value {\n          number_value: 149.0\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.9198\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\001\"\n  }\n}\nresults {\n  properties {\n    target_collection: \"Products\"\n    non_ref_props {\n      fields {\n        key: \"name\"\n        value {\n          text_value: \"Stormstride Runner\"\n        }\n      }\n      fields {\n        key: \"price\"\n        value {\n          number_value: 129.0\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.8152\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\002\"\n  }\n}\nresults {\n  properties {\n    target_collection: \"Products\"\n    non_ref_props {\n      fields {\n        key: \"name\"\n        value {\n          text_value: \"AquaGuard Road 2\"\n        }\n      }\n      fields {\n        key: \"price\"\n        value {\n          number_value: 179.0\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.7672\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\003\"\n  }\n}", "result": [{"uuid": "00000000-0000-0000-0000-000000000001", "properties": {"price": 149.0, "name": "Trailblazer GTX"}, "score": 0.9198}, {"uuid": "00000000-0000-0000-0000-000000000002", "properties": {"price": 129.0, "name": "Stormstride Runner"}, "score": 0.8152}, {"uuid": "00000000-0000-0000-0000-000000000003", "properties": {"price": 179.0, "name": "AquaGuard Road 2"}, "score": 0.7672}], "trace": {"kept": [1, 2, 3, 6, 7, 8, 9], "ranked": [1, 2, 3, 8, 6, 7, 9], "fusion": {"1": {"kw_norm": 0.7826, "vec_norm": 0.9655, "score": 0.9198}, "2": {"kw_norm": 0.2609, "vec_norm": 1.0, "score": 0.8152}, "3": {"kw_norm": 1.0, "vec_norm": 0.6897, "score": 0.7672}, "6": {"kw_norm": 0.0, "vec_norm": 0.1897, "score": 0.1422}, "7": {"kw_norm": 0.1304, "vec_norm": 0.1379, "score": 0.1361}, "8": {"kw_norm": 0.1739, "vec_norm": 0.5862, "score": 0.4831}, "9": {"kw_norm": null, "vec_norm": 0.0, "score": 0.0}}}}, "notes:ana": {"request": "collection: \"Notes\"\ntenant: \"ana\"\nproperties {\n  non_ref_properties: \"title\"\n}\nmetadata {\n  uuid: true\n  score: true\n}\nlimit: 2\nhybrid_search {\n  query: \"ideas from the Lisbon trip\"\n  use_alpha_param: true\n}\nuses_123_api: true\nuses_125_api: true\nuses_127_api: true", "reply": "results {\n  properties {\n    target_collection: \"Notes\"\n    non_ref_props {\n      fields {\n        key: \"title\"\n        value {\n          text_value: \"Lisbon trip: tram 28 and pastel de nata ideas\"\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.9472\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000e\"\n  }\n}\nresults {\n  properties {\n    target_collection: \"Notes\"\n    non_ref_props {\n      fields {\n        key: \"title\"\n        value {\n          text_value: \"Packing list for Portugal\"\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.7905\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000g\"\n  }\n}", "result": [{"uuid": "00000000-0000-0000-0000-000000000065", "properties": {"title": "Lisbon trip: tram 28 and pastel de nata ideas"}, "score": 0.9472}, {"uuid": "00000000-0000-0000-0000-000000000067", "properties": {"title": "Packing list for Portugal"}, "score": 0.7905}], "trace": {"kept": [101, 102, 103, 104], "ranked": [101, 103, 102, 104], "fusion": {"101": {"kw_norm": 1.0, "vec_norm": 0.9296, "score": 0.9472}, "102": {"kw_norm": 0.2432, "vec_norm": 0.5915, "score": 0.5045}, "103": {"kw_norm": 0.1622, "vec_norm": 1.0, "score": 0.7905}, "104": {"kw_norm": 0.0, "vec_norm": 0.0, "score": 0.0}}}}, "notes:ben": {"request": "collection: \"Notes\"\ntenant: \"ben\"\nproperties {\n  non_ref_properties: \"title\"\n}\nmetadata {\n  uuid: true\n  score: true\n}\nlimit: 2\nhybrid_search {\n  query: \"ideas from the Lisbon trip\"\n  use_alpha_param: true\n}\nuses_123_api: true\nuses_125_api: true\nuses_127_api: true", "reply": "results {\n  properties {\n    target_collection: \"Notes\"\n    non_ref_props {\n      fields {\n        key: \"title\"\n        value {\n          text_value: \"Lisbon conference talk notes\"\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.9683\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\311\"\n  }\n}\nresults {\n  properties {\n    target_collection: \"Notes\"\n    non_ref_props {\n      fields {\n        key: \"title\"\n        value {\n          text_value: \"Ideas for the team offsite\"\n        }\n      }\n    }\n  }\n  metadata {\n    score: 0.75\n    score_present: true\n    id_as_bytes: \"\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\312\"\n  }\n}", "result": [{"uuid": "00000000-0000-0000-0000-0000000000c9", "properties": {"title": "Lisbon conference talk notes"}, "score": 0.9683}, {"uuid": "00000000-0000-0000-0000-0000000000ca", "properties": {"title": "Ideas for the team offsite"}, "score": 0.75}], "trace": {"kept": [201, 202, 203], "ranked": [201, 202, 203], "fusion": {"201": {"kw_norm": 1.0, "vec_norm": 0.9577, "score": 0.9683}, "202": {"kw_norm": 0.0, "vec_norm": 1.0, "score": 0.75}, "203": {"kw_norm": null, "vec_norm": 0.0, "score": 0.0}}}}, "notes:missing": {"request": "collection: \"Notes\"\nproperties {\n  non_ref_properties: \"title\"\n}\nmetadata {\n  uuid: true\n}\nlimit: 2\nhybrid_search {\n  query: \"ideas from the Lisbon trip\"\n  use_alpha_param: true\n}\nuses_123_api: true\nuses_125_api: true\nuses_127_api: true", "error": "WeaviateQueryError: Query call with protocol GRPC search failed with message class Notes has multi-tenancy enabled, but request was without tenant.", "message": "class Notes has multi-tenancy enabled, but request was without tenant"}, "notes:unknown": {"request": "collection: \"Notes\"\ntenant: \"anna\"\nproperties {\n  non_ref_properties: \"title\"\n}\nmetadata {\n  uuid: true\n}\nlimit: 2\nhybrid_search {\n  query: \"ideas from the Lisbon trip\"\n  use_alpha_param: true\n}\nuses_123_api: true\nuses_125_api: true\nuses_127_api: true", "error": "WeaviateQueryError: Query call with protocol GRPC search failed with message tenant not found: \"anna\".", "message": "tenant not found: \"anna\""}, "notes:cold": {"request": "collection: \"Notes\"\ntenant: \"cara\"\nproperties {\n  non_ref_properties: \"title\"\n}\nmetadata {\n  uuid: true\n}\nlimit: 2\nhybrid_search {\n  query: \"ideas from the Lisbon trip\"\n  use_alpha_param: true\n}\nuses_123_api: true\nuses_125_api: true\nuses_127_api: true", "error": "WeaviateQueryError: Query call with protocol GRPC search failed with message tenant not active: 'cara'.", "message": "tenant not active: 'cara'"}};
+const CAP={"data": {"alpha": 0.75, "products": [{"n": 1, "name": "Trailblazer GTX", "price": 149, "in_stock": true, "kw": 3.4, "vec": 0.86}, {"n": 2, "name": "Stormstride Runner", "price": 129, "in_stock": true, "kw": 2.2, "vec": 0.88}, {"n": 3, "name": "AquaGuard Road 2", "price": 179, "in_stock": true, "kw": 3.9, "vec": 0.7}, {"n": 4, "name": "Summit Pro GTX", "price": 249, "in_stock": true, "kw": 4.2, "vec": 0.9}, {"n": 5, "name": "Puddle Sprinter", "price": 99, "in_stock": false, "kw": 3.0, "vec": 0.82}, {"n": 6, "name": "Merino Running Socks", "price": 24, "in_stock": true, "kw": 1.6, "vec": 0.41}, {"n": 7, "name": "Rain Shell Jacket", "price": 189, "in_stock": true, "kw": 1.9, "vec": 0.38}, {"n": 8, "name": "Featherlight Racer", "price": 159, "in_stock": true, "kw": 2.0, "vec": 0.64}, {"n": 9, "name": "Hydration Vest", "price": 89, "in_stock": true, "kw": 0.0, "vec": 0.3}, {"n": 10, "name": "Trail Gaiters", "price": 39, "in_stock": false, "kw": 1.2, "vec": 0.45}], "tenants": {"ana": {"status": "HOT", "notes": [{"n": 101, "title": "Lisbon trip: tram 28 and pastel de nata ideas", "kw": 4.1, "vec": 0.86}, {"n": 102, "title": "Ideas backlog", "kw": 1.3, "vec": 0.62}, {"n": 103, "title": "Packing list for Portugal", "kw": 1.0, "vec": 0.91}, {"n": 104, "title": "Book notes: Thinking in Systems", "kw": 0.4, "vec": 0.2}]}, "ben": {"status": "HOT", "notes": [{"n": 201, "title": "Lisbon conference talk notes", "kw": 3.0, "vec": 0.8}, {"n": 202, "title": "Ideas for the team offsite", "kw": 1.8, "vec": 0.83}, {"n": 203, "title": "Grocery list", "kw": 0.0, "vec": 0.12}]}, "cara": {"status": "COLD", "notes": []}}}, "shop": {"request": "SearchRequest(\n    collection=\"Products\",\n    properties=PropertiesRequest(non_ref_properties=[\"name\", \"price\"]),\n    metadata=MetadataRequest(uuid=True, score=True),\n    limit=3,\n    filters=Filters(\n        operator=OPERATOR_AND,\n        filters=[\n            Filters(\n                operator=OPERATOR_EQUAL,\n                value_boolean=True,\n                target=FilterTarget(property=\"in_stock\"),\n            ),\n            Filters(\n                operator=OPERATOR_LESS_THAN,\n                value_int=200,\n                target=FilterTarget(property=\"price\"),\n            ),\n        ],\n    ),\n    hybrid_search=Hybrid(\n        query=\"waterproof running shoes\",\n        properties=[\"name\", \"description\"],\n        use_alpha_param=True,\n    ),\n    uses_123_api=True,\n    uses_125_api=True,\n    uses_127_api=True,\n)", "reply": "SearchReply(\n    results=[\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Products\",\n                non_ref_props=Properties(\n                    fields={\n                        \"name\": Value(text_value=\"Trailblazer GTX\"),\n                        \"price\": Value(number_value=149.0),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.9198,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'\\x01',\n            ),\n        ),\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Products\",\n                non_ref_props=Properties(\n                    fields={\n                        \"name\": Value(text_value=\"Stormstride Runner\"),\n                        \"price\": Value(number_value=129.0),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.8152,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'\\x02',\n            ),\n        ),\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Products\",\n                non_ref_props=Properties(\n                    fields={\n                        \"name\": Value(text_value=\"AquaGuard Road 2\"),\n                        \"price\": Value(number_value=179.0),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.7672,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'\\x03',\n            ),\n        ),\n    ],\n)", "reply_first": "SearchReply(\n    results=[\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Products\",\n                non_ref_props=Properties(\n                    fields={\n                        \"name\": Value(text_value=\"Trailblazer GTX\"),\n                        \"price\": Value(number_value=149.0),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.9198,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'\\x01',\n            ),\n        ),\n        # \u2026 2 more SearchResult(\u2026)\n    ],\n)", "result": [{"uuid": "00000000-0000-0000-0000-000000000001", "properties": {"name": "Trailblazer GTX", "price": 149.0}, "score": 0.9198}, {"uuid": "00000000-0000-0000-0000-000000000002", "properties": {"name": "Stormstride Runner", "price": 129.0}, "score": 0.8152}, {"uuid": "00000000-0000-0000-0000-000000000003", "properties": {"name": "AquaGuard Road 2", "price": 179.0}, "score": 0.7672}], "trace": {"kept": [1, 2, 3, 6, 7, 8, 9], "ranked": [1, 2, 3, 8, 6, 7, 9], "fusion": {"1": {"kw_norm": 0.7826, "vec_norm": 0.9655, "score": 0.9198}, "2": {"kw_norm": 0.2609, "vec_norm": 1.0, "score": 0.8152}, "3": {"kw_norm": 1.0, "vec_norm": 0.6897, "score": 0.7672}, "6": {"kw_norm": 0.0, "vec_norm": 0.1897, "score": 0.1422}, "7": {"kw_norm": 0.1304, "vec_norm": 0.1379, "score": 0.1361}, "8": {"kw_norm": 0.1739, "vec_norm": 0.5862, "score": 0.4831}, "9": {"kw_norm": null, "vec_norm": 0.0, "score": 0.0}}}}, "notes:ana": {"request": "SearchRequest(\n    collection=\"Notes\",\n    tenant=\"ana\",\n    properties=PropertiesRequest(non_ref_properties=[\"title\"]),\n    metadata=MetadataRequest(uuid=True, score=True),\n    limit=2,\n    hybrid_search=Hybrid(\n        query=\"ideas from the Lisbon trip\",\n        use_alpha_param=True,\n    ),\n    uses_123_api=True,\n    uses_125_api=True,\n    uses_127_api=True,\n)", "reply": "SearchReply(\n    results=[\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Notes\",\n                non_ref_props=Properties(\n                    fields={\n                        \"title\": Value(\n                            text_value=\"Lisbon trip: tram 28 and pastel de nata ideas\",\n                        ),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.9472,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'e',\n            ),\n        ),\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Notes\",\n                non_ref_props=Properties(\n                    fields={\n                        \"title\": Value(\n                            text_value=\"Packing list for Portugal\",\n                        ),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.7905,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'g',\n            ),\n        ),\n    ],\n)", "result": [{"uuid": "00000000-0000-0000-0000-000000000065", "properties": {"title": "Lisbon trip: tram 28 and pastel de nata ideas"}, "score": 0.9472}, {"uuid": "00000000-0000-0000-0000-000000000067", "properties": {"title": "Packing list for Portugal"}, "score": 0.7905}], "trace": {"kept": [101, 102, 103, 104], "ranked": [101, 103, 102, 104], "fusion": {"101": {"kw_norm": 1.0, "vec_norm": 0.9296, "score": 0.9472}, "102": {"kw_norm": 0.2432, "vec_norm": 0.5915, "score": 0.5045}, "103": {"kw_norm": 0.1622, "vec_norm": 1.0, "score": 0.7905}, "104": {"kw_norm": 0.0, "vec_norm": 0.0, "score": 0.0}}}}, "notes:ben": {"request": "SearchRequest(\n    collection=\"Notes\",\n    tenant=\"ben\",\n    properties=PropertiesRequest(non_ref_properties=[\"title\"]),\n    metadata=MetadataRequest(uuid=True, score=True),\n    limit=2,\n    hybrid_search=Hybrid(\n        query=\"ideas from the Lisbon trip\",\n        use_alpha_param=True,\n    ),\n    uses_123_api=True,\n    uses_125_api=True,\n    uses_127_api=True,\n)", "reply": "SearchReply(\n    results=[\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Notes\",\n                non_ref_props=Properties(\n                    fields={\n                        \"title\": Value(\n                            text_value=\"Lisbon conference talk notes\",\n                        ),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.9683,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'\\xc9',\n            ),\n        ),\n        SearchResult(\n            properties=PropertiesResult(\n                target_collection=\"Notes\",\n                non_ref_props=Properties(\n                    fields={\n                        \"title\": Value(\n                            text_value=\"Ideas for the team offsite\",\n                        ),\n                    },\n                ),\n            ),\n            metadata=MetadataResult(\n                score=0.75,\n                score_present=True,\n                id_as_bytes=bytes(15) + b'\\xca',\n            ),\n        ),\n    ],\n)", "result": [{"uuid": "00000000-0000-0000-0000-0000000000c9", "properties": {"title": "Lisbon conference talk notes"}, "score": 0.9683}, {"uuid": "00000000-0000-0000-0000-0000000000ca", "properties": {"title": "Ideas for the team offsite"}, "score": 0.75}], "trace": {"kept": [201, 202, 203], "ranked": [201, 202, 203], "fusion": {"201": {"kw_norm": 1.0, "vec_norm": 0.9577, "score": 0.9683}, "202": {"kw_norm": 0.0, "vec_norm": 1.0, "score": 0.75}, "203": {"kw_norm": null, "vec_norm": 0.0, "score": 0.0}}}}, "notes:missing": {"request": "SearchRequest(\n    collection=\"Notes\",\n    properties=PropertiesRequest(non_ref_properties=[\"title\"]),\n    metadata=MetadataRequest(uuid=True),\n    limit=2,\n    hybrid_search=Hybrid(\n        query=\"ideas from the Lisbon trip\",\n        use_alpha_param=True,\n    ),\n    uses_123_api=True,\n    uses_125_api=True,\n    uses_127_api=True,\n)", "error": "WeaviateQueryError: Query call with protocol GRPC search failed with message class Notes has multi-tenancy enabled, but request was without tenant.", "message": "class Notes has multi-tenancy enabled, but request was without tenant"}, "notes:unknown": {"request": "SearchRequest(\n    collection=\"Notes\",\n    tenant=\"anna\",\n    properties=PropertiesRequest(non_ref_properties=[\"title\"]),\n    metadata=MetadataRequest(uuid=True),\n    limit=2,\n    hybrid_search=Hybrid(\n        query=\"ideas from the Lisbon trip\",\n        use_alpha_param=True,\n    ),\n    uses_123_api=True,\n    uses_125_api=True,\n    uses_127_api=True,\n)", "error": "WeaviateQueryError: Query call with protocol GRPC search failed with message tenant not found: \"anna\".", "message": "tenant not found: \"anna\""}, "notes:cold": {"request": "SearchRequest(\n    collection=\"Notes\",\n    tenant=\"cara\",\n    properties=PropertiesRequest(non_ref_properties=[\"title\"]),\n    metadata=MetadataRequest(uuid=True),\n    limit=2,\n    hybrid_search=Hybrid(\n        query=\"ideas from the Lisbon trip\",\n        use_alpha_param=True,\n    ),\n    uses_123_api=True,\n    uses_125_api=True,\n    uses_127_api=True,\n)", "error": "WeaviateQueryError: Query call with protocol GRPC search failed with message tenant not active: 'cara'.", "message": "tenant not active: 'cara'"}};
 const PY='https://github.com/weaviate/weaviate-python-client/blob/aad8c6ff3268cfc7fa5eca945b086a5b00fe5b06/', GO='https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/', DIR='';
 // Each root is a URL prefix ending in "/"; an empty root means the link is not published.
 const L=(f,l,root=PY)=>root?[`${f}${l?':'+l:''}`,`${root}${f}${l&&root.startsWith('https:')?'#L'+String(l).split(',')[0].replace('-','-L'):''}`]:null;
@@ -559,16 +443,17 @@ function bars(box,items,{top=64,gap=40,width=220,wrap=false}={}){
   }
 }
 function cut(box,y,text,show){let c=box.querySelector('.cutline');if(!c){c=document.createElement('div');c.className='cutline';c.innerHTML=`<span>${text}</span>`;box.appendChild(c)}c.style.top=y+'px';c.style.opacity=show?1:0}
-function reqLines(text,{drop=/^uses_/}={}){
-  const out=[],stack=[];
+// Captures are Python protobuf constructor calls. Group each line under its top-level SearchRequest field
+// (the 4-space-indented "name=" line), so a whole field can be highlighted.
+function reqLines(text,{drop=/^\s*uses_\d+_api=/}={}){
+  const out=[];let field='';
   for(const raw of text.split('\n')){
-    if(drop.test(raw.trim()))continue;
-    const t=raw.trim(),open=t.endsWith('{'),close=t==='}';
-    const top=(open&&stack.length===0)?t.split(' ')[0]:stack[0];
-    const g=[top||t.split(':')[0]];
-    if(/value_int/.test(t))g.push('value_int');
+    if(drop.test(raw))continue;
+    const top=raw.match(/^ {4}(\w+)=/);
+    if(top)field=top[1];else if(!/^ {4}/.test(raw))field='';
+    const g=[field];
+    if(/value_int=/.test(raw))g.push('value_int');
     out.push([esc(raw)||' ',g.join(' ')]);
-    if(open)stack.push(t.split(' ')[0]);if(close)stack.pop();
   }
   return out;
 }
@@ -579,8 +464,11 @@ const PROD=Object.fromEntries(D.products.map(p=>[p.n,p]));
 const SHOPT=CAP.shop.trace;
 const NOTE={};for(const [u,t] of Object.entries(D.tenants))for(const n of t.notes)NOTE[n.n]=n;
 
+// Load-time setup for each story runs only when the page includes that story's scenes.
+const HAS_SHOP=!!document.querySelector('.scene[data-id^="shop-"]'),HAS_NOTES=!!document.querySelector('.scene[data-id^="notes-"]');
+
 // intro mini catalog
-$('introTiles').innerHTML=D.products.map((p,i)=>`<div class="ttile" style="left:${(i%5)*104}px;top:${Math.floor(i/5)*64}px">${p.name}</div>`).join('');
+if(HAS_SHOP)$('introTiles').innerHTML=D.products.map((p,i)=>`<div class="ttile" style="left:${(i%5)*104}px;top:${Math.floor(i/5)*64}px">${p.name}</div>`).join('');
 
 // shop ui code
 const SHOPCODE=[
@@ -599,12 +487,11 @@ const SHOPCODE=[
  ['        return_metadata=MetadataQuery(score=<span class="k">True</span>),','r'],
  ['    )'],
  ['    <span class="k">return</span> [o.properties <span class="k">for</span> o <span class="k">in</span> result.objects]']];
-codeLines($('shopcode'),SHOPCODE);
-codeLines($('shopreq'),reqLines(CAP.shop.request));
+if(HAS_SHOP){codeLines($('shopcode'),SHOPCODE);codeLines($('shopreq'),reqLines(CAP.shop.request))}
 
 // shop server tiles
 const OUT={4:'$249 ≥ 200',5:'out of stock',10:'out of stock'};
-$('shopTiles').innerHTML=D.products.map((p,i)=>`<div class="a tile" data-n="${p.n}" style="left:${30+(i%5)*228}px;top:${24+Math.floor(i/5)*78}px"><span class="why">${OUT[p.n]||''}</span><div class="nm">${p.name}</div><div class="meta">$${p.price} · ${p.in_stock?'in stock':'sold out'}</div></div>`).join('');
+if(HAS_SHOP)$('shopTiles').innerHTML=D.products.map((p,i)=>`<div class="a tile" data-n="${p.n}" style="left:${30+(i%5)*228}px;top:${24+Math.floor(i/5)*78}px"><span class="why">${OUT[p.n]||''}</span><div class="nm">${p.name}</div><div class="meta">$${p.price} · ${p.in_stock?'in stock':'sold out'}</div></div>`).join('');
 const fu=SHOPT.fusion;
 function renderShopServer(b){
   document.querySelectorAll('#shopTiles .tile').forEach(t=>{const n=+t.dataset.n;t.classList.toggle('out',b>=1&&!!OUT[n]);t.classList.toggle('win',b>=3&&SHOPT.ranked.slice(0,3).includes(n))});
@@ -619,11 +506,11 @@ function renderShopServer(b){
 
 // shop results
 const SR=CAP.shop.result;
-$('shopResults').innerHTML=SR.map((r,i)=>`<div class="rtile" data-in="0" style="top:${8+i*92}px"><div class="ph">${r.properties.name[0]}</div><div><div class="nm">${r.properties.name}</div><div class="pr">$${r.properties.price.toFixed(2)}</div></div><div class="sc" data-in="2">score<br>${r.score.toFixed(2)}</div></div>`).join('');
-(function(){const lines=CAP.shop.reply.split('\n');const end=lines.indexOf('}');
-  codeLines($('shopreply'),lines.slice(0,end+1).map(l=>{const t=l.replace(/\\000/g,'\\0').replace(/(\\0){15}\\001/,'\\0 ×15 \\001');
-    return [esc(t)||' ',/name|Trailblazer|text_value/.test(l)?'n':/price|number_value/.test(l)?'pr':/score/.test(l)?'sc':''] }));
+if(HAS_SHOP)$('shopResults').innerHTML=SR.map((r,i)=>`<div class="rtile" data-in="0" style="top:${8+i*92}px"><div class="ph">${r.properties.name[0]}</div><div><div class="nm">${r.properties.name}</div><div class="pr">$${r.properties.price.toFixed(2)}</div></div><div class="sc" data-in="2">score<br>${r.score.toFixed(2)}</div></div>`).join('');
+if(HAS_SHOP)(function(){
+  codeLines($('shopreply'),CAP.shop.reply_first.split('\n').map(l=>[esc(l)||' ',/"name"|text_value=/.test(l)?'n':/"price"|number_value=/.test(l)?'pr':/score/.test(l)?'sc':'']));
   $('shopreply').querySelectorAll('.cl').forEach(l=>l.style.font='12px/1.42 var(--mono)')})();
+
 
 // notes users
 const NOTESCODE=[
@@ -636,13 +523,13 @@ const NOTESCODE=[
  ['        return_metadata=MetadataQuery(score=<span class="k">True</span>),'],
  ['    )'],
  ['    <span class="k">return</span> [o.properties[<span class="s">"title"</span>] <span class="k">for</span> o <span class="k">in</span> result.objects]']];
-codeLines($('notescode'),NOTESCODE);
+if(HAS_NOTES)codeLines($('notescode'),NOTESCODE);
 
 // notes wire
-(function(){const a=reqLines(CAP['notes:ana'].request),b=reqLines(CAP['notes:ben'].request);
+if(HAS_NOTES)(function(){const a=reqLines(CAP['notes:ana'].request),b=reqLines(CAP['notes:ben'].request);
   codeLines($('anareq'),a);codeLines($('benreq'),b);
-  $('eqcol').innerHTML=a.map((l,i)=>`<div class="cl" data-i="${i}" style="font:14px/1.6 var(--mono);text-align:center;color:var(--fg3)">${l[0]===b[i][0]?'=':'≠'}</div>`).join('');
-  for(const id of ['anareq','benreq'])$(id).querySelectorAll('.cl').forEach(l=>l.style.font='14px/1.6 var(--mono)');
+  $('eqcol').innerHTML=a.map((l,i)=>`<div class="cl" data-i="${i}" style="font:12.5px/1.6 var(--mono);text-align:center;color:var(--fg3)">${l[0]===b[i][0]?'=':'≠'}</div>`).join('');
+  for(const id of ['anareq','benreq'])$(id).querySelectorAll('.cl').forEach(l=>l.style.font='12.5px/1.6 var(--mono)');
 })();
 function renderNotesWire(b,step){
   const rows=[$('anareq'),$('benreq'),$('eqcol')].map(e=>[...e.querySelectorAll('.cl')]);
@@ -668,8 +555,8 @@ function why(box,user){const t=CAP['notes:'+user].trace;
 
 // guards
 const GUARDS=[['notes:missing','g0'],['notes:unknown','g1'],['notes:cold','g2']];
-for(const [k,id] of GUARDS){const req=CAP[k].request.split('\n'),t=req.find(l=>l.startsWith('tenant:'));
-  $(id+'t').innerHTML=t?`<span style="color:var(--amber)">${esc(t)}</span>`:'<span style="color:var(--fg3)">tenant: (unset)</span>';
+if(HAS_NOTES)for(const [k,id] of GUARDS){const t=CAP[k].request.match(/^ {4}(tenant=.*?),?$/m);
+  $(id+'t').innerHTML=t?`<span style="color:var(--amber)">${esc(t[1])}</span>`:'<span style="color:var(--fg3)">tenant not set</span>';
   $(id+'e').textContent=CAP[k].message}
 
 const HOOKS={
