@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weaviate visual explainers</title>
+<meta name="description" content="Unofficial visual explainers of Weaviate internals. Search them with a vector index or a BM25 inverted index and watch each one work.">
+<style>
+@font-face{font-family:Jakarta;src:url('assets/fonts/PlusJakartaSans.ttf') format('truetype');font-weight:200 800;font-display:swap}
+@font-face{font-family:Inter;src:url('assets/fonts/Inter.ttf') format('truetype');font-weight:100 900;font-display:swap}
+/* Same palette as the explainers: warm paper, midnight ink, one hue per meaning. */
+:root{color-scheme:light;
+--bg:#f4f1ea;--surface:#fff;--line:#1c183814;--line2:#1c183826;
+--fg:#1c1838;--fg2:#56526f;--fg3:#8b87a1;--track:#1c18380c;--dots:#1c183812;
+--shadow:0 18px 40px -22px #1c183866,0 1px 3px #1c18381a;
+--paper2:#f4f0e7;--paper-line:#e4ded1;
+--accent:#1b8a63;--vec:#4cc497;--vec-ink:#1d7657;--kw:#5b8def;--kw-ink:#2f5fc0;--amber:#b7811b;--amber-ink:#8a6418;--coral:#cf4f3f;
+--ink-bg:#1b1735;--ink-fg:#efecf8;--ink-fg2:#b3afcf;--ink-fg3:#8a86ad;
+--mono:Menlo,Consolas,monospace;--ease:cubic-bezier(.65,.05,.2,1)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.5 Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(ellipse 70% 40% at 50% 0%,#faf8f3 0,transparent 70%),radial-gradient(ellipse 50% 40% at 100% 30%,#e6f2ec 0,transparent 70%),var(--bg)}
+body:before{content:"";position:fixed;inset:0;background-image:radial-gradient(var(--dots) 1px,transparent 1px);background-size:24px 24px;pointer-events:none;mask-image:linear-gradient(#000,transparent 70%);z-index:-1}
+code,.mono{font-family:var(--mono)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--kw);outline-offset:2px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 clamp(14px,3vw,36px)}
+
+/* masthead */
+.mast{display:flex;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.mast img{width:104px;display:block}
+.mast .kicker{color:var(--accent);font:600 .72rem Inter;letter-spacing:.12em;text-transform:uppercase}
+.mast .by{margin-left:auto;font:500 .78rem Inter;color:var(--fg3)}
+.mast .by a{color:var(--fg2);text-decoration:none;border-bottom:1px solid var(--line2)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;padding:34px 0 18px}
+.hero h1{margin:0;font:750 clamp(2rem,4.4vw,3.3rem)/1.04 Jakarta;letter-spacing:-.035em}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--kw-ink),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:12px 0 0;max-width:60ch;color:var(--fg2);font-size:1.05rem}
+
+/* search + controls */
+.controls{position:sticky;top:0;z-index:5;padding:12px 0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px)}
+.searchrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.search{flex:1 1 420px;position:relative;display:flex;align-items:center;height:54px;border-radius:14px;background:var(--surface);border:1.5px solid var(--line2);box-shadow:var(--shadow);padding:0 16px;gap:12px;transition:border-color .3s,box-shadow .3s}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--vec) 25%,transparent),var(--shadow)}
+.search .mag{width:15px;height:15px;border:2px solid var(--fg3);border-radius:50%;position:relative;flex:none}
+.search .mag:after{content:"";position:absolute;width:7px;height:2px;background:var(--fg3);right:-7px;bottom:-3px;transform:rotate(45deg)}
+.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:500 1.1rem Inter;color:var(--fg)}
+.search input::placeholder{color:var(--fg3)}
+.search kbd{font:600 .72rem var(--mono);color:var(--fg3);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.seg{display:flex;padding:4px;border-radius:12px;background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+.seg button{border:0;background:transparent;font:600 .86rem Inter;color:var(--fg2);padding:9px 14px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:background .25s,color .25s}
+.seg button i{width:9px;height:9px;border-radius:50%;background:var(--vec)}
+.seg button[data-v=bm25] i{border-radius:2px;background:var(--kw)}
+.seg button[data-v=both] i{background:linear-gradient(90deg,var(--vec) 50%,var(--kw) 50%)}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.presets span{font:600 .7rem Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);margin-right:2px}
+.presets button{font:500 .84rem Inter;color:var(--fg2);background:transparent;border:1px solid var(--line2);border-radius:100px;padding:4px 12px;cursor:pointer;transition:all .2s}
+.presets button:hover{color:var(--fg);border-color:var(--fg2);background:var(--surface)}
+.presets button.on{color:var(--fg);border-color:var(--accent);background:color-mix(in srgb,var(--vec) 14%,transparent)}
+
+/* views */
+.views{display:grid;gap:18px;margin:8px 0 40px}
+.views.both{grid-template-columns:1fr 1fr}
+.views:not(.both) .view:not(.on){display:none}
+@media (max-width:1100px){.views.both{grid-template-columns:1fr}}
+.view{border-radius:18px;overflow:hidden;box-shadow:var(--shadow);min-width:0}
+.vhead{display:flex;align-items:baseline;gap:12px;padding:14px 20px 10px;flex-wrap:wrap}
+.vhead h2{margin:0;font:700 1.15rem Jakarta;letter-spacing:-.015em}
+.vhead .label{font:600 .72rem Inter;letter-spacing:.12em;text-transform:uppercase}
+.vhead .stat{margin-left:auto;font:12px var(--mono)}
+
+/* vector view: dark ink panel */
+.vview{background:var(--ink-bg);color:var(--ink-fg)}
+.vview .label{color:var(--vec)}.vview .stat{color:var(--ink-fg3)}
+.vbody{display:grid;grid-template-columns:minmax(0,1fr) 290px}
+.views.both .vbody{grid-template-columns:1fr}
+.space{position:relative;aspect-ratio:1000/620;margin:0 6px 6px 12px}
+.space svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.zone{font:700 11px Inter;letter-spacing:.16em;text-transform:uppercase;fill:#ffffff3a;text-anchor:middle;transition:fill .6s}
+.zone.lit{fill:#ffffff9a}
+.dotg{cursor:default}
+.dot{fill:#c9c4ee;opacity:.42;transition:opacity .5s,r .5s var(--ease),fill .5s}
+.dotg.nn .dot{opacity:1;fill:var(--vec)}
+.dotg.dim .dot{opacity:.18}
+.dotg:hover .dot{opacity:1;fill:#fff}
+.drift{animation:drift 7s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(-1.6px,1px)}to{transform:translate(1.6px,-1.2px)}}
+.halo{fill:url(#haloGrad);opacity:.9;animation:pulse 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{0%,100%{transform:scale(.85);opacity:.55}50%{transform:scale(1.15);opacity:1}}
+.realdot{fill:#ffd88a;stroke:#fff;stroke-width:2}
+.realring{fill:none;stroke:#ffd88a;stroke-width:1.2;opacity:.6}
+.qdot{fill:var(--coral);stroke:#fff;stroke-width:2.5}
+.qring{fill:none;stroke:var(--coral);stroke-width:1.2;opacity:0}
+.qring.go{animation:ring 2.4s ease-out infinite}
+.qring.go.r2{animation-delay:.8s}.qring.go.r3{animation-delay:1.6s}
+@keyframes ring{from{r:8;opacity:.8}to{r:110;opacity:0}}
+.nnline{stroke:var(--vec);stroke-width:1.6;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);opacity:.85;transition:stroke-dashoffset .9s var(--ease)}
+.nnline.real{stroke:#ffd88a;stroke-width:2.4}
+.nnline.on{stroke-dashoffset:0}
+.qlabel{position:absolute;transform:translate(-50%,-150%);font:600 12px var(--mono);color:#fff;background:var(--coral);padding:2px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;transition:left .9s var(--ease),top .9s var(--ease),opacity .4s;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.realcard{position:absolute;transform:translate(14px,-50%);display:block;width:210px;padding:9px 12px;border-radius:11px;background:#fffdf7;color:var(--fg);text-decoration:none;box-shadow:0 14px 30px -12px #000c,0 0 0 1px #ffd88a;transition:transform .25s var(--ease),box-shadow .25s}
+.realcard.flip{transform:translate(calc(-100% - 14px),-50%)}
+.realcard:hover{box-shadow:0 18px 36px -12px #000e,0 0 0 2px #ffd88a}
+.realcard b{display:block;font:700 .92rem/1.2 Jakarta}
+.realcard small{display:block;margin-top:3px;font:500 .72rem Inter;color:var(--fg3)}
+.realcard .rk{position:absolute;right:-8px;top:-9px;font:700 11px var(--mono);background:var(--vec);color:var(--ink-bg);border-radius:100px;padding:1px 7px;opacity:0;transition:opacity .3s}
+.realcard.ranked .rk{opacity:1}
+.tip{position:absolute;pointer-events:none;transform:translate(-50%,calc(-100% - 12px));background:#fff;color:var(--fg);border-radius:9px;padding:6px 10px;font:600 .8rem/1.3 Inter;white-space:nowrap;box-shadow:0 10px 24px -8px #000a;opacity:0;transition:opacity .15s}
+.tip small{display:block;font:500 .7rem Inter;color:var(--fg3)}
+.tip.on{opacity:1}
+.vside{padding:4px 18px 18px;border-left:1px solid #ffffff14}
+.views.both .vside{border-left:0;border-top:1px solid #ffffff14;padding-top:12px}
+.sidehead{font:600 .7rem Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-fg3);margin:8px 0 8px}
+.qvec{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;font:11.5px var(--mono);color:var(--ink-fg2);margin-bottom:12px}
+.qvec .b{height:7px;border-radius:4px;background:#ffffff12;position:relative;overflow:hidden}
+.qvec .b i{position:absolute;inset:0 auto 0 0;background:var(--coral);border-radius:4px;transition:width .7s var(--ease)}
+.hits{list-style:none;margin:0;padding:0}
+.hits li{display:grid;grid-template-columns:20px 1fr auto;gap:2px 8px;align-items:baseline;padding:6px 0;border-top:1px solid #ffffff10;opacity:0;transform:translateY(6px);animation:in .45s var(--ease) forwards}
+.hits .n{font:600 12px var(--mono);color:var(--ink-fg3)}
+.hits .t{font:500 .85rem/1.3 Inter;color:var(--ink-fg2)}
+.hits .s{font:12px var(--mono);color:var(--ink-fg3)}
+.hits .bar{grid-column:2/4;height:4px;border-radius:2px;background:#ffffff10;position:relative}
+.hits .bar i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--vec)}
+.hits li.real .t{color:#ffd88a;font-weight:650}
+.hits li.real .t a{color:inherit}
+.hits li.real .bar i{background:#ffd88a}
+@keyframes in{to{opacity:1;transform:none}}
+.empty{font:.85rem/1.5 Inter;color:var(--ink-fg3)}
+
+/* bm25 view: paper panel */
+.bview{background:var(--surface)}
+.bview .label{color:var(--kw-ink)}.bview .stat{color:var(--fg3)}
+.bbody{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0}
+.views.both .bbody{grid-template-columns:1fr}
+.bmain{padding:2px 20px 20px;min-width:0}
+.bside{padding:4px 18px 18px;border-left:1px solid var(--line);background:#fcfbf8}
+.views.both .bside{border-left:0;border-top:1px solid var(--line)}
+.stage{font:600 .7rem Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);margin:12px 0 8px;display:flex;gap:10px;align-items:center}
+.stage:after{content:"";flex:1;height:1px;background:var(--line)}
+.stage .num{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--fg);color:var(--bg);font:700 10px var(--mono);letter-spacing:0}
+.tokens{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:32px;font:13px var(--mono)}
+.tok{--tc:var(--kw);padding:4px 9px;border-radius:7px;background:color-mix(in srgb,var(--tc) 14%,transparent);border:1.5px solid var(--tc);color:var(--fg);font-weight:600;opacity:0;transform:translateY(-6px);animation:in .4s var(--ease) forwards}
+.tok.stop{--tc:var(--line2);color:var(--fg3);text-decoration:line-through;font-weight:400;background:transparent;border-style:dashed}
+.tok.miss{--tc:var(--fg3);color:var(--fg3);border-style:dashed;background:transparent}
+.tok small{font:500 10px Inter;margin-left:5px;color:var(--fg3);text-decoration:none;display:inline-block}
+.arrow{color:var(--fg3)}
+.postings{display:grid;gap:7px}
+.prow{display:grid;grid-template-columns:118px 92px minmax(0,1fr);gap:10px;align-items:center;opacity:0;transform:translateX(-8px);animation:in .45s var(--ease) forwards}
+.prow .term{--tc:var(--kw);font:700 13px var(--mono);color:var(--fg);padding:5px 9px;border-radius:7px;background:color-mix(in srgb,var(--tc) 14%,transparent);box-shadow:inset 3px 0 0 var(--tc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .df{font:11.5px/1.3 var(--mono);color:var(--fg3)}
+.prow .df b{color:var(--fg2);font-weight:600}
+.plist{display:flex;flex-wrap:wrap;gap:4px;align-items:center;position:relative;padding-left:12px}
+.plist:before{content:"";position:absolute;left:0;top:50%;width:8px;height:1.5px;background:var(--line2)}
+.chip{--tc:var(--kw);display:inline-grid;place-items:center;min-width:30px;height:24px;padding:0 5px;border-radius:5px;font:600 11px var(--mono);color:var(--fg2);background:var(--paper2);border:1px solid var(--paper-line);opacity:0;transform:scale(.6);animation:pop .35s var(--ease) forwards;cursor:default;position:relative}
+.chip sup{font-size:9px;color:var(--fg3);margin-left:1px}
+.chip.hit{background:color-mix(in srgb,var(--tc) 18%,#fff);border-color:var(--tc);color:var(--fg)}
+.chip.real{background:#ffe7b0;border:1.5px solid var(--amber);color:var(--amber-ink);height:28px;padding:0 9px;font-size:11.5px;text-decoration:none}
+.chip.real:hover{background:#ffd88a}
+@keyframes pop{to{opacity:1;transform:none}}
+.lexicon{position:relative;height:96px;overflow:hidden;border-radius:10px;background:var(--paper2);padding:8px 10px;font:10.5px/1.55 var(--mono);color:#1c183850;word-spacing:4px;mask-image:linear-gradient(#000 70%,transparent)}
+.lexicon span{transition:color .4s,background .4s}
+.lexicon span.lit{color:var(--fg);background:color-mix(in srgb,var(--tc) 30%,transparent);border-radius:3px;font-weight:700}
+.acc{list-style:none;margin:0;padding:0}
+.acc li{padding:7px 0;border-top:1px solid var(--line);opacity:0;transform:translateY(6px);animation:in .45s var(--ease) forwards}
+.acc .row1{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:baseline}
+.acc .n{font:600 12px var(--mono);color:var(--fg3)}
+.acc .t{font:500 .85rem/1.3 Inter;color:var(--fg2)}
+.acc .s{font:12px var(--mono);color:var(--fg3)}
+.acc li.real .t{color:var(--amber-ink);font-weight:650}
+.stack{display:flex;height:7px;margin:5px 0 0 28px;border-radius:4px;overflow:hidden;background:var(--track)}
+.stack i{height:100%;width:0;transition:width .8s var(--ease)}
+.formula{font:11.5px/1.6 var(--mono);color:var(--fg3);margin-top:14px;padding-top:10px;border-top:1px dashed var(--line2)}
+.bview .empty{color:var(--fg3)}
+
+/* explainer list */
+.sect{display:flex;align-items:baseline;gap:12px;margin:10px 0 14px}
+.sect h2{margin:0;font:750 1.5rem Jakarta;letter-spacing:-.02em}
+.sect span{color:var(--fg3);font-size:.9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px;margin-bottom:40px}
+.ecard{display:block;text-decoration:none;color:var(--fg);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden;transition:transform .3s var(--ease),box-shadow .3s}
+.ecard:hover{transform:translateY(-3px);box-shadow:0 26px 50px -24px #1c183888,0 1px 3px #1c18381a}
+.ecard .thumb{height:120px;background:var(--ink-bg);position:relative;overflow:hidden}
+.ecard .thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.ecard .body{padding:14px 18px 16px}
+.ecard h3{margin:0;font:700 1.15rem/1.25 Jakarta;letter-spacing:-.015em}
+.ecard p{margin:6px 0 10px;color:var(--fg2);font-size:.93rem}
+.ecard .tags{display:flex;gap:6px;flex-wrap:wrap}
+.ecard .tags span{font:600 .7rem Inter;padding:2px 8px;border-radius:100px;background:var(--paper2);color:var(--fg2)}
+.ecard .meta{display:flex;justify-content:space-between;margin-top:12px;font:500 .78rem Inter;color:var(--fg3)}
+.ecard .meta b{color:var(--accent)}
+.ecard.soon{background:transparent;border:1.5px dashed var(--line2);box-shadow:none;display:grid;place-items:center;min-height:260px;color:var(--fg3);text-align:center;padding:24px}
+.ecard.soon:hover{transform:none}
+footer{border-top:1px solid var(--line);padding:16px 0 40px;font-size:.84rem;color:var(--fg3);line-height:1.6}
+footer p{margin:0 0 6px;max-width:100ch}
+
+@media (max-width:760px){.vbody,.bbody{grid-template-columns:1fr}.vside{border-left:0}.bside{border-left:0}.prow{grid-template-columns:96px 1fr}.prow .df{display:none}.hero{grid-template-columns:1fr}.realcard{width:160px}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;animation-delay:0s!important;transition-delay:0s!important}}
+</style></head>
+<body>
+<div class="wrap">
+  <header class="mast"><img alt="Weaviate" src="assets/weaviate-logo.svg"><div><div class="kicker">Unofficial visual explainers</div></div>
+    <div class="by">by <a href="https://x.com/_jphwang" target="_blank" rel="noopener">@_jphwang</a></div></header>
+
+  <section class="hero">
+    <div><h1>Search the explainers <em>two ways</em></h1>
+      <p>This index is itself a search engine. The same pages are indexed twice: as points in a vector space, and as postings in a BM25 inverted index. Type a question and watch both indexes answer it.</p></div>
+  </section>
+
+  <div class="controls">
+    <div class="searchrow">
+      <label class="search"><span class="mag"></span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Ask something, e.g. how does hybrid search rank results?" aria-label="Search the explainers"><kbd>/</kbd></label>
+      <div class="seg" role="group" aria-label="Index view">
+        <button data-v="vector" aria-pressed="true"><i></i>Vector</button>
+        <button data-v="bm25" aria-pressed="false"><i></i>BM25</button>
+        <button data-v="both" aria-pressed="false"><i></i>Both</button>
+      </div>
+    </div>
+    <div class="presets" id="presets"><span>Try</span></div>
+  </div>
+
+  <main class="views" id="views">
+    <section class="view vview on" data-v="vector" aria-label="Vector index view">
+      <div class="vhead"><span class="label">vector index</span><h2>Nearest neighbors by meaning</h2><span class="stat" id="vstat"></span></div>
+      <div class="vbody">
+        <div class="space" id="space">
+          <svg viewBox="0 0 1000 620" id="vsvg" aria-hidden="true">
+            <defs>
+              <radialGradient id="zoneGrad"><stop offset="0" stop-color="#7a6fe0" stop-opacity=".28"/><stop offset="1" stop-color="#7a6fe0" stop-opacity="0"/></radialGradient>
+              <radialGradient id="zoneLit"><stop offset="0" stop-color="#4cc497" stop-opacity=".34"/><stop offset="1" stop-color="#4cc497" stop-opacity="0"/></radialGradient>
+              <radialGradient id="haloGrad"><stop offset="0" stop-color="#ffd88a" stop-opacity=".75"/><stop offset=".45" stop-color="#ffd88a" stop-opacity=".18"/><stop offset="1" stop-color="#ffd88a" stop-opacity="0"/></radialGradient>
+              <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#ffffff08"/></pattern>
+            </defs>
+            <rect width="1000" height="620" fill="url(#grid)"/>
+            <g id="zones"></g><g id="lines"></g><g id="dots"></g><g id="query"></g>
+          </svg>
+          <div id="overlay"></div>
+          <div class="tip" id="tip"></div>
+        </div>
+        <aside class="vside">
+          <div class="sidehead">query embedding · 9 dims</div>
+          <div class="qvec" id="qvec"></div>
+          <div class="sidehead">top 6 by cosine similarity</div>
+          <ol class="hits" id="vhits"></ol>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view bview" data-v="bm25" aria-label="BM25 index view">
+      <div class="vhead"><span class="label">inverted index</span><h2>BM25 over postings lists</h2><span class="stat" id="bstat"></span></div>
+      <div class="bbody">
+        <div class="bmain">
+          <div class="stage"><span class="num">1</span>tokenize the query</div>
+          <div class="tokens" id="tokens"></div>
+          <div class="stage"><span class="num">2</span>look up each term's postings list</div>
+          <div class="postings" id="postings"></div>
+          <div class="stage"><span class="num">3</span>the whole vocabulary</div>
+          <div class="lexicon" id="lexicon"></div>
+        </div>
+        <aside class="bside">
+          <div class="stage" style="margin-top:12px">accumulate scores · top 6</div>
+          <ol class="acc" id="acc"></ol>
+          <div class="formula" id="formula"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="sect"><h2>Explainers</h2><span id="count"></span></div>
+  <div class="cards" id="cards"></div>
+
+  <footer>
+    <p>The corpus is this site's explainers plus a set of Weaviate topics that have no explainer yet. The topics appear as small dots and grey postings; only the gold entries link anywhere.</p>
+    <p>The BM25 index is real: lowercase word tokenization, English stopwords, no stemming, and Weaviate's default <code>k1 = 1.2</code>, <code>b = 0.75</code>. The vector index is a toy: each page is hand-labelled with nine topic weights, word vectors are averaged from the pages that use each word plus a small synonym list, and the 2D map places each point by its topic weights. No embedding model is involved.</p>
+  </footer>
+</div>
+
+<script>
+// ---------- corpus ----------
+// Real explainers link somewhere. Add new ones here; `text` feeds BM25, `topics` places the point in vector space.
+const EXPLAINERS=[
+ {id:'hybrid',title:'Hybrid search, end to end',href:'weaviate-internals/index.html',date:'9 Dec 2026',
+  blurb:'Follow one shop search from Python to Weaviate and back: the filter tree on the wire, BM25 and vector scores, and relative score fusion.',
+  tags:['hybrid','filters','gRPC','Python client'],
+  text:'hybrid search keyword bm25 vector meaning filters filter fusion alpha relative score ranking grpc python client request reply protobuf shop products price stock',
+  topics:{hybrid:.45,keyword:.2,vector:.2,filter:.25,client:.2}},
+];
+// Weaviate topics without an explainer: [title, extra terms, topics]
+const TOPICS=[
+ ['HNSW: navigable small-world graphs','layers entry point greedy graph neighbors approximate nearest neighbor ann','vector'],
+ ['ef, efConstruction and maxConnections','hnsw parameters recall latency graph build','vector:.7 storage:.3'],
+ ['Distance metrics: cosine, dot, L2','distance cosine dot product euclidean similarity','vector'],
+ ['Flat index for small collections','brute force exact nearest neighbor small','vector:.7 tenancy:.3'],
+ ['Dynamic index: flat to HNSW','dynamic switch threshold flat hnsw','vector:.6 tenancy:.4'],
+ ['Async indexing','queue background vector index import','vector:.5 storage:.5'],
+ ['Named vectors','multiple vectors per object target vector','vector:.7 client:.3'],
+ ['Multi-vector embeddings (ColBERT)','late interaction multi vector token embeddings','vector:.8 hybrid:.2'],
+ ['Vectorizer modules','embeddings model inference text2vec module','vector:.5 generative:.5'],
+ ['Bring your own vectors','import embeddings custom vector','vector:.6 client:.4'],
+ ['Product quantization (PQ)','compress codebook centroids segments memory','compression:.8 vector:.2'],
+ ['Binary quantization (BQ)','bits compress memory rescoring','compression'],
+ ['Scalar quantization (SQ)','int8 compress buckets memory','compression'],
+ ['Rotational quantization (RQ)','rotation compress memory','compression'],
+ ['Rescoring compressed vectors','rescore original vectors disk recall','compression:.6 vector:.4'],
+ ['Vector cache and memory','cache ram memory limit','compression:.5 storage:.5'],
+ ['Inverted index and postings','inverted index postings term document frequency','keyword'],
+ ['BM25 scoring: k1 and b','bm25 k1 b term frequency idf document length','keyword'],
+ ['Tokenization: word, field, whitespace','tokenization tokenizer lowercase split','keyword'],
+ ['Stopwords','stopwords preset english ignored','keyword'],
+ ['BlockMax WAND','block max wand skip postings top k fast','keyword:.7 storage:.3'],
+ ['Property length normalization','property length avgdl normalization','keyword'],
+ ['Searchable vs filterable properties','index searchable filterable property','keyword:.5 filter:.5'],
+ ['Keyword operators: and, or','operator and or minimum match','keyword:.7 client:.3'],
+ ['Trigram and GSE tokenization','trigram japanese chinese gse kagome tokenization','keyword'],
+ ['Relative score fusion','normalize min max scores fusion alpha','hybrid'],
+ ['Ranked fusion','reciprocal rank fusion rank','hybrid'],
+ ['Choosing alpha','alpha weight keyword vector balance','hybrid'],
+ ['Rerankers','rerank cross encoder reorder results','hybrid:.5 generative:.5'],
+ ['Autocut','autocut jumps scores cut results limit','hybrid'],
+ ['Max vector distance in hybrid','threshold distance hybrid vector','hybrid:.6 vector:.4'],
+ ['Filters: where operators','where filter equal less than like operators','filter'],
+ ['Roaring bitmaps','bitmap allow list filter set','filter:.7 storage:.3'],
+ ['ACORN filtered vector search','acorn filter hnsw two hop','filter:.6 vector:.4'],
+ ['Pre-filtering vs post-filtering','pre filter post filter allow list','filter:.6 vector:.4'],
+ ['Range filters','range numbers dates greater less','filter'],
+ ['Geo filters','geo coordinates radius location','filter'],
+ ['Filtering by reference','cross reference filter','filter:.7 client:.3'],
+ ['Aggregations','aggregate count group facets','filter:.6 client:.4'],
+ ['Multi-tenancy: one shard per tenant','tenant shard isolation','tenancy'],
+ ['Tenant states: active, inactive, offloaded','tenant activity status cold hot','tenancy:.7 storage:.3'],
+ ['Auto tenant creation and activation','auto tenant create activate','tenancy'],
+ ['Offloading tenants','offload cloud cold storage','tenancy:.5 storage:.5'],
+ ['Role-based access control','rbac roles permissions authorization','tenancy:.7 client:.3'],
+ ['LSM store: memtables and segments','lsm memtable segment flush','storage'],
+ ['Segment compaction','compaction merge segments','storage'],
+ ['Write-ahead log','wal write ahead log crash recovery','storage'],
+ ['Sharding a collection','shards distribute nodes','storage'],
+ ['Replication and consistency levels','replica consistency quorum','storage'],
+ ['Raft schema consensus','raft schema cluster leader','storage'],
+ ['Backups','backup restore filesystem','storage'],
+ ['gRPC vs REST in the Python client','grpc rest protobuf transport','client'],
+ ['Batch imports','batch import throughput errors','client:.7 storage:.3'],
+ ['Collections and schema','collection schema property data type','client'],
+ ['Cross-references','reference link objects','client'],
+ ['Async Python client','async await python client','client'],
+ ['Query metadata: score and distance','metadata score distance explain','client:.5 hybrid:.5'],
+ ['Retrieval augmented generation (RAG)','rag retrieval generation llm prompt','generative'],
+ ['Generative search prompts','single prompt grouped task llm','generative:.7 client:.3'],
+ ['Query agent','agent natural language query llm','generative'],
+ ['Chunking documents','chunk split documents passages','generative:.5 keyword:.5'],
+];
+const DIMS=['vector','compression','generative','keyword','hybrid','filter','tenancy','storage','client'];
+const ZONE_LABEL={vector:'vectors & ANN',compression:'compression',generative:'generative',keyword:'keywords',hybrid:'hybrid',filter:'filters',tenancy:'tenancy',storage:'storage',client:'client & API'};
+// Where each topic dimension sits on the 1000×620 map.
+const ANCHOR={vector:[250,215],compression:[115,385],generative:[430,88],keyword:[770,165],hybrid:[515,290],filter:[575,470],tenancy:[850,490],storage:[300,515],client:[875,320]};
+// Words outside the corpus that should still carry meaning in the toy embedding.
+const SYNONYMS={
+ vector:'meaning semantic semantically similar similarity embedding embeddings nearest neighbour neighbours concept concepts',
+ keyword:'words word exact lexical literal spelling terms term text',
+ hybrid:'combine combined both blend mix ranking rank ranked relevance relevant order',
+ filter:'exclude where condition conditions price stock narrow only attribute attributes',
+ tenancy:'private privacy users user customer customers isolate isolated isolation saas separate per',
+ storage:'disk durable crash persist persistence scale scaling cluster node nodes replicas',
+ client:'python sdk api code typescript request requests wire send',
+ compression:'compress compressed smaller memory ram cheap cheaper quantize quantization shrink',
+ generative:'llm gpt generate answer answers summarize chat chatbot agentic',
+};
+const STOP=new Set('a an and are as at be but by for if in into is it no not of on or such that the their then there these they this to was will with how do does what why when which who i my me we our you your can from about vs per'.split(' '));
+
+const parseTopics=s=>Object.fromEntries(s.split(' ').map(p=>{const [k,w]=p.split(':');return [k,w?+w:1]}));
+const DOCS=[
+ ...EXPLAINERS.map(e=>({...e,real:true,body:`${e.title} ${e.blurb} ${e.tags.join(' ')} ${e.text}`})),
+ ...TOPICS.map(([title,text,t])=>({title,real:false,body:`${title} ${text}`,topics:parseTopics(t)})),
+].map((d,i)=>({...d,n:i+1,tag:'d'+String(i+1).padStart(2,'0')}));
+
+// ---------- BM25 index ----------
+const tokenize=s=>s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const K1=1.2,Bp=0.75;
+const INDEX=new Map(); // term -> [{doc,tf}]
+for(const d of DOCS){
+  const toks=tokenize(d.body).filter(t=>!STOP.has(t));d.len=toks.length;
+  const tf={};for(const t of toks)tf[t]=(tf[t]||0)+1;d.tf=tf;
+  for(const [t,c] of Object.entries(tf)){if(!INDEX.has(t))INDEX.set(t,[]);INDEX.get(t).push({doc:d,tf:c})}
+}
+const N=DOCS.length,AVGDL=DOCS.reduce((s,d)=>s+d.len,0)/N;
+const idf=t=>{const df=INDEX.get(t)?.length||0;return Math.log(1+(N-df+.5)/(df+.5))};
+function bm25(query){
+  const toks=tokenize(query).map(t=>({t,stop:STOP.has(t),df:INDEX.get(t)?.length||0}));
+  const terms=[...new Set(toks.filter(x=>!x.stop&&x.df).map(x=>x.t))];
+  const acc=new Map();
+  terms.forEach((t,ti)=>{const w=idf(t);for(const {doc,tf} of INDEX.get(t)){
+    const s=w*tf*(K1+1)/(tf+K1*(1-Bp+Bp*doc.len/AVGDL));
+    const a=acc.get(doc)||{doc,score:0,parts:[]};a.score+=s;a.parts.push([ti,s]);acc.set(doc,a)}});
+  return {toks,terms,ranked:[...acc.values()].sort((a,b)=>b.score-a.score)};
+}
+
+// ---------- toy embedding ----------
+const stem=t=>t.length>4&&t.endsWith('s')&&!t.endsWith('ss')?t.slice(0,-1):t;
+const zero=()=>DIMS.map(()=>0);
+const norm=v=>{const m=Math.hypot(...v);return m?v.map(x=>x/m):v};
+const topicVec=o=>norm(DIMS.map(k=>o[k]||0));
+const WORDVEC=new Map();
+const addWord=(w,v)=>{w=stem(w);const cur=WORDVEC.get(w)||zero();WORDVEC.set(w,cur.map((x,i)=>x+v[i]))};
+for(const d of DOCS){d.tv=topicVec(d.topics);for(const t of Object.keys(d.tf))addWord(t,d.tv)}
+for(const [k,ws] of Object.entries(SYNONYMS))for(const w of ws.split(' '))addWord(w,topicVec({[k]:1.5}));
+for(const [w,v] of WORDVEC)WORDVEC.set(w,norm(v));
+const embedWords=ws=>{const v=zero();let n=0;for(const w of ws){const e=WORDVEC.get(stem(w));if(e){e.forEach((x,i)=>v[i]+=x);n++}}return n?norm(v):null};
+for(const d of DOCS){const w=embedWords(Object.keys(d.tf));d.vec=norm(d.tv.map((x,i)=>.65*x+.35*(w?w[i]:0)))}
+const cos=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+
+// Place each vector on the map: anchor-weighted average with sharpened weights, then a little repulsion so dots don't overlap.
+function place(v){let x=0,y=0,s=0;DIMS.forEach((k,i)=>{const w=Math.max(v[i],0)**3;x+=w*ANCHOR[k][0];y+=w*ANCHOR[k][1];s+=w});return s?[x/s,y/s]:[500,310]}
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296}
+for(const d of DOCS){const [x,y]=place(d.vec),a=hash(d.title)*Math.PI*2,r=22+hash(d.title+'r')*38;d.x=x+Math.cos(a)*r;d.y=y+Math.sin(a)*r}
+for(let it=0;it<60;it++)for(const a of DOCS)for(const b of DOCS){if(a===b)continue;const dx=a.x-b.x,dy=a.y-b.y,dist=Math.hypot(dx,dy)||1,min=(a.real||b.real)?46:24;
+  if(dist<min){const p=(min-dist)/dist*.5;a.x+=dx*p;a.y+=dy*p}}
+for(const d of DOCS){d.x=Math.min(975,Math.max(25,d.x));d.y=Math.min(600,Math.max(22,d.y))}
+
+// ---------- rendering helpers ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+// Every interpolated corpus or query string passes through esc() before reaching H().html.
+const H=el=>({set html(markup){const r=document.createRange();r.selectNodeContents(el);el.replaceChildren(r.createContextualFragment(markup))}});
+const NS='http://www.w3.org/2000/svg';
+const svgEl=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent?.appendChild(e);return e};
+const TERM_COLORS=['#5b8def','#1b8a63','#b7811b','#7c57d9','#cf4f3f','#d36c3e','#2f9fb3'];
+const tc=i=>TERM_COLORS[i%TERM_COLORS.length];
+const pct=(x,y)=>`left:${x/10}%;top:${y/6.2}%`;
+
+// ---------- vector view: static layer ----------
+const zonesG=$('zones'),dotsG=$('dots'),linesG=$('lines'),queryG=$('query');
+const zoneEls={};
+for(const k of DIMS){const [x,y]=ANCHOR[k];
+  const glow=svgEl('circle',{cx:x,cy:y,r:120,fill:'url(#zoneGrad)'},zonesG);
+  const label=svgEl('text',{x,y:y-62,class:'zone'},zonesG);label.textContent=ZONE_LABEL[k];
+  zoneEls[k]={glow,label}}
+for(const d of DOCS){
+  const g=svgEl('g',{class:'dotg'},dotsG),inner=svgEl('g',{class:'drift',style:`animation-delay:${-hash(d.title+'d')*7}s`},g);
+  if(d.real){svgEl('circle',{cx:d.x,cy:d.y,r:46,class:'halo'},inner);svgEl('circle',{cx:d.x,cy:d.y,r:17,class:'realring'},inner);svgEl('circle',{cx:d.x,cy:d.y,r:9,class:'realdot'},inner)}
+  else svgEl('circle',{cx:d.x,cy:d.y,r:4.2,class:'dot'},inner);
+  // A wider invisible target makes small dots easy to hover.
+  svgEl('circle',{cx:d.x,cy:d.y,r:d.real?20:11,fill:'transparent'},g);
+  d.g=g;
+  g.addEventListener('mouseenter',()=>showTip(d));g.addEventListener('mouseleave',hideTip);
+}
+const overlay=$('overlay');
+for(const d of DOCS.filter(d=>d.real)){
+  const a=document.createElement('a');a.className='realcard'+(d.x>720?' flip':'');a.href=d.href;a.style.cssText='position:absolute;'+pct(d.x,d.y);
+  H(a).html=`<span class="rk"></span><b>${esc(d.title)}</b><small>explainer · ${esc(d.date)}</small>`;overlay.appendChild(a);d.card=a}
+const qlabel=document.createElement('div');qlabel.className='qlabel';qlabel.style.opacity=0;overlay.appendChild(qlabel);
+const qrings=[1,2,3].map(i=>svgEl('circle',{cx:500,cy:310,r:8,class:'qring r'+i},queryG));
+const qdot=svgEl('circle',{cx:500,cy:310,r:8,class:'qdot',opacity:0},queryG);
+const tip=$('tip');
+function showTip(d){H(tip).html=`${esc(d.title)}<small>${d.tag} · ${d.real?'explainer, click to open':'topic · no explainer yet'}</small>`;tip.style.cssText=pct(d.x,d.y);tip.classList.add('on')}
+function hideTip(){tip.classList.remove('on')}
+$('vstat').textContent=`${N} points · ${DIMS.length} dims`;
+
+// ---------- vector view: query ----------
+let qpos=[500,310],qanim=0;
+function moveQuery(to){
+  cancelAnimationFrame(qanim);const from=[...qpos],t0=performance.now(),dur=900;
+  const step=now=>{const k=Math.min(1,(now-t0)/dur),e=k<.5?4*k*k*k:1-(-2*k+2)**3/2;
+    qpos=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];
+    for(const c of [qdot,...qrings]){c.setAttribute('cx',qpos[0]);c.setAttribute('cy',qpos[1])}
+    if(k<1)qanim=requestAnimationFrame(step)};
+  qanim=requestAnimationFrame(step);
+  qlabel.style.left=to[0]/10+'%';qlabel.style.top=to[1]/6.2+'%';
+}
+function renderVector(query){
+  const words=tokenize(query).filter(t=>!STOP.has(t));
+  const qv=query.trim()?embedWords(words):null;
+  H(linesG).html='';
+  for(const d of DOCS){d.g.classList.remove('nn','dim');if(d.card){d.card.classList.remove('ranked')}}
+  for(const k of DIMS){zoneEls[k].glow.setAttribute('fill','url(#zoneGrad)');zoneEls[k].label.classList.remove('lit')}
+  H($('qvec')).html=DIMS.map((k,i)=>`<span>${k}</span><span class="b"><i style="width:${qv?Math.max(0,qv[i])*100:0}%"></i></span>`).join('');
+  if(!qv){
+    qdot.setAttribute('opacity',0);qrings.forEach(r=>r.classList.remove('go'));qlabel.style.opacity=0;
+    H($('vhits')).html=`<li class="empty" style="opacity:1;transform:none;display:block;border:0">${query.trim()?'None of these words are in the toy embedding\'s vocabulary, so the query has no vector. A real embedding model would still place it somewhere.':'Type a query to embed it. The coral point lands near the pages whose topics it shares, and the lines show its nearest neighbors.'}</li>`;
+    return}
+  const ranked=DOCS.map(d=>({d,s:cos(qv,d.vec)})).sort((a,b)=>b.s-a.s),top=ranked.slice(0,6);
+  const to=place(qv);moveQuery([to[0]+(hash(query)-.5)*30,to[1]+(hash(query+'y')-.5)*30]);
+  qdot.setAttribute('opacity',1);qrings.forEach(r=>{r.classList.remove('go');r.getBoundingClientRect();r.classList.add('go')});
+  qlabel.textContent=query.trim();qlabel.style.opacity=1;
+  DIMS.forEach((k,i)=>{if(qv[i]>.35){zoneEls[k].glow.setAttribute('fill','url(#zoneLit)');zoneEls[k].label.classList.add('lit')}});
+  const topSet=new Set(top.map(x=>x.d));
+  for(const d of DOCS)d.g.classList.add(topSet.has(d)?'nn':'dim');
+  // Lines start once the query point has mostly arrived.
+  setTimeout(()=>top.forEach(({d},i)=>{
+    const len=Math.hypot(d.x-qpos[0],d.y-qpos[1]);
+    const l=svgEl('line',{x1:qpos[0],y1:qpos[1],x2:d.x,y2:d.y,class:'nnline'+(d.real?' real':''),style:`--len:${len};transition-delay:${i*90}ms`},linesG);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>l.classList.add('on')))}),700);
+  top.forEach(({d},i)=>{if(d.card){d.card.classList.add('ranked');d.card.querySelector('.rk').textContent='#'+(i+1)}});
+  H($('vhits')).html=top.map(({d,s},i)=>`<li class="${d.real?'real':''}" style="animation-delay:${300+i*70}ms"><span class="n">${i+1}</span><span class="t">${d.real?`<a href="${d.href}">${esc(d.title)}</a>`:esc(d.title)}</span><span class="s">${s.toFixed(2)}</span><span class="bar"><i style="width:${Math.max(0,s)*100}%"></i></span></li>`).join('');
+}
+
+// ---------- BM25 view ----------
+const VOCAB=[...INDEX.keys()].sort();
+H($('lexicon')).html=VOCAB.map(t=>`<span data-t="${esc(t)}">${esc(t)}</span>`).join(' ');
+$('bstat').textContent=`${N} docs · ${VOCAB.length} terms · avgdl ${AVGDL.toFixed(1)}`;
+H($('formula')).html=`score = Σ idf(t) · tf·(k1+1) / (tf + k1·(1−b+b·dl/avgdl))<br>k1 = ${K1} · b = ${Bp} · N = ${N}`;
+const SAMPLE=['search','vector','filter','tenant','hybrid'];
+function chip(doc,tf,ti,hit,delay){
+  const sup=tf>1?`<sup>×${tf}</sup>`:'';
+  if(doc.real)return `<a class="chip real" href="${doc.href}" title="${esc(doc.title)}" style="--tc:${tc(ti)};animation-delay:${delay}ms">★ ${doc.tag}${sup}</a>`;
+  return `<span class="chip${hit?' hit':''}" title="${esc(doc.tag+' · '+doc.title)}" style="--tc:${tc(ti)};animation-delay:${delay}ms">${doc.n}${sup}</span>`;
+}
+function postingRow(t,ti,hitSet,rowDelay){
+  const list=INDEX.get(t)||[];
+  return `<div class="prow" style="animation-delay:${rowDelay}ms"><span class="term" style="--tc:${tc(ti)}">${esc(t)}</span><span class="df">df <b>${list.length}</b><br>idf <b>${idf(t).toFixed(2)}</b></span><span class="plist">${list.map(({doc,tf},j)=>chip(doc,tf,ti,hitSet.has(doc),rowDelay+120+j*28)).join('')}</span></div>`;
+}
+function renderBM25(query){
+  const {toks,terms,ranked}=bm25(query);
+  const top=ranked.slice(0,6),hitSet=new Set(top.map(r=>r.doc));
+  H($('tokens')).html=toks.length?`<span class="mono" style="color:var(--fg3)">"${esc(query.trim())}"</span><span class="arrow">→</span>`+toks.map((x,i)=>{
+    const ti=terms.indexOf(x.t);
+    const cls=x.stop?'tok stop':!x.df?'tok miss':'tok';
+    const note=x.stop?'<small>stopword</small>':!x.df?'<small>not in index</small>':'';
+    return `<span class="${cls}" style="--tc:${ti>=0?tc(ti):'var(--line2)'};animation-delay:${i*60}ms">${esc(x.t)}${note}</span>`}).join(''):
+    '<span class="empty">Type a query. Each word becomes a token; stopwords are dropped, and each remaining term looks up its postings list.</span>';
+  const shown=terms.length?terms:SAMPLE;
+  H($('postings')).html=(terms.length?'':'<div class="empty" style="font-size:.85rem;margin-bottom:2px">A sample of the index. Each chip is a document id; ★ marks a real explainer.</div>')+
+    shown.map((t,i)=>postingRow(t,terms.length?i:i,terms.length?hitSet:new Set(),toks.length*60+i*140)).join('');
+  // light the vocabulary wall and scroll the first lit term into view
+  const lex=$('lexicon');let first=null;
+  lex.querySelectorAll('span').forEach(s=>{const i=terms.indexOf(s.dataset.t);s.classList.toggle('lit',i>=0);s.style.setProperty('--tc',i>=0?tc(i):'');if(i>=0&&!first)first=s});
+  lex.scrollTo({top:first?first.offsetTop-30:0,behavior:'smooth'});
+  if(!top.length){H($('acc')).html=`<li class="empty" style="opacity:1;transform:none;border:0;font-size:.85rem">${toks.length?'No query term appears in any document. BM25 only matches exact tokens, so a synonym or a different word form scores zero.':'Scores appear here as each matching posting adds its term\'s contribution.'}</li>`;return}
+  const max=top[0].score,base=toks.length*60+terms.length*140+200;
+  H($('acc')).html=top.map((r,i)=>`<li class="${r.doc.real?'real':''}" style="animation-delay:${base+i*70}ms"><div class="row1"><span class="n">${i+1}</span><span class="t">${r.doc.real?`<a href="${r.doc.href}">★ ${esc(r.doc.title)}</a>`:esc(r.doc.title)}</span><span class="s">${r.score.toFixed(2)}</span></div><div class="stack">${r.parts.map(([ti,s])=>`<i data-w="${s/max*100}" style="background:${tc(ti)}" title="${esc(terms[ti])}: ${s.toFixed(2)}"></i>`).join('')}</div></li>`).join('');
+  setTimeout(()=>$('acc').querySelectorAll('.stack i').forEach(i=>i.style.width=i.dataset.w+'%'),base+200);
+}
+
+// ---------- explainer cards ----------
+function thumb(d){ // a miniature of the vector map around this explainer
+  const near=DOCS.filter(o=>o!==d).map(o=>({o,s:cos(d.vec,o.vec)})).sort((a,b)=>b.s-a.s).slice(0,5).map(x=>x.o);
+  const sx=x=>(x-d.x)*.9+200,sy=y=>(y-d.y)*.9+60;
+  return `<svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice">${DOCS.map(o=>`<circle cx="${sx(o.x)}" cy="${sy(o.y)}" r="${o===d?7:3}" fill="${o===d?'#ffd88a':near.includes(o)?'#4cc497':'#c9c4ee'}" opacity="${o===d||near.includes(o)?1:.35}"/>`).join('')}${near.map(o=>`<line x1="200" y1="60" x2="${sx(o.x)}" y2="${sy(o.y)}" stroke="#4cc497" stroke-width="1.2" opacity=".7"/>`).join('')}<circle cx="200" cy="60" r="22" fill="url(#haloGrad)"/></svg>`;
+}
+const real=DOCS.filter(d=>d.real);
+$('count').textContent=`${real.length} so far`;
+H($('cards')).html=real.map(d=>`<a class="ecard" href="${d.href}"><div class="thumb">${thumb(d)}</div><div class="body"><h3>${esc(d.title)}</h3><p>${esc(d.blurb)}</p><div class="tags">${d.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div><div class="meta"><span>${esc(d.date)} · ${d.tag}</span><b>Open →</b></div></div></a>`).join('')+
+  `<div class="ecard soon">More explainers are on the way.<br>Every small dot in the map is a candidate.</div>`;
+
+// ---------- controls ----------
+const PRESETS=['how does hybrid search rank results','filter products by price','keep each customer\'s data private','compress vectors to save memory','words versus meaning'];
+for(const p of PRESETS){const b=document.createElement('button');b.textContent=p;$('presets').append(b)}
+const input=$('q');
+let timer=0;
+function run(){
+  const q=input.value;
+  renderVector(q);renderBM25(q);
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.textContent===q));
+  const u=new URL(location.href);if(q.trim())u.searchParams.set('q',q);else u.searchParams.delete('q');history.replaceState(null,'',u);
+}
+input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,220)});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;input.value=b.textContent;run()});
+addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==input){e.preventDefault();input.focus();input.select()}});
+function setView(v){
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('views').classList.toggle('both',v==='both');
+  document.querySelectorAll('.view').forEach(el=>el.classList.toggle('on',v==='both'||el.dataset.v===v));
+  const u=new URL(location.href);u.hash=v;history.replaceState(null,'',u);
+  run(); // replay animations in the newly visible view
+}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+input.value=new URL(location.href).searchParams.get('q')||'';
+const hv=location.hash.slice(1);
+setView(['vector','bm25','both'].includes(hv)?hv:'vector');
+</script>
+</body></html>
