@@ -97,6 +97,7 @@ a{color:inherit}
 .nnline.on{stroke-dashoffset:0}
 .qlabel{position:absolute;transform:translate(-50%,-150%);font:600 12px var(--mono);color:#fff;background:var(--coral);padding:2px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;transition:left .9s var(--ease),top .9s var(--ease),opacity .4s;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .realcard{position:absolute;transform:translate(14px,-50%);display:block;width:210px;padding:9px 12px;border-radius:11px;background:#fffdf7;color:var(--fg);text-decoration:none;box-shadow:0 14px 30px -12px #000c,0 0 0 1px #ffd88a;transition:transform .25s var(--ease),box-shadow .25s}
+.realcard{max-width:calc(45% - 14px)}
 .realcard.flip{transform:translate(calc(-100% - 14px),-50%)}
 .realcard:hover{box-shadow:0 18px 36px -12px #000e,0 0 0 2px #ffd88a}
 .realcard b{display:block;font:700 .92rem/1.2 Jakarta}
@@ -281,6 +282,11 @@ const EXPLAINERS=[
   tags:['hybrid','filters','gRPC','Python client'],
   text:'hybrid search keyword bm25 vector meaning filters filter fusion alpha relative score ranking grpc python client request reply protobuf shop products price stock',
   topics:{hybrid:.45,keyword:.2,vector:.2,filter:.25,client:.2}},
+ {id:'pathseer',title:'PathSeer: skip the link, not the cabin',href:'pathseer/index.html',date:'10 Dec 2026',labelSide:'left',
+  blurb:'Why filtered graph search either wastes work or loses answers, and how PathSeer decides, link by link, which distances to compute.',
+  tags:['PathSeer','HNSW','filtered vector search'],
+  text:'pathseer graph traversal allow list acorn sweeping predicate two hop adaptive neighbor filtering ef selectivity recall approximate nearest neighbor search',
+  topics:{filter:.55,vector:.45}},
 ];
 // Weaviate topics without an explainer: [title, extra terms, topics]
 const TOPICS=[
@@ -442,7 +448,7 @@ for(const d of DOCS){
 }
 const overlay=$('overlay');
 for(const d of DOCS.filter(d=>d.real)){
-  const a=document.createElement('a');a.className='realcard'+(d.x>720?' flip':'');a.href=d.href;a.style.cssText='position:absolute;'+pct(d.x,d.y);
+  const a=document.createElement('a');a.className='realcard'+(d.labelSide==='left'||d.x>720?' flip':'');a.href=d.href;a.style.cssText='position:absolute;'+pct(d.x,d.y);
   H(a).html=`<span class="rk"></span><b>${esc(d.title)}</b><small>explainer · ${esc(d.date)}</small>`;overlay.appendChild(a);d.card=a}
 const qlabel=document.createElement('div');qlabel.className='qlabel';qlabel.style.opacity=0;overlay.appendChild(qlabel);
 const qrings=[1,2,3].map(i=>svgEl('circle',{cx:500,cy:310,r:8,class:'qring r'+i},queryG));
@@ -539,7 +545,7 @@ H($('cards')).html=real.map(d=>`<a class="ecard" href="${d.href}"><div class="th
   `<div class="ecard soon">More explainers are on the way.<br>Every small dot in the map is a candidate.</div>`;
 
 // ---------- controls ----------
-const PRESETS=['how does hybrid search rank results','filter products by price','keep each customer\'s data private','compress vectors to save memory','words versus meaning'];
+const PRESETS=['how does hybrid search rank results','how does PathSeer walk the graph','filter products by price','keep each customer\'s data private','compress vectors to save memory','words versus meaning'];
 for(const p of PRESETS){const b=document.createElement('button');b.textContent=p;$('presets').append(b)}
 const input=$('q');
 let timer=0;

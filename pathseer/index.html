@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skip the link, not the cabin · How Weaviate's PathSeer works</title>
+<meta name="description" content="Why filtered vector search is hard, how sweeping and filter-first walks fail, and how Weaviate's PathSeer decides, link by link, which distances to compute.">
+<link rel="stylesheet" href="pathseer.css">
+<script defer src="example.js"></script><script defer src="cabins.js"></script><script defer src="pathseer.js"></script>
+</head>
+<body>
+<header class="mast"><a class="brand" href="../index.html"><img alt="Weaviate" src="../assets/weaviate-logo.svg"><span>Visual explainers</span></a><a class="guide" href="#sources">Sources ↓</a></header>
+<main>
+
+<section class="hero">
+  <div class="hero-copy">
+  <p class="kicker">Weaviate 1.40 · filtered vector search · PathSeer</p>
+  <h1>Skip the link,<br><em>not the cabin.</em></h1>
+  <p class="deck">You want a quiet seaside cabin that allows dogs. Most cabins near your ideal don't. This is the story of how a vector search finds the ones that do without paying to measure every one that doesn't.</p>
+  <p class="scroll-cue" aria-hidden="true">Scroll <span>↓</span></p>
+  </div>
+  <figure class="hero-art"><svg id="hero-art" viewBox="20 20 620 420" role="img" aria-label="PathSeer's walk across the cabin graph: gold lines are distances it calculated, dashed red lines are links it skipped."></svg></figure>
+</section>
+
+<section class="story" aria-label="Illustrated walkthrough">
+  <div class="stage" aria-hidden="false">
+    <figure class="plate">
+      <svg id="map" viewBox="0 0 650 455" role="img" aria-labelledby="map-alt">
+        <title id="map-alt">Cabins plotted by quietness and coastal feel, linked to their nearest neighbors.</title>
+        <defs>
+          <radialGradient id="glow"><stop stop-color="#ffd58c" stop-opacity=".22"/><stop offset="1" stop-color="#ffd58c" stop-opacity="0"/></radialGradient>
+          <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
+          <clipPath id="frame"><rect x="20" y="22" width="610" height="410" rx="6"/></clipPath>
+        </defs>
+        <g clip-path="url(#frame)"><g id="cam">
+          <g id="rings"></g><g id="edges"></g><g id="arcs"></g><g id="skips"></g><g id="rays"></g><g id="nodes"></g><g id="marks"></g><g id="labels"></g>
+        </g></g>
+        <g class="axis"><text x="30" y="16">↑ quieter</text><text x="620" y="449" text-anchor="end">more coastal →</text></g>
+      </svg>
+      <div class="hud" id="hud" hidden>
+        <p class="hud-name" id="hud-name"></p>
+        <dl>
+          <div><dt>Distances</dt><dd id="hud-d">0</dd></div>
+          <div><dt>Filter checks</dt><dd id="hud-c">0</dd></div>
+        </dl>
+        <div class="heap"><span>Results <small>ef = 4</small></span><ol id="heap"></ol></div>
+        <button type="button" id="replay">↺ Replay</button>
+      </div>
+      <figcaption id="legend"></figcaption>
+    </figure>
+  </div>
+
+  <div class="steps">
+    <article class="step" data-scene="points">
+      <p class="tag">01 · Vector search</p>
+      <h2>Every cabin is a point.</h2>
+      <p>An embedding model turns each listing into a vector. Here each vector has two made-up coordinates: how coastal the cabin feels and how quiet it is. Your request is a vector too: the <b class="gold">gold diamond</b>.</p>
+      <p>The best matches are the nearest points. On this map, drawn distance is the ranking distance.</p>
+    </article>
+
+    <article class="step" data-scene="graph">
+      <p class="tag">02 · Graph search</p>
+      <h2>Search walks a graph.</h2>
+      <p>Measuring the distance to every vector in a large collection is too slow. HNSW, Weaviate's graph index, links each vector to a few near neighbors. A search starts at an entry point, measures the distance to each unvisited neighbor, and keeps expanding the closest candidate.</p>
+      <p>It keeps the best <code>ef</code> results it has seen (the four slots on the right) and stops when no candidate can beat them. Here that takes <b data-fill="open-d"></b> distance calculations, not 54.</p>
+      <p class="aside">HNSW also has coarser layers that choose the entry point. Filtering happens on the bottom layer, so that is the only one drawn here.</p>
+    </article>
+
+    <article class="step" data-scene="filter">
+      <p class="tag">03 · Add a filter</p>
+      <h2>Now bring the dog.</h2>
+      <p>Only <b>11 of 54</b> cabins allow pets. Weaviate turns the filter into an allow-list before the vector search starts, so checking a cabin is a cheap bitmap lookup.</p>
+      <p>None of the original top three is on the list. The new answers sit farther out. The search can only see one cabin's neighbors at a time, so how should it get there?</p>
+    </article>
+
+    <article class="step act" data-scene="filterfirst">
+      <p class="tag rose">The problem · Option A</p>
+      <h2>Only walk on matches.</h2>
+      <p>The obvious shortcut: if a cabin fails the filter, don't measure it and don't go there.</p>
+      <p>But the links were built for similarity, not pet policies. Of this graph's 130 links, only <b>4</b> join two pet-friendly cabins. From the entry, the walk reaches cabins 10 and 19, then runs out of links to follow. It returns the <b>9th and 10th</b> best matches.</p>
+      <p class="verdict bad">Cheap, but the filtered graph falls apart into islands.</p>
+    </article>
+
+    <article class="step act" data-scene="sweep">
+      <p class="tag rose">The problem · Option B</p>
+      <h2>Walk everywhere. Filter at the end.</h2>
+      <p>Weaviate's original strategy, <b>sweeping</b>, ignores the filter while walking. It checks the allow-list only when a cabin is good enough to become a result. The graph stays connected and the walk finds the right three.</p>
+      <p>The price: <b class="rose" data-fill="sweep-waste"></b> of its <b data-fill="sweep-d"></b> distance calculations land on cabins it can never return (<span class="swatch-waste"></span>). The rarer the matches near the query, the closer this gets to brute force.</p>
+      <p class="verdict bad">Correct, but most of the work is wasted.</p>
+    </article>
+
+    <article class="step act" data-scene="acorn">
+      <p class="tag rose">The problem · Option C</p>
+      <h2>Look past the non-matches.</h2>
+      <p><b>ACORN</b>, Weaviate's default since 1.34, checks the filter first. When a neighbor fails, it looks at that neighbor's neighbors and keeps any that pass. The dashed arcs are the two-hop shortcuts this creates between pet-friendly cabins, and the islands rejoin.</p>
+      <p>Two hops multiply the filter checks. When many objects pass, that costs more than it saves. Weaviate also measured ACORN losing recall on very sparse filters.</p>
+      <p class="verdict">Each strategy wins on some filters and loses on others. Do you compute the distance first or check the filter first? Every option so far answers once, for the whole search.</p>
+    </article>
+
+    <article class="step act ps" data-scene="rule">
+      <p class="tag mint">PathSeer · The idea</p>
+      <h2>Decide link by link.</h2>
+      <p>A cabin that fails the filter is still worth measuring if it sits <em>next to a match</em>. It might be the bridge to the next pet-friendly region.</p>
+      <p>A link where <em>both</em> cabins fail is a far worse bet. On this map, <b data-fill="touch"></b> links touch a match (<span class="swatch-touch"></span>) and <b data-fill="dead"></b> join two cabins that both fail (<span class="swatch-dead"></span>). PathSeer can skip the second kind, but only once it has enough matches in hand.</p>
+    </article>
+
+    <article class="step act ps" data-scene="burst">
+      <p class="tag mint">PathSeer · Phase 1</p>
+      <h2>While results are filling, look two hops out.</h2>
+      <p>Until all <code>ef</code> result slots are full, PathSeer scores every direct neighbor, as sweeping would. It also scans neighbors of neighbors and scores any unseen match it finds (<span class="swatch-hop"></span>), within a small budget.</p>
+      <p>Three expansions in, the four slots are full and the two-hop scan switches off, so it can't keep multiplying filter checks.</p>
+    </article>
+
+    <article class="step act ps" data-scene="skip">
+      <p class="tag mint">PathSeer · Phase 2</p>
+      <h2>Once full, skip non-match to non-match.</h2>
+      <p>When the cabin being expanded fails the filter, any neighbor that also fails is skipped: no distance is calculated (<span class="swatch-skip"></span>). When the cabin being expanded is a match, every neighbor is scored, match or not. Those neighbors are the bridges.</p>
+      <p>The walk heads straight for the answers and leaves the dead ends unmeasured.</p>
+    </article>
+
+    <article class="step act ps" data-scene="cabin21">
+      <p class="tag mint">PathSeer · The subtle part</p>
+      <h2>Skip the link, not the cabin.</h2>
+      <p>Cabin <b>21</b> fails the filter. Cabin 22 reached it first, and 22 fails too, so that link was skipped.</p>
+      <p>PathSeer did <em>not</em> mark 21 as visited. One step later, match <b>13</b> reached 21 and scored it. A skipped cabin stays available to a better parent. The five-node test below shows what breaks without this.</p>
+    </article>
+
+    <article class="step act ps" data-scene="result">
+      <p class="tag mint">Result</p>
+      <h2>Same answers, about half the distance work.</h2>
+      <div class="compare" id="compare"></div>
+      <p>PathSeer swapped expensive distance calculations for cheap lookups. In Weaviate, a filter check is a bitmap lookup of about 17&nbsp;ns. A distance calculation costs about 50 to 110&nbsp;ns, depending on vector size and quantization.</p>
+      <p class="aside">Counts come from running the three walks in this page on this 54-cabin graph. They illustrate the mechanism. They are not a benchmark.</p>
+    </article>
+
+    <article class="step act ps" data-scene="result">
+      <p class="tag mint">The whole rule</p>
+      <h2>Two decisions per expansion.</h2>
+      <pre class="loop"><code><b>u</b> = pop_nearest(candidates)
+near = neighbors(u)
+<span># Phase 1: look wider while filling</span>
+<b>if</b> len(results) &lt; ef:
+  near += unseen_matches_two_hops(u)
+<b>for</b> v <b>in</b> near:
+  <b>if</b> visited(v): <b>continue</b>
+  <span># Phase 2: skip non-match to non-match</span>
+  <b>if</b> direct(u, v) <b>and</b> results_full
+     <b>and not</b> allowed(u) <b>and not</b> allowed(v):
+    <b>continue</b>  <span># v stays unvisited</span>
+  mark_visited(v)
+  score(v)</code></pre>
+      <p>The paper keeps a separate list of extra neighbors for each node. Weaviate's version finds them by scanning two hops through the links HNSW already has, so you can switch an existing index to PathSeer without rebuilding it. The <a href="https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/adapters/repos/db/vector/hnsw/search.go#L609-L780">search loop</a> has the details: the two-hop budget, thresholds when the allow-list is smaller than <code>ef</code>, and multi-vector search.</p>
+    </article>
+  </div>
+</section>
+
+<section class="bridge" id="bridge" aria-labelledby="bridge-title">
+  <div class="bridge-copy">
+    <p class="tag mint">Close-up · a real Weaviate regression test</p>
+    <h2 id="bridge-title">The last bridge.</h2>
+    <p>Five objects. <b>0, 2 and 4</b> pass the filter. The closest match, 4, can only be reached through 3, which fails. The search keeps one result (<code>ef = 1</code>), so the result heap is full from the first step and skipping is active throughout.</p>
+    <div class="modes" role="group" aria-label="Visited rule">
+      <button type="button" data-mode="real" aria-pressed="true"><b>PathSeer</b><small>skipped node stays unvisited</small></button>
+      <button type="button" data-mode="broken" aria-pressed="false"><b>Broken variant</b><small>skipped node is marked visited</small></button>
+    </div>
+    <div class="narration" aria-live="polite"><p class="tag" id="b-tag"></p><h3 id="b-title"></h3><p id="b-note"></p></div>
+    <div class="transport"><button type="button" id="b-back" aria-label="Previous step">←</button><input type="range" id="b-seek" min="0" max="5" step="1" value="0" aria-label="Trace step"><button type="button" id="b-next" aria-label="Next step">→</button><span id="b-count"></span></div>
+  </div>
+  <figure class="bridge-plate">
+    <svg id="mini" viewBox="0 0 640 440" role="img" aria-labelledby="mini-alt"><title id="mini-alt">Five nodes placed at their true distance from the query. Squared distances are 25, 9, 16, 4 and 1 for nodes 0 to 4.</title></svg>
+    <figcaption>Rings are one distance unit apart. Each node sits at its true distance from the query: <span class="mono">d² = 25, 9, 16, 4, 1</span> for nodes 0 to 4. <a href="https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/adapters/repos/db/vector/hnsw/pathseer_test.go#L77-L112">Test source ↗</a></figcaption>
+  </figure>
+</section>
+
+<section class="field" aria-labelledby="field-title">
+  <div class="field-head"><p class="tag">At scale</p><h2 id="field-title">Where it wins, and where it doesn't.</h2>
+  <p>Queries per second at 90% recall@10 from Weaviate's 1.40 benchmarks, with flat search disabled. Each row is scaled to its own fastest strategy. PathSeer was fastest on most workloads tested. ACORN still wins when the filter excludes almost all of the query's neighborhood.</p></div>
+  <div class="bench" id="bench"></div>
+  <div class="howto">
+    <div><p class="tag">Turn it on</p><pre><code>"vectorIndexConfig": {
+  "filterStrategy": "pathseer"
+}</code></pre></div>
+    <p>Set it on an HNSW index in Weaviate 1.40 or later. The setting is mutable, and the graph doesn't change, so no reindexing is needed. <code>flatSearchCutoff</code> still applies first: filters matching fewer objects than the cutoff (40,000 by default) are scored directly, without a graph walk.</p>
+  </div>
+  <ol class="sources" id="sources">
+    <li><a href="https://weaviate.io/blog/pathseer-filtered-vector-search">PathSeer: Adaptive Filtered Vector Search</a> · Weaviate blog, benchmarks and timings</li>
+    <li><a href="https://weaviate.io/blog/speed-up-filtered-vector-search">How we speed up filtered vector search with ACORN</a> · sweeping and ACORN</li>
+    <li><a href="https://doi.org/10.1145/3802098">PathSeer: Adaptive Neighbor Handling for Efficient Filtered ANN Search</a> · Li, Zhang et al., SIGMOD 2026</li>
+    <li><a href="https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/adapters/repos/db/vector/hnsw/search.go#L609-L780">Weaviate's layer-zero search loop</a> · two-hop budget, visited order, thresholds</li>
+    <li><a href="https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/adapters/repos/db/vector/hnsw/pathseer_test.go#L77-L112">The five-node regression test</a></li>
+    <li><a href="https://docs.weaviate.io/weaviate/concepts/filtering#pathseer">Weaviate filtering docs</a> · configuration and flat-search fallback</li>
+  </ol>
+</section>
+</main>
+<noscript><div class="noscript">
+  <h2>The short version</h2>
+  <p>A filtered vector search has to find the nearest objects that also pass a filter. HNSW walks a graph whose links encode similarity, not filter values, so a cabin that fails the filter can still sit on the only path to one that passes.</p>
+  <p><b>Sweeping</b> measures the distance to every neighbor and checks the filter only for results. It stays connected but wastes most distance calculations when matches are rare. <b>Filter-first</b> walks only on matches. It is cheap but can strand the search on an island of matches. <b>ACORN</b> checks the filter first and looks two hops past non-matches, which reconnects the matches but multiplies filter checks.</p>
+  <p><b>PathSeer</b> decides per link. While its result heap is filling, it also scores matches two hops away. Once full, it skips a neighbor only when both the neighbor and the node being expanded fail the filter, and it leaves that neighbor unvisited so a matching node can still reach it later.</p>
+</div></noscript>
+</body></html>
