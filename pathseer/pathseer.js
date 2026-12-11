@@ -21,9 +21,9 @@
   }
 
   // ---------------------------------------------------------------------------
-  // The cabin map and the walks drawn on it. Every count in the page comes from
+  // The book map and the walks drawn on it. Every count in the page comes from
   // these walks; nothing is typed in by hand.
-  const {query, points, allowed, links, distance, names} = window.cabinAtlas;
+  const {query, points, allowed, links, distance, names} = window.bookAtlas;
   const {walk} = window.pathSeerExample;
   const ids = points.map((_, i) => i);
   const map = ([x, y]) => [78 + 63 * x, 68 + 63 * y];
@@ -45,7 +45,7 @@
     filterOnly: filterOnlyWalk(),
   };
   // A naive filter-first walk: check the allow-list before scoring and never
-  // step onto a cabin that fails. It is the failure case, not ACORN.
+  // score a checked-out book. It is the failure case, not ACORN.
   function filterOnlyWalk() {
     const scores = new Map(), visited = new Set([0]), frames = [];
     let checks = 1;
@@ -79,15 +79,15 @@
   const score21 = walks.pathseer.findIndex(f => f.scored.includes(21));
 
   // ---------------------------------------------------------------------------
-  // Persistent map elements: edges and cabins are created once and restyled,
+  // Persistent map elements: edges and books are created once and restyled,
   // so CSS transitions carry the reader between scenes.
   const layer = name => $(name);
   svg(layer('rings'), 'circle', {cx: qx, cy: qy, r: 230, fill: 'url(#glow)'});
   for (let r = 63; r < 760; r += 63) svg(layer('rings'), 'circle', {cx: qx, cy: qy, r, class: 'ring'});
   const edgeEls = edges.map(([a, b]) => svg(layer('edges'), 'line', {x1: xy[a][0], y1: xy[a][1], x2: xy[b][0], y2: xy[b][1], class: 'edge'}));
   const nodeEls = ids.map(i => {
-    const g = svg(layer('nodes'), 'g', {transform: `translate(${xy[i][0]} ${xy[i][1]})`, class: 'cabin'});
-    svg(g, 'title', {}, `Cabin ${i}${names[i] ? ': ' + names[i] : ''}${allowed.has(i) ? ' · allows pets' : ''}`);
+    const g = svg(layer('nodes'), 'g', {transform: `translate(${xy[i][0]} ${xy[i][1]})`, class: 'book'});
+    svg(g, 'title', {}, `Book ${i}${names[i] ? ': ' + names[i] : ''} · ${allowed.has(i) ? 'on the shelf' : 'checked out'}`);
     svg(g, 'circle', {r: 11, class: 'halo'});
     svg(g, 'circle', {r: 5.2, class: 'dot'});
     return g;
@@ -117,22 +117,22 @@
   function queryMark() {
     const g = svg(layer('labels'), 'g', {transform: `translate(${qx} ${qy})`});
     svg(g, 'path', {d: 'M0 -9 9 0 0 9 -9 0Z', class: 'query'});
-    svg(g, 'text', {x: 14, y: -12, class: 'label gold'}, 'your query');
+    svg(g, 'text', {x: 14, y: -12, class: 'label gold'}, 'your last read');
   }
 
   // ---------------------------------------------------------------------------
   // Scenes. Each one styles the static map, then draws one tick of its walk.
   const legend = {
-    points: [['k-q', 'Your query'], ['k-pin', 'Nearest three'], [null, 'Rings: equal distance']],
+    points: [['k-q', 'The novel you loved'], ['k-pin', 'Nearest three'], [null, 'Rings: equal distance']],
     graph: [['k-cur', 'Expanding'], ['k-ray', 'Distance calculated this step'], ['k-seen', 'Scored']],
-    filter: [['k-yes', 'Allows pets'], ['k-no', 'No pets'], ['k-x', 'Old top three'], ['k-pin', 'New top three']],
+    filter: [['k-yes', 'On the shelf'], ['k-no', 'Checked out'], ['k-x', 'Old top three'], ['k-pin', 'New top three']],
     filterfirst: [['k-mm', 'Link between two matches'], ['k-skip', 'Rejected, never measured'], ['k-ghost', 'Unreachable answer']],
     sweep: [['k-seen', 'Scored, can be returned'], ['k-waste', 'Scored, can never be returned']],
     acorn: [['k-mm', 'Direct match link'], ['k-hop', 'Two-hop shortcut through a non-match']],
     rule: [['k-touch', 'Link touches a match'], ['k-dead', 'Both ends fail']],
     burst: [['k-ray', 'Scored direct neighbor'], ['k-hop', 'Match found two hops out']],
     skip: [['k-waste', 'Scored non-match'], ['k-skip', 'Skipped link, no distance']],
-    cabin21: [['k-skip', 'Skipped from 22'], ['k-ray', 'Scored from 13']],
+    book21: [['k-skip', 'Skipped from 22'], ['k-ray', 'Scored from 13']],
     result: [['k-seen', 'Scored match'], ['k-waste', 'Scored non-match'], ['k-skip', 'Skipped']],
   };
   const scenes = {
@@ -162,7 +162,7 @@
     rule: {frames: 1, draw() { style({edges: 'rule', filter: true}); }},
     burst: {walk: 'pathseer', name: 'PathSeer · phase 1', range: [0, burstEnd], draw(t) { style({edges: 'plain', filter: true}); drawWalk('pathseer', t); }},
     skip: {walk: 'pathseer', name: 'PathSeer · phase 2', range: [burstEnd, psEnd], draw(t) { style({edges: 'plain', filter: true}); drawWalk('pathseer', t); }},
-    cabin21: {walk: 'pathseer', name: 'PathSeer · cabin 21', range: [skip21, score21], tempo: 1500, camera: [21, 22, 13], draw(t) {
+    book21: {walk: 'pathseer', name: 'PathSeer · book 21', range: [skip21, score21], tempo: 1500, camera: [21, 22, 13], draw(t) {
       style({edges: 'plain', filter: true});
       drawWalk('pathseer', t);
       label(22, '22', 8, -12); label(13, '13', 8, -12);
@@ -187,7 +187,7 @@
       else if (mode === 'rule') cls += touches(e) ? ' touch' : ' dead';
       el.setAttribute('class', cls);
     });
-    nodeEls.forEach((el, i) => el.setAttribute('class', 'cabin' + (filter ? allowed.has(i) ? ' yes' : ' no' : '')));
+    nodeEls.forEach((el, i) => el.setAttribute('class', 'book' + (filter ? allowed.has(i) ? ' yes' : ' no' : '')));
     queryMark();
   }
   // Draw the walk's cumulative state after frame t, with this frame's work animated.
@@ -306,7 +306,7 @@
       h('span', {class: 'bar d', style: {'--w': d / maxD}}, h('i'), h('em', {}, `${d} distances`)),
       h('span', {class: 'bar c', style: {'--w': c / maxC}}, h('i'), h('em', {}, `${c} filter checks`)),
       h('small', {}, note))),
-    h('p', {class: 'cmp-sum'}, `At roughly 80\u00a0ns per distance and 17\u00a0ns per check, that is about ${saved}% less work for the same answer on this map.`));
+    h('p', {class: 'cmp-sum'}, `At 80\u00a0ns per distance and 17\u00a0ns per filter check, PathSeer's estimated time for those two operations is ${saved}% lower than sweeping's.`));
 
   render();
   heroArt();
@@ -328,7 +328,7 @@
     });
     const scored = new Set([0, ...f.flatMap(frame => frame.scored)]);
     ids.forEach(i => {
-      const g = svg(art, 'g', {transform: `translate(${xy[i][0]} ${xy[i][1]})`, class: 'cabin ' + (allowed.has(i) ? 'yes' : 'no') + (scored.has(i) ? allowed.has(i) ? ' seen' : ' waste' : '')});
+      const g = svg(art, 'g', {transform: `translate(${xy[i][0]} ${xy[i][1]})`, class: 'book ' + (allowed.has(i) ? 'yes' : 'no') + (scored.has(i) ? allowed.has(i) ? ' seen' : ' waste' : '')});
       svg(g, 'circle', {r: 11, class: 'halo'});
       svg(g, 'circle', {r: 5.2, class: 'dot'});
     });
@@ -438,7 +438,7 @@
   // ---------------------------------------------------------------------------
   // Benchmarks: selected rows from Weaviate's 1.40 post, QPS at recall@10 = 0.90.
   const bench = [
-    ['Topical · BEIR 500k · 20% pass', 1700, 5626, 6996],
+    ['Topical · BEIR 500k · 20% pass · low correlation', 1700, 5626, 6996],
     ['Conjunction · wiki-dpr 10M · 2.4% pass', 478, null, 649],
     ['Random · wiki-dpr 10M · 4% pass', 983, 376, 1047],
     ['Random · wiki-dpr 10M · 10% pass', 1236, 765, 1223],
@@ -449,7 +449,7 @@
     ...bench.map(([label, ...qps]) => {
       const top = Math.max(...qps.filter(Boolean));
       return h('div', {class: 'bench-row'}, h('p', {}, label), ...['sw', 'ac', 'ps'].map((k, i) => qps[i] === null
-        ? h('span', {class: `b b-${k} na`}, h('em', {}, 'did not reach 0.90 recall'))
+        ? h('span', {class: `b b-${k} na`}, h('em', {}, 'below 0.90 recall through ef = 512'))
         : h('span', {class: `b b-${k}` + (qps[i] === top ? ' win' : ''), style: {'--w': qps[i] / top}}, h('i'), h('em', {}, `${qps[i].toLocaleString()} QPS`))));
     }));
 })();

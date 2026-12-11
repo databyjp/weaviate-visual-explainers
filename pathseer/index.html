@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skip the link, not the cabin · How Weaviate's PathSeer works</title>
+<title>Skip the link, not the book · How Weaviate's PathSeer works</title>
 <meta name="description" content="Why filtered vector search is hard, how sweeping and filter-first walks fail, and how Weaviate's PathSeer decides, link by link, which distances to compute.">
 <link rel="stylesheet" href="pathseer.css">
-<script defer src="example.js"></script><script defer src="cabins.js"></script><script defer src="pathseer.js"></script>
+<script defer src="example.js"></script><script defer src="books.js"></script><script defer src="pathseer.js"></script>
 </head>
 <body>
 <header class="mast"><a class="brand" href="../index.html"><img alt="Weaviate" src="../assets/weaviate-logo.svg"><span>Visual explainers</span></a><a class="guide" href="#sources">Sources ↓</a></header>
@@ -12,18 +12,18 @@
 <section class="hero">
   <div class="hero-copy">
   <p class="kicker">Weaviate 1.40 · filtered vector search · PathSeer</p>
-  <h1>Skip the link,<br><em>not the cabin.</em></h1>
-  <p class="deck">You want a quiet seaside cabin that allows dogs. Most cabins near your ideal don't. This is the story of how a vector search finds the ones that do without paying to measure every one that doesn't.</p>
+  <h1>Skip the link,<br><em>not the book.</em></h1>
+  <p class="deck">You loved your last novel. You want another like it, one you can borrow today. The three most similar books are all checked out. Should the library's search skip those books, or could they help you find your next read?</p>
   <p class="scroll-cue" aria-hidden="true">Scroll <span>↓</span></p>
   </div>
-  <figure class="hero-art"><svg id="hero-art" viewBox="20 20 620 420" role="img" aria-label="PathSeer's walk across the cabin graph: gold lines are distances it calculated, dashed red lines are links it skipped."></svg></figure>
+  <figure class="hero-art"><svg id="hero-art" viewBox="20 20 620 420" role="img" aria-label="PathSeer's walk through the library catalog: gold lines lead to books it scored for similarity to your last read; dashed red lines are links it skipped."></svg></figure>
 </section>
 
 <section class="story" aria-label="Illustrated walkthrough">
   <div class="stage" aria-hidden="false">
     <figure class="plate">
       <svg id="map" viewBox="0 0 650 455" role="img" aria-labelledby="map-alt">
-        <title id="map-alt">Cabins plotted by quietness and coastal feel, linked to their nearest neighbors.</title>
+        <title id="map-alt">Novels plotted by pace and suspense, with links between similar books.</title>
         <defs>
           <radialGradient id="glow"><stop stop-color="#ffd58c" stop-opacity=".22"/><stop offset="1" stop-color="#ffd58c" stop-opacity="0"/></radialGradient>
           <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
@@ -32,7 +32,7 @@
         <g clip-path="url(#frame)"><g id="cam">
           <g id="rings"></g><g id="edges"></g><g id="arcs"></g><g id="skips"></g><g id="rays"></g><g id="nodes"></g><g id="marks"></g><g id="labels"></g>
         </g></g>
-        <g class="axis"><text x="30" y="16">↑ quieter</text><text x="620" y="449" text-anchor="end">more coastal →</text></g>
+        <g class="axis"><text x="30" y="16">↑ more suspenseful</text><text x="620" y="449" text-anchor="end">faster paced →</text></g>
       </svg>
       <div class="hud" id="hud" hidden>
         <p class="hud-name" id="hud-name"></p>
@@ -50,8 +50,8 @@
   <div class="steps">
     <article class="step" data-scene="points">
       <p class="tag">01 · Vector search</p>
-      <h2>Every cabin is a point.</h2>
-      <p>An embedding model turns each listing into a vector. Here each vector has two made-up coordinates: how coastal the cabin feels and how quiet it is. Your request is a vector too: the <b class="gold">gold diamond</b>.</p>
+      <h2>Every book is a point.</h2>
+      <p>The <b class="gold">gold diamond</b> is the novel you loved. The dots are 54 other books you might read next. An embedding model represents each book as a vector. To draw them here, we use just two made-up coordinates: how fast the story moves and how suspenseful it feels.</p>
       <p>The best matches are the nearest points. On this map, drawn distance is the ranking distance.</p>
     </article>
 
@@ -59,37 +59,37 @@
       <p class="tag">02 · Graph search</p>
       <h2>Search walks a graph.</h2>
       <p>Measuring the distance to every vector in a large collection is too slow. HNSW, Weaviate's graph index, links each vector to a few near neighbors. A search starts at an entry point, measures the distance to each unvisited neighbor, and keeps expanding the closest candidate.</p>
-      <p>It keeps the best <code>ef</code> results it has seen (the four slots on the right) and stops when no candidate can beat them. Here that takes <b data-fill="open-d"></b> distance calculations, not 54.</p>
+      <p>It keeps the best <code>ef</code> results it has seen (the four slots on the right) and stops when the closest remaining candidate is farther away than the worst result in those four slots. Here that takes <b data-fill="open-d"></b> distance calculations, not 54.</p>
       <p class="aside">HNSW also has coarser layers that choose the entry point. Filtering happens on the bottom layer, so that is the only one drawn here.</p>
     </article>
 
     <article class="step" data-scene="filter">
       <p class="tag">03 · Add a filter</p>
-      <h2>Now bring the dog.</h2>
-      <p>Only <b>11 of 54</b> cabins allow pets. Weaviate turns the filter into an allow-list before the vector search starts, so checking a cabin is a cheap bitmap lookup.</p>
-      <p>None of the original top three is on the list. The new answers sit farther out. The search can only see one cabin's neighbors at a time, so how should it get there?</p>
+      <h2>Can you borrow it today?</h2>
+      <p>Only <b>11 of 54</b> books have a copy on the shelf. Before searching, Weaviate builds an allow-list of those books. Checking whether a book is on that list takes just a bitmap lookup.</p>
+      <p>None of the original top three is on the list. With just 11 matches, Weaviate would normally score them all. Let's keep walking the graph to see what happens when the list is too long for that shortcut.</p>
     </article>
 
     <article class="step act" data-scene="filterfirst">
       <p class="tag rose">The problem · Option A</p>
       <h2>Only walk on matches.</h2>
-      <p>The obvious shortcut: if a cabin fails the filter, don't measure it and don't go there.</p>
-      <p>But the links were built for similarity, not pet policies. Of this graph's 130 links, only <b>4</b> join two pet-friendly cabins. From the entry, the walk reaches cabins 10 and 19, then runs out of links to follow. It returns the <b>9th and 10th</b> best matches.</p>
+      <p>The obvious shortcut: if a book is checked out, skip it and its list of similar books.</p>
+      <p>But the links connect similar stories, regardless of what's on the shelf. Of this graph's 130 links, only <b>4</b> join two available books. From the entry, the walk reaches books 10 and 19, then runs out of links to follow. It returns the <b>9th and 10th</b> best matches.</p>
       <p class="verdict bad">Cheap, but the filtered graph falls apart into islands.</p>
     </article>
 
     <article class="step act" data-scene="sweep">
       <p class="tag rose">The problem · Option B</p>
-      <h2>Walk everywhere. Filter at the end.</h2>
-      <p>Weaviate's original strategy, <b>sweeping</b>, ignores the filter while walking. It checks the allow-list only when a cabin is good enough to become a result. The graph stays connected and the walk finds the right three.</p>
-      <p>The price: <b class="rose" data-fill="sweep-waste"></b> of its <b data-fill="sweep-d"></b> distance calculations land on cabins it can never return (<span class="swatch-waste"></span>). The rarer the matches near the query, the closer this gets to brute force.</p>
-      <p class="verdict bad">Correct, but most of the work is wasted.</p>
+      <h2>Walk through non-matches. Keep only matches.</h2>
+      <p>Weaviate's original strategy, <b>sweeping</b>, scores each new book for similarity first. If it's close enough, the walk can follow its links even if the book is checked out. Only books you can borrow go into the result slots.</p>
+      <p>The price: <b class="rose" data-fill="sweep-waste"></b> of its <b data-fill="sweep-d"></b> distance calculations land on books you can't borrow (<span class="swatch-waste"></span>). The rarer the matches near the query, the closer this gets to brute force.</p>
+      <p class="verdict bad">It finds the best three on this map, but most of the books it scores are checked out.</p>
     </article>
 
     <article class="step act" data-scene="acorn">
       <p class="tag rose">The problem · Option C</p>
       <h2>Look past the non-matches.</h2>
-      <p><b>ACORN</b>, Weaviate's default since 1.34, checks the filter first. When a neighbor fails, it looks at that neighbor's neighbors and keeps any that pass. The dashed arcs are the two-hop shortcuts this creates between pet-friendly cabins, and the islands rejoin.</p>
+      <p><b>ACORN</b>, Weaviate's default since 1.34, checks the filter first. When a neighbor fails, it looks at that neighbor's neighbors and keeps any that pass. Follow the dashed arcs from book 10: the best three available books are now reachable, even though two others on the shelf are still cut off.</p>
       <p>Two hops multiply the filter checks. When many objects pass, that costs more than it saves. Weaviate also measured ACORN losing recall on very sparse filters.</p>
       <p class="verdict">Each strategy wins on some filters and loses on others. Do you compute the distance first or check the filter first? Every option so far answers once, for the whole search.</p>
     </article>
@@ -97,29 +97,28 @@
     <article class="step act ps" data-scene="rule">
       <p class="tag mint">PathSeer · The idea</p>
       <h2>Decide link by link.</h2>
-      <p>A cabin that fails the filter is still worth measuring if it sits <em>next to a match</em>. It might be the bridge to the next pet-friendly region.</p>
-      <p>A link where <em>both</em> cabins fail is a far worse bet. On this map, <b data-fill="touch"></b> links touch a match (<span class="swatch-touch"></span>) and <b data-fill="dead"></b> join two cabins that both fail (<span class="swatch-dead"></span>). PathSeer can skip the second kind, but only once it has enough matches in hand.</p>
+      <p>You can't borrow a checked-out book, but its <em>list of similar books</em> might lead you to one that's on the shelf. That's why a checked-out neighbor of an available book can still be worth scoring.</p>
+      <p>A link between <em>two checked-out books</em> is a worse bet. On this map, <b data-fill="touch"></b> links touch an available book (<span class="swatch-touch"></span>) and <b data-fill="dead"></b> join two checked-out books (<span class="swatch-dead"></span>). PathSeer can skip the second kind, but only once it has enough matches in hand.</p>
     </article>
 
     <article class="step act ps" data-scene="burst">
       <p class="tag mint">PathSeer · Phase 1</p>
       <h2>While results are filling, look two hops out.</h2>
-      <p>Until all <code>ef</code> result slots are full, PathSeer scores every direct neighbor, as sweeping would. It also scans neighbors of neighbors and scores any unseen match it finds (<span class="swatch-hop"></span>), within a small budget.</p>
+      <p>On this map, PathSeer starts by scoring each unvisited neighbor, as sweeping would. It also looks one hop farther: it checks a limited number of neighbors' neighbors and scores any unseen matches it finds (<span class="swatch-hop"></span>).</p>
       <p>Three expansions in, the four slots are full and the two-hop scan switches off, so it can't keep multiplying filter checks.</p>
     </article>
 
     <article class="step act ps" data-scene="skip">
       <p class="tag mint">PathSeer · Phase 2</p>
       <h2>Once full, skip non-match to non-match.</h2>
-      <p>When the cabin being expanded fails the filter, any neighbor that also fails is skipped: no distance is calculated (<span class="swatch-skip"></span>). When the cabin being expanded is a match, every neighbor is scored, match or not. Those neighbors are the bridges.</p>
-      <p>The walk heads straight for the answers and leaves the dead ends unmeasured.</p>
+      <p>From a checked-out book, PathSeer skips links to other checked-out books: no distance is calculated (<span class="swatch-skip"></span>). From an available book, it scores every unvisited neighbor, on the shelf or not.</p>
     </article>
 
-    <article class="step act ps" data-scene="cabin21">
+    <article class="step act ps" data-scene="book21">
       <p class="tag mint">PathSeer · The subtle part</p>
-      <h2>Skip the link, not the cabin.</h2>
-      <p>Cabin <b>21</b> fails the filter. Cabin 22 reached it first, and 22 fails too, so that link was skipped.</p>
-      <p>PathSeer did <em>not</em> mark 21 as visited. One step later, match <b>13</b> reached 21 and scored it. A skipped cabin stays available to a better parent. The five-node test below shows what breaks without this.</p>
+      <h2>Skip the link, not the book.</h2>
+      <p>Book 22 points to book <b>21</b>. Both are checked out, so PathSeer skips that link without scoring 21.</p>
+      <p>PathSeer did <em>not</em> mark 21 as visited. One step later it reaches 21 from book <b>13</b>. This time it scores 21, because 13 is on the shelf. The five-node test below shows what breaks without this.</p>
     </article>
 
     <article class="step act ps" data-scene="result">
@@ -127,11 +126,11 @@
       <h2>Same answers, about half the distance work.</h2>
       <div class="compare" id="compare"></div>
       <p>PathSeer swapped expensive distance calculations for cheap lookups. In Weaviate, a filter check is a bitmap lookup of about 17&nbsp;ns. A distance calculation costs about 50 to 110&nbsp;ns, depending on vector size and quantization.</p>
-      <p class="aside">Counts come from running the three walks in this page on this 54-cabin graph. They illustrate the mechanism. They are not a benchmark.</p>
+      <p class="aside">The page counts operations on this 54-book graph. It doesn't measure search time.</p>
     </article>
 
     <article class="step act ps" data-scene="result">
-      <p class="tag mint">The whole rule</p>
+      <p class="tag mint">The library search</p>
       <h2>Two decisions per expansion.</h2>
       <pre class="loop"><code><b>u</b> = pop_nearest(candidates)
 near = neighbors(u)
@@ -146,7 +145,8 @@ near = neighbors(u)
     <b>continue</b>  <span># v stays unvisited</span>
   mark_visited(v)
   score(v)</code></pre>
-      <p>The paper keeps a separate list of extra neighbors for each node. Weaviate's version finds them by scanning two hops through the links HNSW already has, so you can switch an existing index to PathSeer without rebuilding it. The <a href="https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/adapters/repos/db/vector/hnsw/search.go#L609-L780">search loop</a> has the details: the two-hop budget, thresholds when the allow-list is smaller than <code>ef</code>, and multi-vector search.</p>
+      <p>The paper keeps a separate list of extra neighbors for each node. Weaviate's version finds them by scanning two hops through the links HNSW already has, so you can switch an existing index to PathSeer without rebuilding it.</p>
+      <p class="aside">What if there aren't enough matches to fill the slots? In <a href="https://github.com/weaviate/weaviate/blob/ecb637e4761fc935b77d83b1c1f3e2f06fb1202c/adapters/repos/db/vector/hnsw/search.go#L404-L418">single-vector search</a>, once all allowed objects are in the results, skipping can start even while the two-hop scan is still active.</p>
     </article>
   </div>
 </section>
@@ -191,8 +191,8 @@ near = neighbors(u)
 </main>
 <noscript><div class="noscript">
   <h2>The short version</h2>
-  <p>A filtered vector search has to find the nearest objects that also pass a filter. HNSW walks a graph whose links encode similarity, not filter values, so a cabin that fails the filter can still sit on the only path to one that passes.</p>
-  <p><b>Sweeping</b> measures the distance to every neighbor and checks the filter only for results. It stays connected but wastes most distance calculations when matches are rare. <b>Filter-first</b> walks only on matches. It is cheap but can strand the search on an island of matches. <b>ACORN</b> checks the filter first and looks two hops past non-matches, which reconnects the matches but multiplies filter checks.</p>
-  <p><b>PathSeer</b> decides per link. While its result heap is filling, it also scores matches two hops away. Once full, it skips a neighbor only when both the neighbor and the node being expanded fail the filter, and it leaves that neighbor unvisited so a matching node can still reach it later.</p>
+  <p>A filtered vector search has to find the nearest objects that also pass a filter. HNSW walks a graph whose links encode similarity, not filter values, so a checked-out book can still sit on the only path to one you can borrow.</p>
+  <p><b>Sweeping</b> measures the distance to every neighbor and checks the filter only for results. It stays connected but wastes most distance calculations when matches are rare. <b>Filter-first</b> walks only on matches. It is cheap but can strand the search on an island of matches. <b>ACORN</b> checks the filter first and can reach a match two hops away through a non-match. Those shortcuts cost extra filter checks and needn't connect every match.</p>
+  <p><b>PathSeer</b> decides per link. While its result heap is filling, it also scores matches two hops away. Once it has enough matches, it can skip a direct link between two checked-out books. It leaves the neighbor unvisited so the search can still reach it later from a book that's on the shelf.</p>
 </div></noscript>
 </body></html>

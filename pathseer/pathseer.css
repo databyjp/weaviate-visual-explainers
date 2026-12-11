@@ -79,15 +79,15 @@ b{color:#fff;font-weight:650}
 .edge.dead{stroke:#8a9a92;stroke-opacity:.5;stroke-dasharray:1.5 4;stroke-width:1.6}
 .zoomed .edge{stroke-width:.7}.zoomed .edge.mm{stroke-width:1.4}
 
-.cabin .dot{fill:#d9eadf;stroke:#17261f;stroke-width:1.6;transition:fill .45s,stroke .45s,r .3s}
-.cabin .halo{fill:none;stroke:none}
-.cabin.yes .dot{fill:var(--mint)}
-.cabin.no .dot{fill:#22352f;stroke:#8fa79b;stroke-width:1.4}
-.cabin.seen .halo{stroke:var(--gold);stroke-width:2;fill:#ffd18a1c}
-.cabin.waste .dot{fill:var(--rose);stroke:#3b1d16}
-.cabin.waste .halo{stroke:var(--rose);stroke-opacity:.5;stroke-width:1.4}
-.cabin.kept .halo{stroke:var(--mint);stroke-width:2.6;fill:#9ff0c626}
-.cabin.current .halo{stroke:#fff;stroke-width:2.4;animation:pulse 1.2s ease-out infinite}
+.book .dot{fill:#d9eadf;stroke:#17261f;stroke-width:1.6;transition:fill .45s,stroke .45s,r .3s}
+.book .halo{fill:none;stroke:none}
+.book.yes .dot{fill:var(--mint)}
+.book.no .dot{fill:#22352f;stroke:#8fa79b;stroke-width:1.4}
+.book.seen .halo{stroke:var(--gold);stroke-width:2;fill:#ffd18a1c}
+.book.waste .dot{fill:var(--rose);stroke:#3b1d16}
+.book.waste .halo{stroke:var(--rose);stroke-opacity:.5;stroke-width:1.4}
+.book.kept .halo{stroke:var(--mint);stroke-width:2.6;fill:#9ff0c626}
+.book.current .halo{stroke:#fff;stroke-width:2.4;animation:pulse 1.2s ease-out infinite}
 @keyframes pulse{0%{stroke-opacity:1}100%{stroke-opacity:.15}}
 
 .query{fill:var(--gold);stroke:#1b2a24;stroke-width:2}
