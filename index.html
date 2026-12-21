@@ -72,7 +72,7 @@ a{color:inherit}
 .vview .label{color:var(--vec)}.vview .stat{color:var(--ink-fg3)}
 .vbody{display:grid;grid-template-columns:minmax(0,1fr) 290px}
 .views.both .vbody{grid-template-columns:1fr}
-.space{position:relative;aspect-ratio:1000/620;margin:0 6px 6px 12px}
+.space{position:relative;aspect-ratio:1000/620;margin:0 6px 6px 12px;container-type:inline-size}
 .space svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .zone{font:700 11px Inter;letter-spacing:.16em;text-transform:uppercase;fill:#ffffff3a;text-anchor:middle;transition:fill .6s}
 .zone.lit{fill:#ffffff9a}
@@ -99,6 +99,11 @@ a{color:inherit}
 .realcard{position:absolute;transform:translate(14px,-50%);display:block;width:210px;padding:9px 12px;border-radius:11px;background:#fffdf7;color:var(--fg);text-decoration:none;box-shadow:0 14px 30px -12px #000c,0 0 0 1px #ffd88a;transition:transform .25s var(--ease),box-shadow .25s}
 .realcard{max-width:calc(45% - 14px)}
 .realcard.flip{transform:translate(calc(-100% - 14px),-50%)}
+@container (max-width:640px){
+  .realcard.flip{transform:translate(calc(-100% - 14px),-85%)}
+  .space .realcard small{display:none}
+  .space .realcard b{font-size:clamp(.68rem,3.3cqw,.88rem)}
+}
 .realcard:hover{box-shadow:0 18px 36px -12px #000e,0 0 0 2px #ffd88a}
 .realcard b{display:block;font:700 .92rem/1.2 Jakarta}
 .realcard small{display:block;margin-top:3px;font:500 .72rem Inter;color:var(--fg3)}
@@ -287,6 +292,11 @@ const EXPLAINERS=[
   tags:['PathSeer','HNSW','filtered vector search'],
   text:'pathseer graph traversal allow list acorn sweeping predicate two hop adaptive neighbor filtering ef selectivity recall approximate nearest neighbor search',
   topics:{filter:.55,vector:.45}},
+ {id:'measuring-ax',title:'How do you measure agent experience?',href:'measuring-ax/index.html',date:'21 Dec 2026',labelSide:'left',
+  blurb:'Did a short guide help coding agents build a search app? See how the apps scored on the same seven checks with and without the guide.',
+  tags:['agent experience','AX','agent evals','skills'],
+  text:'measuring evaluation eval evals harness model tools containers experiments skill documentation Weaviate',
+  topics:{generative:.6,client:.4}},
 ];
 // Weaviate topics without an explainer: [title, extra terms, topics]
 const TOPICS=[
@@ -448,7 +458,8 @@ for(const d of DOCS){
 }
 const overlay=$('overlay');
 for(const d of DOCS.filter(d=>d.real)){
-  const a=document.createElement('a');a.className='realcard'+(d.labelSide==='left'||d.x>720?' flip':'');a.href=d.href;a.style.cssText='position:absolute;'+pct(d.x,d.y);
+  const a=document.createElement('a');a.className='realcard';a.href=d.href;a.style.cssText='position:absolute;'+pct(d.x,d.y);
+  if(d.labelSide==='left'||d.x>720)a.classList.add('flip');
   H(a).html=`<span class="rk"></span><b>${esc(d.title)}</b><small>explainer · ${esc(d.date)}</small>`;overlay.appendChild(a);d.card=a}
 const qlabel=document.createElement('div');qlabel.className='qlabel';qlabel.style.opacity=0;overlay.appendChild(qlabel);
 const qrings=[1,2,3].map(i=>svgEl('circle',{cx:500,cy:310,r:8,class:'qring r'+i},queryG));
@@ -545,7 +556,7 @@ H($('cards')).html=real.map(d=>`<a class="ecard" href="${d.href}"><div class="th
   `<div class="ecard soon">More explainers are on the way.<br>Every small dot in the map is a candidate.</div>`;
 
 // ---------- controls ----------
-const PRESETS=['how does hybrid search rank results','how does PathSeer walk the graph','filter products by price','keep each customer\'s data private','compress vectors to save memory','words versus meaning'];
+const PRESETS=['how does hybrid search rank results','how does PathSeer walk the graph','how do you measure agent experience','filter products by price','keep each customer\'s data private','compress vectors to save memory','words versus meaning'];
 for(const p of PRESETS){const b=document.createElement('button');b.textContent=p;$('presets').append(b)}
 const input=$('q');
 let timer=0;
