@@ -24,6 +24,7 @@ b{color:#fff;font-weight:650}
 /* Masthead and hero */
 .mast{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 var(--pad);border-bottom:1px solid var(--line);position:relative;z-index:3;background:var(--night)}
 .brand{display:flex;align-items:center;gap:14px;text-decoration:none;font:650 .82rem Jakarta,sans-serif}
+.brand:hover{color:var(--mint)}
 .brand img{width:92px;filter:brightness(0) invert(.92)}
 .brand span{border-left:1px solid var(--line);padding-left:14px}
 .guide{font-size:.82rem;font-weight:600}
