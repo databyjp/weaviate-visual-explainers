@@ -1238,7 +1238,7 @@ window.Cluster = function Cluster(canvas, onChange) {
       cue(cluster + 3.5, ['Each shard’s ', object('object store'), ' holds 1/6th of the product library.'], 2),
       cue(cluster + 7.5, ['The ', vector('vector index'), ' finds similar meanings even when words differ.'], 0),
       cue(cluster + 11, ['The ', keyword('inverted index'), ' links words to product IDs.'], 1),
-      cue(request, ['The client asks a node (B) for “comfortable running shoes”.']),
+      cue(request, ['A search for “comfortable running shoes” lands on a node (B).']),
       cue(request + 4, ['Node B searches its own shards and forwards the query to A and C.']),
       cue(search, ['Each shard searches for ', vector('similar meanings'), ' and ', keyword('matching words'), ' at the same time.']),
       cue(search + 4, [vector('Vector search'), ' can match “soft” to “comfortable”. ', keyword('BM25'), ' scores keyword matches.']),
