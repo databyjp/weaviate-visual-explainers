@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Two letter trays, one rejected record</title>
+  <defs>
+    <pattern id="shade" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(32)">
+      <path d="M0 0V5" stroke-width="1.7"/>
+    </pattern>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="5" height="5">
+      <circle cx="1.5" cy="1.5" r=".95" stroke="none" fill="#16322e"/>
+    </pattern>
+    <pattern id="fine" patternUnits="userSpaceOnUse" width="3.5" height="3.5" patternTransform="rotate(67)">
+      <path d="M0 0V4" stroke-width="1.2"/>
+    </pattern>
+    <g id="tray">
+      <path fill="#92bca6" d="M80 166 222 68l251 56-143 100Z"/>
+      <path fill="#1e544d" d="M80 166 222 68v25L106 172Z"/>
+      <path fill="#327064" d="M222 68v25l225 49 26-18Z"/>
+      <path fill="url(#shade)" stroke="none" d="M80 166 222 68l251 56-26 18-225-49-116 79Z"/>
+      <path fill="url(#dots)" stroke="none" d="m106 172 116-79 225 49-25 17-197-45-96 64Z"/>
+      <path stroke="#e6efce" stroke-width="2" d="m84 167 138-96 245 55"/>
+    </g>
+    <g id="rim">
+      <path fill="#286659" d="m330 224 143-100v34L330 259Z"/>
+      <path fill="url(#shade)" stroke="none" d="m331 228 141-99v29L331 259Z"/>
+      <path fill="#6ba58e" d="m80 166 250 58v35L80 201Z"/>
+      <path fill="url(#dots)" stroke="none" opacity=".55" d="m81 196 249 40v22L81 200Z"/>
+      <path d="m83 170 247 57 141-99" stroke="#c4dfbc" stroke-width="2"/>
+      <path d="m81 197 249 58 142-100" stroke-width="1.2"/>
+      <path d="m346 220 9-6m92-65 10-7" stroke-width="1.3" stroke="#c4dfbc"/>
+      <g transform="matrix(1 .232 0 1 156 189)">
+        <rect width="98" height="23" x="1" y="1" rx="3" fill="#183c37"/>
+        <rect width="98" height="22" rx="3" fill="#e6c487"/>
+        <rect width="78" height="16" x="10" y="2.5" fill="#fff8dd" stroke-width="1.4"/>
+        <path d="M4 11h1m87 0h1" stroke-width="3"/>
+      </g>
+    </g>
+    <g id="post">
+      <path d="m0 0 5-3 7 2v91l-5 4-7-2Z" fill="#f9df9e"/>
+      <path d="M7 3v90l5-4V-1Z" fill="#183c37"/>
+      <path d="m1 74 5 1m-5 4 5 1m-5 4 5 1" stroke-width="1.4"/>
+    </g>
+    <g id="foot"><path fill="#193b36" d="m0 0 24 5-1 7-6 4-15-3Z"/></g>
+  </defs>
+
+  <!-- A printed shadow on the page and two levels of enamelled steel. -->
+  <path d="M22 328 185 211l331 63-181 133Z" fill="url(#fine)" opacity=".55" stroke="none"/>
+  <use href="#foot" x="87" y="318"/><use href="#foot" x="300" y="367"/><use href="#foot" x="449" y="270"/>
+  <g transform="translate(0 121)">
+    <use href="#tray"/>
+    <path fill="#235f55" opacity=".5" stroke="none" d="m106 172 116-79 225 49-34 24-200-22-44 42Z"/>
+    <path d="m156 178 24 5m11 2 39 9m58-50 59 13" stroke-width="1.1" opacity=".6"/>
+    <use href="#rim"/>
+    <text transform="matrix(1 .232 0 1 205 215)" text-anchor="middle" font-family="monospace" font-size="11.5" letter-spacing=".8" font-weight="bold" fill="#19352f" stroke="none">COLLECTION</text>
+  </g>
+  <use href="#post" x="94" y="200"/><use href="#post" x="310" y="250"/><use href="#post" x="450" y="166"/>
+  <path d="m83 210 245 57 139-99-1 11-138 96-245-57Z" fill="url(#shade)" stroke="none"/>
+  <use href="#tray"/>
+
+  <!-- A single bent error slip. -->
+  <path d="M109 172 229 96l214 48-108 76Z" fill="#112f2a" opacity=".6" stroke="none"/>
+  <path d="M115 174c33-22 39-46 46-80 9-45 22-69 52-81l210 45c-38 17-44 55-52 89-6 27-14 52-50 75Z" fill="#fff9e7"/>
+  <path d="M317 221c27-17 44-44 49-73 5-24 10-66 44-91M124 166l202 47" stroke-width="1.35"/>
+  <path d="M127 164c39-12 72 7 106 14 40 9 85 19 112 4l-23 33Z" stroke="none" fill="url(#dots)" opacity=".35"/>
+  <path d="m187 42 197 43m-228 40 194 43" stroke-dasharray="4 5" stroke-width="1.3"/>
+  <g fill="#17352e" stroke="none">
+    <path d="m219 26 37 8-6 6-38-8Zm107 24 66 14-5 6-66-14Z"/>
+    <path d="m180 70 72 16-2 6-72-16Zm-4 15 54 12-1 3-54-12Zm-3 10 71 16-1 3-71-16Zm-2 10 34 8-1 3-34-8Z"/>
+    <path d="m170 144 58 13-3 5-59-13Zm-7 11 92 21-3 4-92-21Z"/>
+  </g>
+  <g transform="matrix(1 .22 -.28 1 307 113)" stroke="#cc4228">
+    <circle r="35" fill="#fae0bb" stroke-width="4"/><circle r="29" stroke-width="1.5"/>
+    <path d="m-12-12 24 24m-24 0 24-24" stroke-width="8"/>
+  </g>
+  <path d="m286 174 26 6m-28-1 24 6" stroke-width="1.5"/>
+  <use href="#rim"/>
+  <text transform="matrix(1 .232 0 1 205 215)" text-anchor="middle" font-family="monospace" font-size="12" font-weight="bold" letter-spacing="2" fill="#19352f" stroke="none">BATCH</text>
+  <g stroke="#c44326" stroke-width="3.4">
+    <path d="M141 37 125 14m3 42L88 41m36 34-21 2M443 76l13-13m-4 31 31-8"/>
+    <path d="M437 213c38-30 81-38 93-15 15 28-23 55-43 48-16-6-5-26 14-16 27 14 4 79-67 96" stroke-dasharray="6 8" stroke-width="2.9"/>
+    <path d="m442 313-14 15 20 6"/>
+  </g>
+</svg>
