@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One client, many servers | After the Quickstart</title>
+  <meta name="description" content="The Python client will build a search request for Weaviate 1.37.15, then refuse to build it for 1.38.7. Which number should you check?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 26</span> Maintenance</div>
+        <h1 class="short">One client, <em>many servers</em></h1>
+        <p>The Python client will build a search request for Weaviate 1.37.15, then refuse to build it for 1.38.7. Which number should you check?</p>
+        <div class="meta"><a href="../#part-5">Table of contents</a><span>7 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="One plug wired to three generations of servers, from rack units to a reel-to-reel mainframe">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#banana-split" aria-current="location">Banana split</a></li>
+          <li><a href="#request-builder">Stop before the RPC</a></li>
+          <li><a href="#version-source">Whose version?</a></li>
+          <li><a href="#branch">Pick a branch first</a></li>
+          <li><a href="#candidate">The missing suffix</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="banana-split">
+          <h2>Banana split</h2>
+          <p>Here's the entire contents of a collection in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1753-L1771">one of the client's integration tests</a>. Both properties are text. The test switches off vectorization. We're doing a keyword search.</p>
+          <pre><code>title             body
+<s>"banana"</s>          <s>"split"</s>
+<s>"banana split"</s>    <s>"dessert"</s>
+<s>"banana"</s>          <s>"bread"</s></code></pre>
+          <p>You want every result to contain both words, but you don't mind where the author put them. Which rows should you get?</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> BM25Operator
+
+result = collection.query.bm25(
+    <s>"banana split"</s>, operator=BM25Operator.and_cross()
+)</code></pre>
+          <p>The test expects the first two. It compares the UUIDs after sorting them, so it doesn't care which one ranks higher. The first row is what makes this an interesting test. It would disappear if the client quietly switched to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L769-L789"><code>and_()</code></a>, which needs all the words in a single property.</p>
+          <p>Now suppose this query works against a development server running 1.37.15. You point the same Python environment at staging, running 1.38.7. The client connects, but when you run the query you get <code>WeaviateUnsupportedFeatureError</code>. Here's the puzzling part of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L444-L449">the message</a>:</p>
+          <blockquote>The current version is 1.38.7, but the feature requires at least version 1.37.15 or 1.38.8 or 1.39.0.</blockquote>
+          <p>Surely 1.38.7 is at least 1.37.15? Before we change the comparison, let's find out who made it. We can reproduce the error without a staging server.</p>
+        </section>
+
+        <section id="request-builder">
+          <h2>Stop before the RPC</h2>
+          <p>The public query method would try to send a request. Instead, borrow the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_bm25_operator.py#L9-L24">request builder from the unit test</a>. It takes the server version as an ordinary argument. All we need is the Python client at this book's revision.</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> BM25Operator
+<b>from</b> weaviate.collections.grpc.query <b>import</b> _QueryGRPC
+<b>from</b> weaviate.util <b>import</b> _ServerVersion
+
+<b>def</b> build(version):
+    parsed = _ServerVersion.from_string(version)
+    builder = _QueryGRPC(
+        weaviate_version=parsed,
+        name=<s>"Dummy"</s>, tenant=None, consistency_level=None,
+        validate_arguments=True,
+    )
+    request = builder.bm25(
+        query=<s>"banana split"</s>,
+        operator=BM25Operator.and_cross(),
+    )
+    <b>return</b> request.bm25_search.search_operator.operator</code></pre>
+          <p>On success we'll see an integer. It's the number that identifies the operator in the gRPC message, not a count of search results. Try the two versions on either side of each patch, then try the release candidate.</p>
+          <figure class="lab">
+            <details open><summary>1.37.14</summary>
+              <pre><code>build(<s>"1.37.14"</s>)
+WeaviateUnsupportedFeatureError</code></pre>
+              <p>The builder raises while converting the operator. As a control, substitute <code>BM25Operator.and_()</code>. The same builder can encode that operator as <code>2</code>.</p>
+            </details>
+            <details><summary>1.37.15</summary>
+              <pre><code>build(<s>"1.37.15"</s>)
+3</code></pre>
+              <p>One patch later the builder writes <code>OPERATOR_AND_CROSS</code>. You can see the new <a href="https://github.com/weaviate/weaviate/blob/0ae3b31570cb95b289ca00c5fdd516f1b24591a1/grpc/proto/v1/base_search.proto#L48-L58">enum member in the 1.37.15 server protocol</a>.</p>
+            </details>
+            <details><summary>1.38.7</summary>
+              <pre><code>build(<s>"1.38.7"</s>)
+WeaviateUnsupportedFeatureError</code></pre>
+              <p>We've reproduced the staging error. Look at <a href="https://github.com/weaviate/weaviate/blob/552c6e20e7dcdfffa49ebe1ee89d055145845c2c/grpc/proto/v1/base_search.proto#L48-L56">the same enum in 1.38.7</a>. It ends at <code>2</code>.</p>
+            </details>
+            <details><summary>1.38.8</summary>
+              <pre><code>build(<s>"1.38.8"</s>)
+3</code></pre>
+              <p>The <a href="https://github.com/weaviate/weaviate/blob/bc237df15024aeabe60fae0c855833e434f74aaa/grpc/proto/v1/base_search.proto#L48-L58">1.38.8 protocol</a> includes the new operator. Staying on the 1.38 branch and taking one patch is enough to clear this check.</p>
+            </details>
+            <details><summary>1.39.0-rc.0</summary>
+              <pre><code>build(<s>"1.39.0-rc.0"</s>)
+3</code></pre>
+              <p>The builder writes <code>3</code>. Before concluding that this candidate supports the operator, try printing <code>_ServerVersion.from_string("1.39.0-rc.0")</code>. Part of the input has gone missing.</p>
+            </details>
+            <figcaption>Offline replay of the Python request builder. The links show the corresponding server source at release tags. We haven't executed a search.</figcaption>
+          </figure>
+          <p>The exception came from our own process. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L228-L258"><code>bm25</code> builds the message</a> by calling <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L87-L109"><code>_bm25_operator_to_grpc</code></a>. That helper checks the version specifically for <code>BM25OperatorAndCross</code>. Turning off argument validation won't help. The check is outside the block that checks Python argument types.</p>
+        </section>
+
+        <section id="version-source">
+          <h2>Whose version?</h2>
+          <p>In the experiment we supplied the version ourselves. In an application, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L89-L97">the query executor</a> hands the builder <code>self._connection._weaviate_version</code>. Trace the assignment back to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L961-L972"><code>ConnectionSync.connect</code></a>:</p>
+          <pre><code>meta = executor.result(self.get_meta(False))
+self._weaviate_version = _ServerVersion.from_string(
+    meta[<s>"version"</s>]
+)</code></pre>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L930-L941"><code>get_meta</code></a> makes an HTTP request to <code>/meta</code> under the API base path. The <code>False</code> tells it not to require an already connected client. We're still connecting. Later, the builder consults the stored number without asking the server about each search.</p>
+          <div class="pair">
+            <div>
+              <p>There's already a version check at startup. At this revision, both the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L997-L1012">sync</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1204-L1219">async</a> connections raise <code>WeaviateStartUpError</code> for servers below 1.32.0. Look carefully at where <code>if not self._skip_init_checks</code> begins. It's <em>after</em> the minimum check.</p>
+              <p>So <code>skip_init_checks=True</code> won't let you connect to 1.31, and a successful connection to 1.38.7 doesn't promise you every search operator.</p>
+            </div>
+            <aside><h3>A moving minimum</h3>The <a href="https://github.com/weaviate/weaviate-python-client/commit/0f30737fb68884d52265a3823fe39386a42bbf97">commit raising the minimum</a> changed it from 1.27.0 to 1.32.0 in both connections. If an older client connects and a newer one won't, check the installed package before diagnosing the network.</aside>
+          </div>
+          <p>What you <em>can</em> skip here is a gRPC ping and a separate <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L797-L824">package update check</a>. The latter compares your installed Python client with the latest Python client reported by PyPI. It can issue a warning. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_util.py#L443-L457">tests for that comparison</a> use two version strings and no database at all. Upgrading the package in response to that warning won't add operator <code>3</code> to the staging server.</p>
+        </section>
+
+        <section id="branch">
+          <h2>Pick a branch first</h2>
+          <p>Now we can tackle the word "or" in the error message. The <a href="https://github.com/weaviate/weaviate-python-client/commit/d38bc5bc10cb7739a15335749fb6a3cc7c524a13">client change that added this operator</a> also added a comparison method. Why didn't the existing <code>is_at_least</code> suffice?</p>
+          <p>The comment above <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L54-L58">the three minimums</a> says the feature landed in 1.39 and was <strong>backported</strong> to 1.37 and 1.38. A backport brings a change to an older release branch. It doesn't rewrite the releases already shipped from that branch. That's how 1.37.15 can have a feature that 1.38.7 lacks.</p>
+          <p>Here's an almost convincing implementation. Run it with the same imports as before.</p>
+          <pre><code>minimums = ((1, 37, 15), (1, 38, 8), (1, 39, 0))
+v = _ServerVersion.from_string(<s>"1.38.7"</s>)
+
+print(any(v.is_at_least(*m) <b>for</b> m <b>in</b> minimums))
+print(v.is_at_least_any(*minimums))</code></pre>
+          <p>The first line prints <code>True</code>. The star in <code>*m</code> unpacks one triple into three arguments. The first comparison succeeds because 38 is greater than 37, and <code>any</code> stops looking. In fact, the other two minimums could never change the answer.</p>
+          <p>The second line prints <code>False</code>. This time the star passes three whole triples. Here's the loop in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L605-L614"><code>is_at_least_any</code></a>, with the last comparison split across lines:</p>
+          <pre><code><b>for</b> major, minor, patch <b>in</b> reversed(minimums):
+    <b>if</b> (self.major, self.minor) &gt;= (major, minor):
+        <b>return</b> self &gt;= _ServerVersion(
+            major, minor, patch
+        )
+<b>return</b> False</code></pre>
+          <p>Python compares the pairs from left to right. For staging, <code>(1, 38)</code> falls short of <code>(1, 39)</code>, then matches <code>(1, 38)</code>. Now the full comparison asks whether patch 7 reaches patch 8. It doesn't. The crucial word is <code>return</code>. We leave with <code>False</code> before 1.37 gets a vote.</p>
+          <p>There's a bargain here. Supply the minimums in ascending order and a future branch like 1.40 inherits support without another client release. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_server_version.py#L63-L79">seven test cases</a> include exactly that prediction. If a release branch lost the feature, this list would need another look.</p>
+        </section>
+
+        <section id="candidate">
+          <h2>The missing suffix</h2>
+          <p>Try one last comparison. This one ought to make us uneasy.</p>
+          <pre><code>parse = _ServerVersion.from_string
+<b>assert</b> parse(<s>"1.39.0-rc.0"</s>) == parse(<s>"1.39.0"</s>)</code></pre>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L584-L603">The parser</a> uses <code>re.match</code> to read a numeric prefix. It doesn't require the match to reach the end of the string. The release candidate and the final release become the same three integers.</p>
+          <p>This time we can check what was lost. Compare the server's tagged <a href="https://github.com/weaviate/weaviate/blob/ba0ce2d7bfa71f7ea2cb4818448fcb0c88dfd809/grpc/proto/v1/base_search.proto#L48-L56">1.39.0-rc.0 protocol</a> with <a href="https://github.com/weaviate/weaviate/blob/22948b7b5a2cb19b58d9710c930024412ccd6cce/grpc/proto/v1/base_search.proto#L48-L58">1.39.0 final</a>. Only the latter declares <code>OPERATOR_AND_CROSS</code>. The client will happily build a request for both version strings. We don't need to guess how the earlier binary would handle the unknown number to see the limit of the check.</p>
+          <p>Even on 1.38.8, try searching properties with different tokenization settings and the <a href="https://github.com/weaviate/weaviate/blob/bc237df15024aeabe60fae0c855833e434f74aaa/adapters/repos/db/inverted/bm25_searcher.go#L506-L537">server checks their analyzers</a>. It needs a common way to split the query into terms. The version tells us nothing about how someone configured those two properties.</p>
+          <p>So what would you do with a report that a release candidate gave the wrong matches? A proposed fix rejects <em>all</em> release candidates at the minimum version in the shared parser. Would you approve it?</p>
+          <details>
+            <summary>Look for a caller that would lose out</summary>
+            <p>I'd hold that change. Another <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L220-L229">request-builder test</a> explicitly expects <code>1.42.0-rc.0</code> to accept vector index parameters. A global change would break that expectation. For staging, use a released patch with the operator. For the report, I'd ask for the exact build and run the three-row search against it, checking the UUIDs, not just whether the call raised.</p>
+            <p>One trap: the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1762-L1771">integration test's skip condition</a> uses the very same version rule as the client. Make that rule too strict and the test that could show a working server will quietly skip it. I'd keep an independent case for the disputed build before changing the rule, and check <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_bm25_operator.py#L22-L35">hybrid search too</a>. It sends the operator in a different field but uses <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L676-L683">the same converter</a>.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../yesterdays-api/"><span>← Chapter 25</span>Yesterday's mistakes are today's API</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
