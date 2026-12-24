@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Let's build a batcher | After the Quickstart</title>
+  <meta name="description" content="Five articles go in. Two batches of two come out. No errors, no retries, no sign of the fifth article. Let&#x27;s catch it before it disappears.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 19</span> Batching</div>
+        <h1 class="short">Let's build <em>a batcher</em></h1>
+        <p>Five articles go in. Two batches of two come out. No errors, no retries, no sign of the fifth article. Let's catch it before it disappears.</p>
+        <div class="meta"><a href="../#part-4">Table of contents</a><span>9 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Two strapped bundles of mail and two letters left loose">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#weather-desk" aria-current="location">The weather desk</a></li>
+          <li><a href="#record-the-calls">Record the calls</a></li>
+          <li><a href="#send-batches">A working batcher</a></li>
+          <li><a href="#interrupted-send">Interrupt a send</a></li>
+          <li><a href="#read-the-reply">Read the reply</a></li>
+          <li><a href="#a-broken-file">A broken file</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="weather-desk">
+          <h2>The weather desk</h2>
+          <p>The weather desk has sent us five short pieces for the <code>Article</code> collection. We'd like to save some round trips by sending two at a time. The reader that feeds our import only knows how to give us the next row. It can't tell us whether this is the last one.</p>
+          <p>We can make a reader like that in four lines of Python. Open a fresh file and run the examples in order. You won't need Weaviate for the tests.</p>
+          <pre><code>titles = [<s>"Rain"</s>, <s>"Hail"</s>, <s>"Snow"</s>, <s>"Fog"</s>, <s>"Sun"</s>]
+
+<b>def</b> articles(titles):
+    <b>for</b> title <b>in</b> titles:
+        <b>yield</b> {<s>"title"</s>: title}</code></pre>
+          <div class="pair">
+            <div>
+              <p><code>yield</code> makes <code>articles</code> a generator function. Calling it gives us a generator. The first <code>next</code> runs the body up to <code>yield</code>, hands us a dictionary and pauses there. The next one resumes the loop.</p>
+              <pre><code>reader = articles(titles)
+<b>assert</b> next(reader) == {<s>"title"</s>: <s>"Rain"</s>}
+<b>assert</b> next(reader) == {<s>"title"</s>: <s>"Hail"</s>}</code></pre>
+            </div>
+            <aside><h3>Two rows gone</h3>Try <code>list(reader)</code> now. You'll get three rows. A generator remembers where it stopped, so we'll call <code>articles(titles)</code> afresh for each experiment.</aside>
+          </div>
+          <p>We <em>could</em> turn a fresh generator into a list, take slices of two and be done. But then we'd have to read the last article before we could send the first. Let's see how far we can get if we only keep the current group.</p>
+        </section>
+
+        <section id="record-the-calls">
+          <h2>Record the calls</h2>
+          <p>Here's a first attempt. Instead of choosing a database inside the loop, we'll let the caller supply a function called <code>send</code>. All our loop knows is how to call it with one list of rows.</p>
+          <pre><code><b>def</b> full_groups(rows, size, send):
+    pending = []
+    <b>for</b> row <b>in</b> rows:
+        pending.append(row)
+        <b>if</b> len(pending) == size:
+            send(pending)
+            pending = []
+
+calls = []
+full_groups(articles(titles), 2, calls.append)
+print(calls)</code></pre>
+          <p>Look closely at the last argument. <code>calls.append</code> is a method already attached to the list <code>calls</code>. The missing parentheses matter. We want to pass the method in now so that <code>send(pending)</code> can call it later. Every time it does, we get to keep the very list we would have sent. That's enough to test the batcher without a database.</p>
+          <pre><code>[[{'title': 'Rain'}, {'title': 'Hail'}],
+ [{'title': 'Snow'}, {'title': 'Fog'}]]</code></pre>
+          <p>Where did Sun go? Try putting a <code>print(pending)</code> just after the loop, still inside the function. Sun made it into our list. The loop asked for one more row, the generator finished, and Python stepped out of the loop without visiting the size check again.</p>
+          <p>One more call after the loop would rescue Sun. Before we add it, imagine tomorrow's file has only four articles. Compare the calls for both files, using just the titles to save space.</p>
+          <figure class="lab">
+            <details open><summary>Leave it out</summary><pre><code># Nothing after the loop
+
+5 rows: [Rain, Hail] [Snow, Fog]
+4 rows: [Rain, Hail] [Snow, Fog]</code></pre><p>A test with four articles passes. Worse, it would still pass if we accidentally read a fifth. The sender sees exactly the same calls.</p></details>
+            <details><summary>One more call</summary><pre><code>send(pending)
+
+5 rows: [Rain, Hail] [Snow, Fog] [Sun]
+4 rows: [Rain, Hail] [Snow, Fog] []</code></pre><p>Sun arrives. But sending Fog reset <code>pending</code> to an empty list. We now ask the sender to do something with no rows. An empty file would also produce one call.</p></details>
+            <details><summary>Check first</summary><pre><code><b>if</b> pending:
+    send(pending)
+
+5 rows: [Rain, Hail] [Snow, Fog] [Sun]
+4 rows: [Rain, Hail] [Snow, Fog]</code></pre><p>An empty list is false in a condition. The same test handles an empty file and an exact multiple of the batch size, without asking how many rows we read.</p></details>
+            <figcaption>Replay of three endings for <code>full_groups</code> at size two. Each pair of brackets is one call, even when there's nothing between them.</figcaption>
+          </figure>
+        </section>
+
+        <section id="send-batches">
+          <h2>A working batcher</h2>
+          <p>There's one more way this loop can surprise us. Set <code>size</code> to zero. We check the length <em>after</em> appending, so we never see a length of zero. We'd collect the entire file and send it in one enormous final call. Let's reject bad sizes before taking even one row.</p>
+          <pre><code><b>def</b> send_batches(rows, size, send):
+    <s>"""Send nonempty lists in order, up to size rows.
+
+    send must finish or raise. Stop on the first error.
+    """</s>
+    <b>if</b> type(size) <b>is not</b> int <b>or</b> size &lt; 1:
+        <b>raise</b> ValueError(<s>"size must be a positive int"</s>)
+
+    pending = []
+    <b>for</b> row <b>in</b> rows:
+        pending.append(row)
+        <b>if</b> len(pending) == size:
+            send(pending)
+            pending = []
+
+    <b>if</b> pending:
+        send(pending)</code></pre>
+          <p>We've chosen to accept only positive, built-in integers. <code>True</code> compares equal to <code>1</code> in Python, but its type is <code>bool</code>. The exact type check excludes it along with floats and integer subclasses. Python stops evaluating <code>or</code> as soon as the left side is true, so even <code>None</code> gets our <code>ValueError</code> instead of an error comparing it with 1.</p>
+          <p>After each successful send we start a new list. The sender can keep the old one. We haven't copied the dictionaries inside it, so the reader mustn't keep changing the same dictionary and yielding it over and over. Our reader builds a fresh one each time.</p>
+          <div class="pair">
+            <div>
+              <pre><code><b>def</b> recorded(names, size):
+    calls = []
+    send_batches(articles(names), size, calls.append)
+    <b>return</b> calls
+
+expected = [
+    [{<s>"title"</s>: <s>"Rain"</s>}, {<s>"title"</s>: <s>"Hail"</s>}],
+    [{<s>"title"</s>: <s>"Snow"</s>}, {<s>"title"</s>: <s>"Fog"</s>}],
+    [{<s>"title"</s>: <s>"Sun"</s>}],
+]
+<b>assert</b> recorded(titles, 2) == expected
+<b>assert</b> recorded(titles[:4], 2) == expected[:2]
+<b>assert</b> recorded([], 2) == []
+<b>assert</b> recorded([<s>"Sun"</s>], 10) == expected[2:]</code></pre>
+            </div>
+            <aside><h3>Keep the brackets</h3><code>expected[2]</code> is one group. <code>expected[2:]</code> is a list of groups starting at index 2. The extra brackets let the test distinguish one call with two rows from two calls with one row each.</aside>
+          </div>
+          <p>Run those assertions, then take out the last two lines of <code>send_batches</code> and run them again. The first assertion should fail. Put the lines back and remove just the condition, keeping the call outside the loop. This time it's the second assertion that catches us. Restore the guard before continuing.</p>
+          <details>
+            <summary>Did we reject zero before reading anything?</summary>
+            <pre><code>reader = articles(titles)
+<b>try</b>:
+    send_batches(reader, 0, print)
+<b>except</b> ValueError:
+    <b>assert</b> next(reader) == {<s>"title"</s>: <s>"Rain"</s>}
+<b>else</b>:
+    <b>raise</b> AssertionError(<s>"accepted zero"</s>)</code></pre>
+            <p>A check inside the loop could raise exactly the same exception. Asking the reader for Rain catches the difference. Someone who corrects the size and tries again with the same reader still gets the first article.</p>
+          </details>
+        </section>
+
+        <section id="interrupted-send">
+          <h2>Interrupt a send</h2>
+          <p>Our recorder keeps every row. A sender that finishes its work and lets go of the group needn't do that. How can we test that the batcher itself doesn't secretly read ahead to the end of the file?</p>
+          <p>Make the second send fail. Predict which article we'll get if we ask the reader for one more row after the exception.</p>
+          <pre><code>attempts = []
+
+<b>def</b> unreliable(group):
+    attempts.append(group)
+    <b>if</b> len(attempts) == 2:
+        <b>raise</b> TimeoutError(<s>"no reply"</s>)
+
+reader = articles(titles)
+<b>try</b>:
+    send_batches(reader, 2, unreliable)
+<b>except</b> TimeoutError <b>as</b> error:
+    <b>assert</b> str(error) == <s>"no reply"</s>
+<b>else</b>:
+    <b>raise</b> AssertionError(<s>"expected a timeout"</s>)
+
+<b>assert</b> attempts == expected[:2]
+<b>assert</b> next(reader) == {<s>"title"</s>: <s>"Sun"</s>}</code></pre>
+          <p>The <code>else</code> belongs to <code>try</code>. It runs only if the call finishes normally, so swallowing the timeout would fail this test. So would reading the whole file up front: <code>next(reader)</code> would raise <code>StopIteration</code> instead of giving us Sun.</p>
+          <p>The reader has already given us Snow and Fog. Resuming from Sun would skip them, and retrying them could duplicate a write if only the reply went missing. Our function makes neither decision. It propagates the exception. The list of attempts is something our <em>test sender</em> saved, not a recovery log the batcher provides.</p>
+        </section>
+
+        <section id="read-the-reply">
+          <h2>Read the reply</h2>
+          <p>Ready to pass <code>col.data.insert_many</code> in place of <code>calls.append</code>? The method takes a list. It can raise. There's a third possibility, though. Look at these assertions from the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L373-L396"><code>test_insert_many_error</code></a>:</p>
+          <pre><code><b>assert</b> ret.has_errors
+...
+<b>assert</b> 0 <b>in</b> ret.errors <b>and</b> 2 <b>in</b> ret.errors</code></pre>
+          <p>The test sends three <code>DataObject</code> instances. The outer two use properties called <code>wrong_name</code> and <code>other_thing</code>. The test retrieves the middle object by UUID and checks its name, <code>"some other name"</code>. The method returned normally, with two failures in the result. Our loop discards return values.</p>
+          <p>Here's the sender I'd use for a stop-on-error import. This example writes to a disposable <code>Article</code> collection with a text <code>title</code>, using an already connected synchronous client and <code>col = client.collections.use("Article")</code>. It's separate from the offline tests.</p>
+          <pre><code><b>def</b> send(group):
+    result = col.data.insert_many(group)
+    <b>if</b> result.errors:
+        <b>raise</b> RuntimeError(result.errors)
+
+send_batches(articles(titles), 2, send)</code></pre>
+          <p>The adapter turns a partial failure into the signal our loop understands. If every object fails, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L133-L142">reply handler already raises</a> <code>WeaviateInsertManyAllFailedError</code>. Neither exception rolls back earlier successes.</p>
+          <p>One detail matters when you write the error report. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L176-L199"><code>insert_many</code> numbers its input with <code>enumerate</code></a>, starting at zero on every call. Error 0 on our second call means Snow, not Rain. The SDK's background batcher <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L819-L837">assigns an index as each object arrives</a>. You can see the <a href="https://github.com/weaviate/weaviate-python-client/commit/de899c934a5d1abc2c1a227a3de48ac1b7eafd29">change that carried that index through to the result</a>. Once replies can come back out of order, you can't reconstruct the input order by counting replies.</p>
+          <details>
+            <summary>Is every error key an index into the whole import?</summary>
+            <p>No. When a background request raises, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L647-L662">worker rebuilds the error dictionary</a> by numbering just that request's objects from zero. Two failed one-object requests can both produce key <code>0</code>. When the client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L241-L246">merges those dictionaries</a>, one value replaces the other.</p>
+            <p>Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L754-L756">next line of the worker</a>. It also extends a list called <code>failed_objects</code>. That list keeps both failures, and for these errors each <code>error.object_.index</code> still records the original position. We'll follow that list in Chapter 22.</p>
+          </details>
+        </section>
+
+        <section id="a-broken-file">
+          <h2>A broken file</h2>
+          <p>A reviewer suggests moving the last <code>if pending</code> into a <code>finally</code> block so we never lose a partial batch. Suppose the reader yields Rain, Hail and Snow, then fails while parsing Fog. Should we merge the change?</p>
+          <details>
+            <summary>Try a broken reader</summary>
+            <pre><code><b>def</b> broken():
+    <b>yield from</b> articles(titles[:3])
+    <b>raise</b> ValueError(<s>"bad file"</s>)
+
+calls = []
+<b>try</b>:
+    send_batches(broken(), 2, calls.append)
+<b>except</b> ValueError <b>as</b> error:
+    <b>assert</b> str(error) == <s>"bad file"</s>
+<b>else</b>:
+    <b>raise</b> AssertionError(<s>"expected a read error"</s>)
+<b>assert</b> calls == expected[:1]</code></pre>
+            <p><code>yield from</code> passes along the three rows before raising. Our loop has sent Rain and Hail. It leaves Snow unsent because an exception skips the code after the loop. A <code>finally</code> would send Snow too. Worse, if <code>send</code> itself timed out on a full group, we wouldn't have reached <code>pending = []</code>. The proposed cleanup would immediately attempt the same group again. I'd decline it.</p>
+          </details>
+          <p>Don't assume the same rule when using <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L263-L276"><code>col.batch.fixed_size(2)</code></a>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L522-L528">context manager</a> calls <code>_shutdown()</code> even when the reader raises inside the block. Shutdown <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L385-L392">starts by flushing</a>. Snow can still be written because we already gave it to the SDK.</p>
+          <p>In our batcher we still can't start reading Snow while we wait for a reply about Rain and Hail. If we let a worker handle the send, where should the reader leave Snow, and how far ahead should we let it get? A queue gives us somewhere to put the rows. We'll also need to decide when to send what's there, a decision we've so far left to whoever picked the number two.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../why-is-my-import-slow/"><span>← Chapter 18</span>Why is my import so slow?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
