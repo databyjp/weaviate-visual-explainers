@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A field guide to Python's underscores | After the Quickstart</title>
+  <meta name="description" content="One underscore is a polite request. Another keeps a method call from being a syntax error. Can we tell which is which by looking at a filter?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Interlude II</span> After the Quickstart</div>
+        <h1 class="compact">A field guide to <em>Python's underscores</em></h1>
+        <p>One underscore is a polite request. Another keeps a method call from being a syntax error. Can we tell which is which by looking at a filter?</p>
+        <div class="meta"><a href="../#part-2">Table of contents</a><span>5 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/mechanism.svg" width="240" height="160" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#three-negatives" aria-current="location">Three ways to say no</a></li>
+          <li><a href="#who-can-import">Who can import it?</a></li>
+          <li><a href="#a-longer-name">A name nobody typed</a></li>
+          <li><a href="#the-tilde">What the tilde asks</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="three-negatives">
+          <h2>Three ways to say no</h2>
+          <p>Let's build a filter for articles whose author goes by the name "Anonymous". Imagine that <code>hasAuthor</code> is a reference from an article to its author. We can build the filter with just the Python client installed. No articles or authors need to exist.</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> Filter
+
+author = Filter.by_ref(<s>"hasAuthor"</s>)
+anon = author.by_property(<s>"name"</s>).equal(<s>"Anonymous"</s>)</code></pre>
+          <p>Now we'd like to negate that condition. Two of these expressions build the filter we want. One quietly gives us something else. Which would you leave out of a tutorial?</p>
+          <pre><code>Filter.not_(anon)
+~anon
+<b>not</b> anon</code></pre>
+          <p>Start with the one that looks like a typo. There's a good reason for the last character of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L672-L675"><code>Filter.not_</code></a>. Python reserves <code>not</code> as a keyword. Even after a dot, <code>Filter.not(anon)</code> is a syntax error.</p>
+          <div class="pair">
+            <div>
+              <p>Here's the method, minus its docstring:</p>
+              <pre><code><b>@staticmethod</b>
+<b>def</b> not_(filter_: _Filters) -&gt; _Filters:
+    <b>return</b> _FilterNot(filter_)</code></pre>
+              <p>So is <code>filter</code> a keyword too? Try typing <code>print(filter)</code> in a fresh Python session. It's a built-in. Calling a parameter <code>filter</code> would be legal, but inside the function the name would refer to the argument instead of the built-in. The trailing underscore sidesteps both kinds of clash.</p>
+            </div>
+            <aside><h3>Part of the name</h3>Python doesn't trim the underscore. You can call this method as <code>Filter.not_(filter_=anon)</code>. Drop the one after <code>filter</code> and you'll get an unexpected keyword argument error.</aside>
+          </div>
+        </section>
+
+        <section id="who-can-import">
+          <h2>Who can import it?</h2>
+          <p>Turn the underscore around. The annotation says we'll get back a <code>_Filters</code>. Suppose you're writing a function that returns a filter. Do you have to import a private class to annotate it?</p>
+          <p>Try these two imports side by side:</p>
+          <pre><code><b>from</b> weaviate.collections.classes.filters <b>import</b> _Filters
+<b>from</b> weaviate.classes.query <b>import</b> FilterReturn
+
+print(FilterReturn <b>is</b> _Filters)</code></pre>
+          <p>Both imports work. Better still, the comparison prints <code>True</code>. At the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L678-L684">foot of the implementation file</a>, the client gives the very same class another name:</p>
+          <pre><code>FilterReturn: TypeAlias = _Filters</code></pre>
+          <p>One leading underscore tells fellow programmers that the author considers a name internal. It doesn't lock the door. Here the distinction is especially fine: the name you choose determines which part of the library you're depending on, even though Python hands you the same object today.</p>
+          <p>There is one place where Python pays attention. By default, <code>from module import *</code> skips names beginning with an underscore. A module can supply <code>__all__</code> to say exactly which names the star should bring in, even ones with leading underscores. The query module <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/classes/query.py#L1-L3">imports both <code>Filter</code> and <code>FilterReturn</code></a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/classes/query.py#L29-L34">lists both in <code>__all__</code></a>. I'd import <code>FilterReturn</code> explicitly in the tutorial.</p>
+        </section>
+
+        <section id="a-longer-name">
+          <h2>A name nobody typed</h2>
+          <p>Go back to <code>author</code>, the little object we used to follow a reference. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L564-L573">initializer</a> contains this assignment:</p>
+          <pre><code>self.__target = target</code></pre>
+          <p>What names would you expect to see in the object's own dictionary of attributes? Try <code>print(list(vars(author)))</code>. Here's what comes out:</p>
+          <pre><code>[<s>'_FilterByRef__target'</s>, <s>'_FilterByRef__last_target'</s>]</code></pre>
+          <p>Here Python really has changed the spelling. Inside a class, a name beginning with at least two underscores and ending with fewer than two undergoes <strong>name mangling</strong>. Take the class name, <code>_FilterByRef</code>, strip its leading underscores, put one underscore back in front and append <code>__target</code>.</p>
+          <p>Why bother? Imagine a subclass called <code>Preview</code> that uses <code>self.__target</code> to store the destination of a preview link. Its methods would write to <code>_Preview__target</code>. The inherited methods would still read <code>_FilterByRef__target</code>. The two authors don't have to know about each other's choice of name.</p>
+          <p>That's protection against an accident, not against a determined reader. One <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_filter.py#L162-L165">SDK test</a> spells out <code>result._FilterByRef__target</code> to check how the client capitalizes a collection name. Rename the class and that test could break even if the capitalization stays perfect.</p>
+        </section>
+
+        <section id="the-tilde">
+          <h2>What the tilde asks</h2>
+          <p>The two underscores at the <em>end</em> of <code>__invert__</code> spare it from mangling. Names with double underscores at both ends are often called <strong>dunders</strong>. Python looks for these exact spellings when it needs something from your code. For a star import, we saw it consult the module's <code>__all__</code> list. For <code>~anon</code>, it looks up a method on the filter's type.</p>
+          <pre><code><b>def</b> __invert__(self) -&gt; <s>"_Filters"</s>:
+    <b>return</b> _FilterNot(self)</code></pre>
+          <p>That's the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L67-L78">implementation on <code>_Filters</code></a>, minus the docstring. Recognize the constructor? Check your opening prediction:</p>
+          <pre><code><b>for</b> result <b>in</b> (Filter.not_(anon), ~anon, <b>not</b> anon):
+    print(type(result).__name__)</code></pre>
+          <details>
+            <summary>Which expression should we cut?</summary>
+            <p>The types are <code>_FilterNot</code>, <code>_FilterNot</code> and <code>bool</code>. Cut <code>not anon</code>. It asks whether the Python object is false in a truth test. This filter is truthy, so the answer is <code>False</code>, before we've looked at a single author.</p>
+            <p>One last trap: <code>Filter.not_(anon) == ~anon</code> gives <code>False</code> too. Each call builds a separate <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L103-L109"><code>_FilterNot</code></a>, and this class doesn't define equality by contents. Follow the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_filter.py#L150-L159">client's test</a> instead. Check that both are negations, then compare the lists of conditions they wrap. With our example, we can even name the condition we expect:</p>
+            <pre><code><b>from</b> weaviate.collections.classes.filters <b>import</b> _FilterNot
+
+word = Filter.not_(anon)
+symbol = ~anon
+<b>assert</b> isinstance(word, _FilterNot)
+<b>assert</b> isinstance(symbol, _FilterNot)
+<b>assert</b> word.filters == symbol.filters == [anon]</code></pre>
+            <p>I'd use <code>Filter.not_(anon)</code> in the tutorial. It puts the word "not" where readers can see it. Just remember, if you're reading the example aloud, to say "underscore".</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../the-machinery-of-with/"><span>← Chapter 11</span>The hidden machinery of <code>with</code></a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
