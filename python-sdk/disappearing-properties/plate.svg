@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>A magician's wand makes the entries on index cards vanish above a top hat</title>
+  <defs>
+    <pattern id="silk" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(33)">
+      <path d="M0 0v4" stroke-width="1.4"/>
+    </pattern>
+    <pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(68)">
+      <path d="M0 0v4" stroke-width="1.4"/>
+    </pattern>
+    <pattern id="stipple" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".9" fill="#162f2c" stroke="none"/>
+    </pattern>
+    <g id="glint">
+      <path d="M0-24C3-5 5-3 18 0 5 3 3 5 0 24-3 5-5 3-18 0-5-3-3-5 0-24Z"/>
+    </g>
+    <g id="card">
+      <rect x="-80" y="-48" width="160" height="101" rx="6" fill="#e6c487"/>
+      <rect x="-80" y="-52" width="160" height="101" rx="6" fill="#fff9e7"/>
+      <path d="M-79-26H79" stroke="#cc4228" stroke-width="1.75"/>
+      <path d="M-79-7H79M-79 12H79M-79 31H79" stroke="#74a992" stroke-width="1.2"/>
+      <circle r="5.5" cy="-39" cx="-66" fill="#e6c487" stroke-width="1.6"/>
+      <path d="M-51-39h45" stroke-width="5"/>
+      <path d="M44-40h21m-13 5h13" stroke-width="1.4"/>
+    </g>
+    <path id="band" d="M-113 26C-60 56 64 56 113 26l-2 42C51 99-55 99-111 68Z"/>
+    <path id="brim" d="M-165 0a165 51 0 0 0 330 0H126a126 36 0 0 1-252 0Z"/>
+    <clipPath id="opening">
+      <path d="M-130-140H130V0h-4a126 36 0 0 1-252 0h-4Z"/>
+    </clipPath>
+  </defs>
+
+  <path d="M26 357q35-37 177-22t170 43q-50 31-194 19T26 357Z" fill="url(#shade)" stroke="none" opacity=".64"/>
+  <g transform="translate(220 235) rotate(9)">
+    <path d="M-115 0q12 74-1 129c-3 15 49 27 116 27s119-12 116-27Q103 74 115 0Z" fill="#1e554b"/>
+    <path d="M-98 6q12 68-2 130 47 25 118 18-11-68 0-130Z" fill="#327766" stroke="none"/>
+    <path d="M-86 32q8 49-3 107 16 6 29 7 10-66 5-99Z" fill="#6ba58e" stroke="none"/>
+    <path d="M-79 87q0 24-6 45m15-32q-1 22-4 32" stroke="#b4cfb4" stroke-width="1.6"/>
+    <path d="M19 46q-9 58-1 109 47 0 77-9-14-71-4-117Z" fill="url(#silk)" stroke="none"/>
+    <path d="M-109 125q31 25 116 23t102-22m-213-19-2 12m201-24 4 27" stroke="#8dbda0" stroke-width="1.6"/>
+    <path d="M-115 127c4 31 212 39 231 0l1 7c-4 36-228 38-234 0Z" fill="#162f2c"/>
+    <use href="#band" fill="#d84426"/>
+    <path d="M-91 42q15 11 33 12l-1 29-33-10Z" fill="#f38147" stroke="none"/>
+    <path d="M-106 65q10 6 24 9m7 2 12 3m13 2q48 10 110 0" stroke="#ffc798" stroke-width="1.8"/>
+    <path d="m65 47 46-13-1 34q-17 9-44 15Z" fill="url(#silk)" stroke="none"/>
+    <path d="M-110 34c50 46 182 42 221-3v12C53 86-54 86-110 45Z" fill="#162f2c" opacity=".66" stroke="none"/>
+    <g transform="translate(32 71) rotate(-6)">
+      <path d="M-4-10-25-16q-7 4-3 31L-4 9l30 7q4-20 0-32Z" fill="#b53821"/>
+      <path d="M-3 0-20-5m17 7-13 5M4 0l15-6M4 2l13 5" stroke-width="1.65"/>
+      <circle r="14" fill="#eec16e"/><circle r="10" fill="#286659" stroke-width="1.4"/>
+      <path d="M0-8 6 0 0 8-6 0Z" fill="#fff1c8" stroke="none"/>
+    </g>
+    <ellipse cy="7" rx="165" ry="51" fill="#1c4c42"/>
+    <ellipse rx="165" ry="51" fill="#6ba58e"/>
+    <ellipse rx="157" ry="46" fill="url(#stipple)" stroke="#cee3bc" stroke-width="1.7"/>
+    <ellipse rx="130" ry="40" fill="#e6c487"/>
+    <ellipse rx="126" ry="36" fill="#142e29"/>
+    <path d="M-121 0c16-34 184-46 238-5-56-22-175-20-238 5Z" fill="#286659" stroke="none"/>
+  </g>
+
+  <g transform="translate(218 97) rotate(8)">
+    <use href="#card"/>
+    <path d="M-45-17Q-64 3-45 27m91-44Q65 3 46 27" stroke="#cc4228" stroke-width="5"/>
+    <path d="M-28-13H3m-31 19h14m-14 19h35" stroke-width="6"/>
+    <path d="M10-13h8m-21 19h7m14 19h2" stroke-width="4.5"/>
+    <path d="M28-13h4M14 6h15m-1 19h4" stroke-width="2.6" stroke-dasharray="1 5"/>
+    <path d="M-75 46 38 13l7 34Z" fill="url(#silk)" stroke="none" opacity=".54"/>
+  </g>
+  <g transform="translate(403 91) rotate(23)">
+    <rect x="-80" y="-52" width="160" height="101" rx="6" stroke-dasharray="6 7"/>
+    <path d="M-75-26H75" stroke="#cc4228" stroke-width="1.7" stroke-dasharray="5 6"/>
+    <path d="M-75-7H75M-75 12H75M-75 31H75" stroke="#286659" stroke-width="1.25" stroke-dasharray="2 6"/>
+    <circle r="5.5" cy="-39" cx="-66" stroke-width="1.6" stroke-dasharray="2 4"/>
+    <path d="M-45-17Q-64 3-45 27m91-44Q65 3 46 27" stroke="#cc4228" stroke-width="3.5" stroke-dasharray="3 6"/>
+  </g>
+  <g transform="translate(220 235) rotate(9)">
+    <g clip-path="url(#opening)">
+      <g transform="translate(-29 -30) rotate(-27)">
+        <use href="#card"/>
+        <path d="M-41-17h-10v44h10m82-44h10v44H41" stroke="#cc4228" stroke-width="5"/>
+        <path d="M-28-13H28M-28 6H14m-42 19h51" stroke-width="6"/>
+        <path d="M-80-15q37 38 121 64H-77Z" stroke="none" fill="url(#stipple)" opacity=".54"/>
+      </g>
+    </g>
+    <use href="#brim" fill="#6ba58e" stroke="none"/>
+    <path d="M-165 0a165 51 0 0 0 330 0M-126 0a126 36 0 0 0 252 0"/>
+    <path d="M-130 0a130 40 0 0 0 260 0" stroke="#e6c487" stroke-width="3"/>
+    <path d="M-157 0a157 46 0 0 0 314 0" stroke="#e1edc1" stroke-width="1.7"/>
+    <path d="M-149 4q2 12 39 23m13 3 25 5m150 0q45-6 60-21" stroke-width="1.45"/>
+  </g>
+
+  <g transform="translate(344 174) rotate(42)">
+    <rect width="252" height="23" y="-11.5" rx="5" fill="#193b36"/>
+    <path d="M46-9h163v7H46Z" fill="#327064" stroke="none"/>
+    <path d="M52-6h36m9 0h92" stroke="#b4cfb4" stroke-width="1.7"/>
+    <path d="M0-7q0-5 6-5h35v24H6q-6 0-6-5Zm215-5h31q6 0 6 5V7q0 5-6 5h-31Z" fill="#fff9e7"/>
+    <path d="M2 3h38v8H5Zm216 0h33l-4 8h-29Z" fill="url(#silk)" stroke="none"/>
+    <path d="M36-12h10v24H36Zm174 0h10v24h-10Z" fill="#e6c487"/>
+    <path d="M40-8v7m174-7v7" stroke="#fff9e7" stroke-width="1.7"/>
+  </g>
+  <use href="#glint" transform="translate(336 166) rotate(-17) scale(1.65)" fill="#f2bc56"/>
+  <use href="#glint" transform="translate(79 112) rotate(9)" fill="#f2bc56"/>
+  <use href="#glint" transform="translate(416 191) scale(.68)" fill="#cc4228"/>
+  <use href="#glint" transform="translate(378 321) rotate(12) scale(.8)" fill="#f2bc56"/>
+  <g stroke="#cc4228" stroke-width="3.2">
+    <path d="M44 204c-33-14-18-45 10-43 34 2 43 29 24 32-23 4-35-67 50-114m136-55q37-12 63-3" stroke-width="2.6" stroke-dasharray="5 8"/>
+    <path d="m109 75 23 1-8 20m193-88 16 15-19 7"/>
+    <path d="m296 187-17 10m21-27-11-2m61-37 11-20m7 55 22-3m-66 36-9 21m34-15 3 10m133-152 16-17m-3 36 29-8m-26 29 15 4"/>
+  </g>
+</svg>
