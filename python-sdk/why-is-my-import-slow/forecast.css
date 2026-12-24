@@ -1,0 +1,11 @@
+.meter { border: 1px solid var(--rule); border-radius: .7rem; padding: 1.2rem; font: 500 .92rem/1.55 var(--sans); }
+.meter input { accent-color: var(--green); cursor: pointer; margin: 0; }
+.meter input[type=range] { width: 100%; display: block; height: 2.6rem; }
+.meter label { display: flex; gap: .65rem; align-items: center; cursor: pointer; }
+#capacity-label { font: 600 1.3rem var(--mono); margin-left: auto; color: var(--accent); }
+.cost-line { display: flex; gap: .2rem 1rem; flex-wrap: wrap; border-top: 1px solid var(--rule); margin-top: 1.1rem; padding-top: 1rem; font-size: .84rem; }
+.cost-line span::before { display: inline-block; content: ''; width: .65rem; height: .65rem; margin-right: .4rem; }
+.timeline { display: flex; height: 1.6rem; margin: .65rem 0 .8rem; border-radius: .2rem; overflow: hidden; background: var(--panel); }
+.timeline span:first-child, #trip-cost::before { background: var(--accent); }
+.timeline span:last-child, #row-cost::before { background: var(--green); }
+.meter output { display: block; font-weight: 650; font-variant-numeric: tabular-nums; }

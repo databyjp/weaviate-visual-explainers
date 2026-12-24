@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why is my import so slow? | After the Quickstart</title>
+  <meta name="description" content="You cut the number of calls by a factor of ten. Your import still spends nearly all its time in the same function. Did the change work?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+  <link rel="stylesheet" href="forecast.css">
+  <script src="forecast.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 18</span> Batching</div>
+        <h1>Why is my import <em>so slow?</em></h1>
+        <p>You cut the number of calls by a factor of ten. Your import still spends nearly all its time in the same function. Did the change work?</p>
+        <div class="meta"><a href="../#part-4">Table of contents</a><span>9 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A stopwatch with most of a lap marked in vermilion">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#one-at-a-time" aria-current="location">One at a time</a></li>
+          <li><a href="#price-a-reply">Price a reply</a></li>
+          <li><a href="#same-method">Keep the method fixed</a></li>
+          <li><a href="#at-the-desk">A pretend connection</a></li>
+          <li><a href="#third-clock">The third clock</a></li>
+          <li><a href="#pick-a-run">Pick a run</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="one-at-a-time">
+          <h2>One at a time</h2>
+          <p>Suppose you've got a hundred articles ready to go. No file to read, no HTML to strip out. Just a list of dictionaries and a synchronous Weaviate client. Which line would you put a timer around?</p>
+          <pre><code>rows = [{<s>"title"</s>: f<s>"Article {i}"</s>} <b>for</b> i <b>in</b> range(100)]
+
+<b>for</b> row <b>in</b> rows:
+    col.data.insert(row)</code></pre>
+          <p>I'd time the last line, but I'd also keep a clock running around the whole loop. The first tells us how long the caller spends inside <code>insert</code>. The second tells us when we can go home. If there's very little work between calls, the two readings will be close however fast we make the import.</p>
+          <div class="pair">
+            <div>
+              <p>Look at the gap between the first two articles. Before Python can ask the list for Article 1, <code>insert</code> has to return from writing Article 0. On the happy path that means sending a request and getting a reply. We pay for a hundred such <strong>round trips</strong>, one after another.</p>
+              <p>What if we put ten articles in each request? Predict how long the import will take if it takes 1.1 seconds today.</p>
+            </div>
+            <aside><h3>What returns?</h3>The client can <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L133-L156">generate the UUID locally</a>. But follow <code>response_callback=resp</code>. In the synchronous path the executor <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L78-L97">calls the method first</a>, then hands its result to the callback that returns the UUID.</aside>
+          </div>
+        </section>
+
+        <section id="price-a-reply">
+          <h2>Price a reply</h2>
+          <p>There's a piece of information missing from that question. Of the 11 milliseconds each article costs us, how much would we still have to pay for the <em>second</em> article in a request?</p>
+          <p>Let's buy a round trip for 10 ms and charge another 1 ms per article for work like encoding and storing it. These are invented prices. Assume every write succeeds, no requests overlap and the prices stay the same even for a large request. Here's the whole model in Python:</p>
+          <pre><code><b>from</b> math <b>import</b> ceil
+
+<b>def</b> forecast(count, size):
+    trips = ceil(count / size)
+    seconds = (10 * trips + count) / 1000
+    <b>return</b> trips, seconds, count / seconds</code></pre>
+          <p>Give it positive integer counts and sizes. <code>ceil</code> rounds up: if we packed 101 articles ten at a time, the last article would need a trip of its own. The third value is <strong>throughput</strong>, the number of articles written per second of elapsed time. Try changing the size. Watch what happens to the cost of the articles themselves.</p>
+          <figure class="lab">
+            <details open><summary>Size 1</summary><pre><code>forecast(100, 1)
+100 trips: 1,000 ms + 100 ms = 1,100 ms
+91 articles/s</code></pre><p>We spend ten times as much on the trips as we do on the articles. If we could do the per-article work for free, we'd still need a whole second.</p></details>
+            <details><summary>Size 10</summary><pre><code>forecast(100, 10)
+10 trips: 100 ms + 100 ms = 200 ms
+500 articles/s</code></pre><p>The first reply now takes 20 ms instead of 11 ms. We wait longer for it, but it settles ten writes. The whole job finishes 900 ms sooner.</p></details>
+            <details><summary>Size 25</summary><pre><code>forecast(100, 25)
+4 trips: 40 ms + 100 ms = 140 ms
+714 articles/s</code></pre><p>We've taken six more trips off the bill compared with size ten. Even if we could get rid of all four remaining trips, we'd save only another 40 ms.</p></details>
+            <details><summary>Size 100</summary><pre><code>forecast(100, 100)
+1 trip: 10 ms + 100 ms = 110 ms
+909 articles/s</code></pre><p>We've put every article in the same request. Article 0 now waits until the end of the import for its reply. Would you want that if someone were waiting at a keyboard?</p></details>
+            <figcaption>What if each request cost 10 ms plus 1 ms per article? Calculated totals and rounded rates, not Weaviate measurements.</figcaption>
+          </figure>
+          <p>A tenth as many trips bought us a 5.5-fold speedup. Change the prices to 1 ms per trip and 10 ms per article and we get exactly the same starting time. Now ten trips cost us 1.01 seconds in total. We can't infer the saving from a profile that says we spend 99% of our time in a write call.</p>
+          <figure id="forecast" hidden>
+            <div class="meter">
+              <label for="capacity">Articles per request <strong id="capacity-label">10</strong></label>
+              <input id="capacity" type="range" min="1" max="100" value="10">
+              <label><input id="swap" type="checkbox"> Swap the two prices</label>
+              <div class="cost-line"><span id="trip-cost"></span><span id="row-cost"></span></div>
+              <div class="timeline" aria-hidden="true"><span></span><span></span></div>
+              <output id="estimate" for="capacity swap"></output>
+            </div>
+            <figcaption>One hundred articles. The full width represents 1,100 ms. Try 49, 50 and 51 articles per request. Which step makes a whole round trip disappear?</figcaption>
+          </figure>
+        </section>
+
+        <section id="same-method">
+          <h2>Keep the method fixed</h2>
+          <p>Let's design an experiment that could prove our prices wrong. It would be tempting to compare <code>insert(row)</code> with <code>insert_many(ten_rows)</code>. That's a good comparison if you're choosing between two scripts. It's a poor way to isolate the effect of size.</p>
+          <p>Compare the bodies of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L121-L155"><code>insert</code></a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L201-L218"><code>insert_many</code></a>. Here are the two <code>method</code> arguments to <code>executor.execute</code>, in that order:</p>
+          <pre><code>method=self._connection.post,
+method=self.__batch_grpc.objects,</code></pre>
+          <p>We'd also be switching from HTTP POST to the gRPC batch method. Instead, let's start with <code>insert_many([row])</code>. The square brackets buy us a control: we can send just one article through the same code path we'll use for ten.</p>
+          <p>Keep <code>rows</code> from the opening example, but skip the write loop. We'll pass <code>insert_many</code> into our timing function. That lets us choose where the writes go and run the experiment without a server.</p>
+          <pre><code><b>from</b> time <b>import</b> perf_counter
+
+<b>def</b> measure(rows, size, insert_many):
+    calls = accepted = 0
+    inside = reported = 0.0
+    start = perf_counter()
+    <b>for</b> i <b>in</b> range(0, len(rows), size):
+        group = rows[i:i + size]
+        before = perf_counter()
+        result = insert_many(group)
+        inside += perf_counter() - before
+        reported += result.elapsed_seconds
+        calls += 1
+        accepted += len(group) - len(result.errors)
+    total = perf_counter() - start
+    print(calls, accepted, total, inside, reported)
+    print(accepted / total, inside / total)</code></pre>
+          <p>With a size of ten, the third argument to <code>range</code> makes <code>i</code> step from 0 to 10 to 20. The slice <code>rows[10:20]</code> includes row 10 but stops <em>before</em> row 20. Slicing happens inside the outer timer and outside the inner one. Both use <code>perf_counter()</code>, a clock that keeps ticking while we wait. Subtract two readings to get seconds.</p>
+          <p>On the second output line we divide two different things by the same elapsed time: successful rows, then seconds spent inside the calls. Count only the rows the SDK reports as successful. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L133-L169">mixed reply</a> can include errors. If a call raises, including when every object fails, this little benchmark stops rather than printing a rate for an incomplete run.</p>
+        </section>
+
+        <section id="at-the-desk">
+          <h2>A pretend connection</h2>
+          <p>How much of the real client can we exercise without sending anything? Quite a bit. The client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L172-L182">constructs a request</a> and hands it to <code>connection.grpc_batch_objects</code>. At that point we can count the actual objects in the message, sleep for our invented price and return an empty dictionary of errors.</p>
+          <div class="pair">
+            <div>
+              <pre><code><b>from</b> time <b>import</b> sleep
+<b>from</b> types <b>import</b> SimpleNamespace
+<b>from</b> weaviate.collections.data.sync <b>import</b> _DataCollection
+<b>from</b> weaviate.util <b>import</b> _ServerVersion
+
+<b>class</b> Desk:
+    _weaviate_version = _ServerVersion(1, 35, 0)
+    _grpc_max_msg_size = <b>None</b>
+    timeout_config = SimpleNamespace(insert=30)
+
+    <b>def</b> __init__(self):
+        self.counts = []
+
+    <b>def</b> grpc_batch_objects(self, request, **options):
+        n = len(request.objects)
+        self.counts.append(n)
+        sleep((10 + n) / 1000)
+        <b>return</b> {}</code></pre>
+            </div>
+            <aside><h3>Lab equipment</h3>Use the SDK revision linked in this book with its dependencies installed. The underscored names are private. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L72-L96">data constructor</a> reads connection settings, so our stand-in supplies them. No server version was detected or tested.</aside>
+          </div>
+          <p><code>**options</code> collects the other keyword arguments, including the timeout, into a dictionary. Our pretend connection ignores them. Now try the four sizes. The positional arguments after the collection name leave the consistency level and tenant unset and enable argument validation.</p>
+          <pre><code>desk = Desk()
+data = _DataCollection(desk, <s>"Article"</s>, <b>None</b>, <b>None</b>, <b>True</b>)
+<b>for</b> size <b>in</b> (1, 10, 25, 100):
+    desk.counts.clear()
+    measure(rows, size, data.insert_many)
+    <b>assert</b> desk.counts == [size] * (100 // size)</code></pre>
+          <p>Each size divides 100 evenly. At size 25 the assertion expects <code>[25, 25, 25, 25]</code>. We can check that prediction exactly. We can't demand exactly 140 ms. Python has work to do around the sleep, and the operating system can wake us up late.</p>
+          <p>Here are the first two runs from one execution with <code>Desk</code> on Python 3.13, rounded and labelled. The rates count simulated successes. No articles were stored.</p>
+          <pre><code>calls  accepted  total (s)  inside (s)  reported (s)
+  100       100     1.2840      1.2837        1.2708
+   10       100     0.2434      0.2434        0.2412</code></pre>
+          <p>From 78 to 411 articles per second, yet over 99.9% of both runs went into <code>insert_many</code>. That's the puzzle we started with. Try removing <code>sleep</code> altogether. Which costs survive?</p>
+        </section>
+
+        <section id="third-clock">
+          <h2>The third clock</h2>
+          <p>There's one more reading in our printout. Why bother timing calls when the SDK gives us <code>elapsed_seconds</code>? Find the start and stop lines in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L130-L149"><code>_BatchGRPC.objects</code></a>. Here's a condensed excerpt:</p>
+          <pre><code>weaviate_objs = self.grpc_objects(objects)
+start = time.time()
+
+<b>def</b> resp(errors):
+    ...
+    elapsed_time = time.time() - start
+    ...</code></pre>
+          <p>By the time the clock starts we've already converted the objects to protobuf messages. The nested function <code>resp</code> can still read <code>start</code> when the reply comes back. It stops the clock <em>before</em> sorting the individual results into successes and failures. This interval leaves out work our caller pays for, yet includes work outside the network, like assembling the request. It even uses a different clock, <code>time.time()</code>, which can jump if the system clock changes.</p>
+          <p>And one call needn't mean one trip. The real connection <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1054-L1075">wraps the RPC in a retry</a>. On <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/retry.py#L49-L61"><code>UNAVAILABLE</code></a> it can sleep and try again within that same interval. A <a href="https://github.com/weaviate/weaviate-python-client/commit/e1d28933f85bb78f91ff1a322bd48ac3dac7a667">change to the retry settings</a> let <code>insert_many</code> and the background batcher choose different limits. To count real attempts, capture a client transport trace and count the outbound <code>BatchObjects</code> attempts, including retries. Neither stopwatch isolates network latency.</p>
+        </section>
+
+        <section id="pick-a-run">
+          <h2>Pick a run</h2>
+          <p>To test the prices against a real deployment, use <code>measure(rows, size, col.data.insert_many)</code> with an already connected synchronous client and a disposable <code>Article</code> collection with a text <code>title</code>. This writes data. Start each run with an equivalent empty collection, warm the connection consistently, keep vectorization settings fixed and alternate sizes over several runs. Record failures alongside the rates. Here we time an in-memory list through the final reply, not file preparation or the time until a search finds every article.</p>
+          <p>Suppose two runs accept all 100 articles. Size one takes 1.1 seconds. Size ten takes 0.8 seconds. Both spend 99% of their time inside <code>insert_many</code>. Would you try size 100 next on the strength of our forecast?</p>
+          <details>
+            <summary>Work through the decision</summary>
+            <p>Throughput rose from about 91 to 125 articles per second. The change worked, but we predicted 500. Saving 90 calls saved 300 ms, about 3.3 ms per call removed, not 10. If the cost per article stayed constant, removing the last nine extra calls would save only about 30 ms. I'd check the attempt counts and repeat at size 25 before trusting that estimate. A different price per article at larger sizes could upset it too.</p>
+          </details>
+          <p>Now take away the list. A file reader hands us one dictionary at a time. We can no longer slice out ten articles, or even ask how many are left. How do we keep the saving without reading a million rows into memory first?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../the-cost-of-abstraction/"><span>← Interlude III</span>Is this abstraction earning its keep?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
