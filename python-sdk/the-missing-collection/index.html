@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The collection that doesn't exist | After the Quickstart</title>
+  <meta name="description" content="We misspell the collection name. Python hands us a collection anyway. Then we try to print it.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 3</span> Finding your way</div>
+        <h1 class="compact">The collection <em>that doesn't exist</em></h1>
+        <p>We misspell the collection name. Python hands us a collection anyway. Then we try to print it.</p>
+        <div class="meta"><a href="../#part-1">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="An ornate brass key on a scarlet ribbon points to the dotted outline of a missing door.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#print-the-name" aria-current="location">Which line fails?</a></li>
+          <li><a href="#two-handles">Two handles, one name</a></li>
+          <li><a href="#change-the-name">Change the name</a></li>
+          <li><a href="#a-real-answer">What counts as no?</a></li>
+          <li><a href="#the-empty-collection">The empty collection</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="print-the-name">
+          <h2>Which line fails?</h2>
+          <p>Suppose your database has a collection called <code>Article</code>, with a text property called <code>title</code>. You're about to fetch a few headlines when you notice that two letters in your script are the wrong way round.</p>
+          <pre><code>articles = client.collections.use(<s>"Artilce"</s>)
+print(articles.name)
+print(articles)</code></pre>
+          <p>Where would you expect to see an error? Perhaps <code>use</code> raises an exception. Perhaps it returns <code>None</code> and we find out when we try to read <code>.name</code>. There's a way to test both predictions without worrying that someone, somewhere, has actually created a collection called <code>Artilce</code>.</p>
+          <div class="pair">
+            <div>
+              <p>With the Weaviate Python client installed, run this setup first. Give the client an address, but leave it disconnected.</p>
+              <pre><code><b>import</b> weaviate
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+
+params = ConnectionParams.from_url(
+    <s>"http://localhost:8080"</s>, grpc_port=50051
+)
+client = weaviate.WeaviateClient(connection_params=params)
+print(client.is_connected())  # False</code></pre>
+            </div>
+            <aside><h3>Leave out <code>with</code></h3>For this experiment, even putting the client in a <code>with</code> block would spoil the setup. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L168-L173"><code>__enter__</code> calls <code>connect()</code></a>. Call <code>client.close()</code> when you're done experimenting.</aside>
+          </div>
+          <p>Now run the three lines at the top. Here's the output, with the traceback shortened:</p>
+          <pre><code>Artilce
+WeaviateClosedClientError: The `WeaviateClient` is closed.
+...</code></pre>
+          <p>We got as far as the <em>second</em> print. Correct the spelling and we get <code>Article</code>, followed by the same exception. Whatever <code>use</code> did, it managed to do it without a working connection. Why should printing the result be any harder?</p>
+          <p>When you pass an object to <code>print</code>, Python asks for its string representation. Here's how the synchronous <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L152-L155"><code>Collection</code> supplies one</a>:</p>
+          <pre><code><b>def</b> __str__(self) -&gt; str:
+    config = self.config.get()
+    json_ = json.dumps(asdict(config), indent=2)
+    <b>return</b> f<s>"&lt;weaviate.Collection config={json_}&gt;"</s></code></pre>
+          <p>The first line of the body asks for the collection's configuration. Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/config/executor.py#L140-L150"><code>get</code> to <code>__get</code></a> and there's an <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/config/executor.py#L97-L107">HTTP request for the schema</a>. Our disconnected client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L728-L740">stops before it builds the request</a>. The database hasn't had a chance to tell us anything about our spelling.</p>
+        </section>
+
+        <section id="two-handles">
+          <h2>Two handles, one name</h2>
+          <p>Let's find out what we got back. Keep the client disconnected. Here are two calls to <code>use</code> with the same name. Do we get the same Python object twice?</p>
+          <pre><code>first = client.collections.use(<s>"Article"</s>)
+second = client.collections.use(<s>"Article"</s>)
+print(first <b>is</b> second)                         # False
+print(first._connection <b>is</b> second._connection) # True</code></pre>
+          <p>Python's <code>is</code> asks whether the two expressions refer to one and the same object. The second line of output is the interesting one. We've found something the two collections share, and we can trace it all the way back to the client.</p>
+          <p>Start in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L148-L161"><code>WeaviateClient.__init__</code></a>. The client makes <code>_Collections(self._connection)</code> and puts it on <code>self.collections</code>. That's the object on the left of <code>.use</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.py#L13-L28"><code>use</code> method</a> passes our arguments to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L96"><code>_use</code></a>. Here's the synchronous path through that helper, condensed to the parts we need:</p>
+          <pre><code><b>if not</b> skip_argument_validation:
+    _validate_input([
+        _ValidateArgument(
+            expected=[str], name=<s>"name"</s>, value=name
+        )
+    ])
+    ...
+name = _capitalize_first_letter(name)
+<b>return</b> Collection(self._connection, name, ...)</code></pre>
+          <p>Each call constructs a fresh <strong>handle</strong>, a Python object your program can keep and use to address a collection by name. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/base.py#L9-L22">handle stores the name and a reference to the connection</a>. That's why reading <code>articles.name</code> costs us no request. The constructor also <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L139">passes both values to <code>articles.query</code></a>, ready for the day we ask for a headline.</p>
+          <div class="pair">
+            <div>
+              <p>Your program decides how long to keep each handle. The client manages the shared connection. If a helper function returns <code>articles</code> from inside a client <code>with</code> block, the caller can still read the name. But the block has already <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L131-L139">closed the connection</a> the caller needs to query it. Let the caller keep the client open for as long as it needs the handle.</p>
+            </div>
+            <aside><h3>Peeking inside</h3>The leading underscore in <code>_connection</code> marks an implementation detail. It's useful evidence while we're reading the client. Application code needn't reach inside a collection to manage the connection.</aside>
+          </div>
+          <p>Weaviate manages the collection itself, including its schema and stored articles. Dropping both Python references won't delete it. And if someone deletes the collection on the server, neither Python variable will magically turn into <code>None</code>.</p>
+          <p>You can see the distinction in the opposite direction too. When you <em>create</em> a collection, the SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L108-L115">posts a configuration to <code>/schema</code></a>. On success, the synchronous code reads the name from the response and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L133-L142">calls that same <code>_use</code> helper</a>. The two operations give us the same kind of handle. Only one asked Weaviate to create anything.</p>
+        </section>
+
+        <section id="change-the-name">
+          <h2>Change the name</h2>
+          <p>There's a check right there in <code>_use</code>. How much does it buy us? Try changing just the argument. Compare making a handle with asking <code>client.collections.exists</code> about the same name. Keep the client offline so we can spot exactly when each call needs help.</p>
+          <figure class="lab">
+            <details open><summary>Lowercase</summary>
+              <pre><code>name = <s>"article"</s>
+client.collections.use(name).name  # 'Article'
+client.collections.exists(name)  # WeaviateClosedClientError</code></pre>
+              <p>The SDK can supply the capital A on its own. It can't answer the existence question on its own, even for a name we just used.</p>
+            </details>
+            <details><summary>Transposed letters</summary>
+              <pre><code>name = <s>"artilce"</s>
+client.collections.use(name).name  # 'Artilce'
+client.collections.exists(name)  # WeaviateClosedClientError</code></pre>
+              <p>The spelling survives. <code>Artilce</code> could perfectly well be the name you meant. The SDK has no list of intended names to compare it with.</p>
+            </details>
+            <details><summary>A number</summary>
+              <pre><code>name = 123
+client.collections.use(name)     # WeaviateInvalidInputError
+client.collections.exists(name)  # WeaviateInvalidInputError</code></pre>
+              <p>Run these separately. Both reject an integer before they need a connection. By default, <code>_use</code> checks that the name is a string. <code>exists</code> has its own check.</p>
+            </details>
+            <details><summary>An empty string</summary>
+              <pre><code>name = <s>""</s>
+client.collections.use(name).name  # ''
+client.collections.exists(name)  # WeaviateInvalidInputError</code></pre>
+              <p>It's a string. We get a handle. But <code>exists</code> refuses to send a request with the collection name missing from the path.</p>
+            </details>
+            <figcaption>Replay with a disconnected synchronous client and default validation. The comments give the returned value or the exception raised by each expression.</figcaption>
+          </figure>
+          <p>Notice how little <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L432-L445"><code>_capitalize_first_letter</code></a> promises. It returns an empty string unchanged. For a longer name it capitalizes the first character and copies the rest, so <code>articleDraft</code> becomes <code>ArticleDraft</code>. Replacing the helper with <code>name.capitalize()</code> would quietly turn that D into a d.</p>
+          <p>The empty string deserves a closer look. In <a href="https://github.com/weaviate/weaviate-python-client/commit/d0be93e1e963f5bd2091b3b0b20f22ea9bc30d73">the change that added the guard</a>, the author describes what happened without it. A request for <code>/schema/</code> could return the entire schema. A successful response would then make <code>exists("")</code> report <code>True</code>. That check protects the meaning of a particular request. It's worth looking at how the client reads the reply.</p>
+        </section>
+
+        <section id="a-real-answer">
+          <h2>What counts as no?</h2>
+          <p>Imagine we're connected now. For <code>client.collections.exists("Article")</code>, the SDK makes an <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L898-L913">HTTP GET request</a> to <code>/v1/schema/Article</code>. Here are the two parts of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L384-L398"><code>exists</code></a> that decide the answer, with unrelated arguments omitted:</p>
+          <pre><code><b>def</b> resp(res: Response) -&gt; bool:
+    <b>return</b> res.status_code == 200
+
+<b>return</b> executor.execute(
+    response_callback=resp,
+    method=self._connection.get,
+    # path and error message omitted
+    status_codes=_ExpectedStatusCodes(
+        ok_in=[200, 404], error=<s>"collection exists"</s>
+    ),
+)</code></pre>
+          <p>Read just the first two lines and you'd expect a server error, HTTP 500, to give us <code>False</code>. The comparison certainly would. But <code>resp</code> is a function we're passing in for later. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L706-L716">connection checks the response</a> before that function gets to see it. Only 200 and 404 get through. The first means yes, the second no. A 500 raises <code>UnexpectedStatusCodeError</code>.</p>
+          <p>The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L592-L610"><code>test_collection_exists</code></a> gives those last two cases wonderfully literal names. It arranges a 404 for <code>NonExistingCollection</code> and a 500 for <code>ErroringCollection</code>. Imagine a setup script that creates a collection whenever it gets <code>False</code>. Would you want it trying to change the schema because the server couldn't answer a question?</p>
+          <p>If you already have a handle, you can also ask <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L201-L209"><code>articles.exists()</code></a>. Follow that spelling and you'll find a different implementation. It tries to fetch a simplified configuration, catches <code>UnexpectedStatusCodeError</code> and turns only a 404 into <code>False</code>.</p>
+        </section>
+
+        <section id="the-empty-collection">
+          <h2>The empty collection</h2>
+          <p>A colleague is writing a setup check. It should print a warning if <code>Article</code> is missing, but stay quiet if it exists and nobody has published yet. Here's the proposed code for a connected client:</p>
+          <pre><code>articles = client.collections.use(<s>"Article"</s>)
+<b>if not</b> articles:
+    print(<s>"Article is missing"</s>)</code></pre>
+          <p>Does the condition inspect the local handle, ask about the remote collection, or do something else? Try <code>bool(articles)</code> on our disconnected client before you decide.</p>
+          <details>
+            <summary>Review the setup check</summary>
+            <p>Offline, we get <code>WeaviateClosedClientError</code> again. Python looks for a <code>__bool__</code> method. This class doesn't supply one, so Python falls back to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L147-L150"><code>__len__</code></a>. Look one method above the <code>__str__</code> that started our investigation. Here's the first line, rewrapped:</p>
+            <pre><code>total = self.aggregate.over_all(
+    total_count=True
+).total_count</code></pre>
+            <p>That's a request to count objects. An existing but empty collection has length zero, so the script prints the warning on the very day it should stay quiet. A missing collection needn't return a count at all.</p>
+            <p>Changing the condition to <code>articles is None</code> would avoid the request, but we'd be back where we started. We can get a handle for a name that doesn't exist. I'd write the question directly:</p>
+            <pre><code><b>if not</b> client.collections.exists(<s>"Article"</s>):
+    print(<s>"Article is missing"</s>)</code></pre>
+            <p>For this script the answer itself is useful. I wouldn't put the same check inside every <code>use</code>. That would add a request even when all we wanted was a handle. And another client could still delete the collection between the check and our first query.</p>
+          </details>
+          <p>Let's give the handle a job that really does need the database. We'll ask for one title and follow the request far enough to see where the name <code>Article</code> goes.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../a-client-is-born/"><span>← Chapter 2</span>A client is born</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
