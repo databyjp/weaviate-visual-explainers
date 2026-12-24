@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The next unfamiliar codebase | After the Quickstart</title>
+  <meta name="description" content="There&#x27;s an open review comment from the preface. Now that we&#x27;ve reached the end, how much of the book do we need to answer it?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Epilogue</span> After the Quickstart</div>
+        <h1 class="compact">The next unfamiliar <em>codebase</em></h1>
+        <p>There's an open review comment from the preface. Now that we've reached the end, how much of the book do we need to answer it?</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>4 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/workbench.svg" width="240" height="160" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#one-deletion" aria-current="location">One deletion</a></li>
+          <li><a href="#different-library">A different library</a></li>
+          <li><a href="#leaving-a-trace">Leave a trace</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="one-deletion">
+          <h2>One deletion</h2>
+          <p>Let's go back to the proposed edit to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L168-L173"><code>WeaviateClient</code></a>. Our colleague has tried the quickstart without this line and it still works.</p>
+          <pre class="diff"><code>  <b>def</b> __enter__(self) -&gt; <s>"WeaviateClient"</s>:
+<span class="remove">-     executor.result(self.connect())</span>
+      <b>return</b> self</code></pre>
+          <p>Which example would you put in your reply? You have five lines of Python.</p>
+          <details>
+            <summary>Here's the one I'd send</summary>
+            <pre><code><b>from</b> weaviate <b>import</b> WeaviateClient
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+params = ConnectionParams.from_url(<s>"http://localhost:8080"</s>, 50051)
+<b>with</b> WeaviateClient(connection_params=params) <b>as</b> client:
+    <b>assert</b> client.is_connected()</code></pre>
+            <p>This version assumes a compatible local server on the usual ports. With the original method, entry connects the client. With the deletion, the check fails. The constructor gave us the parts of a client, but we never asked the connection to open.</p>
+            <p>If we use <code>connect_to_local()</code> in that example instead, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L405">helper connects before entry</a>. The assertion passes with or without the change. That's why our colleague got a good result.</p>
+          </details>
+          <p>I'd add a link to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L958-L969">the first three lines of <code>ConnectionSync.connect</code></a>. They explain why two calls needn't mean two connections. Then I'd stop typing.</p>
+          <p>It took us a whole book to get that reply down to a few lines. We could talk about generic executors, the mechanics of <code>with</code>, whether a different factory might make this impossible, or how to replace a server in a test. We don't need to. The next person to read the review needs one example that behaves differently.</p>
+        </section>
+
+        <section id="different-library">
+          <h2>A different library</h2>
+          <p>Tomorrow, suppose the unfamiliar library is a CSV reader. A colleague says it sometimes loses the last record. You don't know which language it's written in. You haven't seen the repository. What would you like to know before you open it?</p>
+          <p>I'd like a file with two records. I'd like to see the last few bytes, including the ones a text editor is liable to add when it saves. And I'd like to know what "loses" means. Did the reader fail to produce the record? Did we fail to ask for it? Or did it arrive safely in a batch that nobody sent?</p>
+          <p>That last possibility probably occurred to you a little earlier this time. A story about importing articles has given us a question to ask of a different program. It's not an answer. In fact, we can try quite hard to get rid of it.</p>
+          <pre><code><b>for</b> row <b>in</b> reader:
+    print(repr(row))</code></pre>
+          <p>If the second record prints, I want to follow the code downstream of the loop. If it doesn't, I want to know how the reader recognises the end of a record. One line of output has just saved us a tour of half a system.</p>
+          <div class="pair">
+            <div><p>There's a catch. Printing every row takes time. If the failure disappears only when we add the print, we have another observation worth keeping. A program that relies on a worker finishing first can be remarkably well behaved in a debugger.</p></div>
+            <aside><h3>One more variable</h3>For a tiny input, try collecting the rows in memory and inspecting them after the loop. That changes the timing too. No observation comes entirely free.</aside>
+          </div>
+        </section>
+
+        <section id="leaving-a-trace">
+          <h2>Leave a trace</h2>
+          <p>Think of the last bug you fixed. Somewhere along the way, you learned something that would have saved you an hour if the previous maintainer had left it behind. Where would you have found it?</p>
+          <p>If you learned that a second import mustn't empty the first report, put the assertion after the second import. If you learned why the old argument has to remain readable, say so beside the code that keeps it alive. If the surprise is that a call can succeed before anything leaves the machine, there's a good chance the person who most needs to know is reading the quickstart.</p>
+          <p>You don't have to explain the whole system to that person. Leave them the example you wish you'd had, in the place you first went looking for it.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../from-issue-to-release/"><span>← Chapter 28</span>From issue to release</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
