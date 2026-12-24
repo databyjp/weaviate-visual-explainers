@@ -139,7 +139,11 @@
             <aside><h3>Why sleep?</h3>This is <em>polling</em>. The caller pauses for 10 milliseconds between checks rather than spinning continuously. In exchange, it may notice completion a little later.</aside>
           </div>
           <p>Read those three conditions as a small design review. Could we get away with checking just the queues? Imagine the worker has taken the last object and sent it, but the reply is still on the wire. Both queues are empty. One request is active. Without the first condition, we'd walk straight past it.</p>
-          <p>In our example, by the time <code>flush()</code> returns, both requests have finished. Look at what's missing from that loop: nothing in it updates <code>col.batch.failed_objects</code>.</p>
+          <p>In the run we're replaying, both requests have finished by the time <code>flush()</code> returns. Look at what's missing from that loop: nothing in it updates <code>col.batch.failed_objects</code>.</p>
+          <details>
+            <summary>Do those three checks give us a single snapshot?</summary>
+            <p>No. Imagine the caller reading a zero active count. Before it reads the queue lengths, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L429-L479">scheduler</a> increments the count and takes the last object off the queue. The caller could now see empty queues and leave the loop with work still outstanding. That's a possible interleaving, not one we had to reproduce to explain our empty list. Our puzzle persists even when the last reply is already in.</p>
+          </details>
           <details id="server-error">
             <summary>Where does the server error turn into a Python object?</summary>
             <p>There's a wrinkle here because we chose a batch size of one. When Weaviate rejects that one object, it has rejected <em>every</em> object in the request. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L131-L163">gRPC response handler</a> raises <code>WeaviateInsertManyAllFailedError</code>.</p>
@@ -250,7 +254,7 @@ self.__results_for_wrapper = (
           </figure>
 
           <p>Now try reading our two assertions again. The first asks for the length of list A. The second counts the error in list B. Both pass. And our unlucky report writer saved a reference to A just before the wrapper switched to B.</p>
-          <blockquote>Flushing finishes the work. Leaving the block makes the finished list available on the wrapper.</blockquote>
+          <blockquote>Even when the work is finished, flushing doesn't publish the list. Leaving the block does.</blockquote>
           <details>
             <summary>What if the loop raises an exception?</summary>
             <p>Once entry succeeds, Python calls <code>__exit__</code> even if the body raises. This manager still tries to shut down the batch. It returns <code>None</code>, so if cleanup succeeds, the original exception continues up the stack. If shutdown itself fails, don't assume the handoff happened.</p>
