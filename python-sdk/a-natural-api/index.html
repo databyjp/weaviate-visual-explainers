@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Making an API feel natural | After the Quickstart</title>
+  <meta name="description" content="You remember the method&#x27;s name, but Python can&#x27;t find it on your collection. Go one dot further and you&#x27;ll find it twice.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 13</span> Library design</div>
+        <h1 class="short">Making an API <em>feel natural</em></h1>
+        <p>You remember the method's name, but Python can't find it on your collection. Go one dot further and you'll find it twice.</p>
+        <div class="meta"><a href="../#part-3">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A green pocketknife with a blade, saw, magnifier, opener and screwdriver fanned out from its two pivots">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#missing-verb" aria-current="location">The missing verb</a></li>
+          <li><a href="#two-fetches">Whose method?</a></li>
+          <li><a href="#middle-dot">The middle dot</a></li>
+          <li><a href="#next-dot">After the next dot</a></li>
+          <li><a href="#either-pattern">Either pattern</a></li>
+          <li><a href="#keep-the-prefix">Keep the prefix</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="missing-verb">
+          <h2>The missing verb</h2>
+          <p>You're helping someone get their first three articles out of Weaviate. They remember the name of the method. They even remember the keyword argument. They write:</p>
+          <pre><code>articles = client.collections.use(<s>"Article"</s>)
+articles.fetch_objects(limit=3)</code></pre>
+          <p>That's an <code>AttributeError</code>. Now imagine it's your job to explain why they need to put <code>.query</code> in the middle. "That's where we put the query methods" is true, but it doesn't answer the reasonable question of why we made their first guess wrong.</p>
+          <div class="pair">
+            <div>
+              <p>Let's try looking for the method with Python itself. We can get a collection handle from a client we haven't connected. No need to create an <code>Article</code> collection or even have Weaviate running.</p>
+              <pre><code><b>import</b> weaviate
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+
+params = ConnectionParams.from_url(
+    <s>"http://localhost:8080"</s>, grpc_port=50051
+)
+client = weaviate.WeaviateClient(connection_params=params)
+articles = client.collections.use(<s>"Article"</s>)
+
+<b>def</b> fetch_names(obj):
+    <b>return</b> [n <b>for</b> n <b>in</b> dir(obj) <b>if</b> n.startswith(<s>"fetch"</s>)]</code></pre>
+            </div>
+            <aside><h3>What dir sees</h3><code>dir</code> asks for names on a live Python object. Your editor may work from type hints or stub files instead. We're testing which names Python offers, not the order of anyone's completion menu.</aside>
+          </div>
+          <p>Where else would you look? If you put the articles in with <code>articles.data.insert()</code>, then <code>articles.data</code> seems a fair bet.</p>
+          <pre><code>&gt;&gt;&gt; fetch_names(articles)
+[]
+&gt;&gt;&gt; fetch_names(articles.data)
+[]
+&gt;&gt;&gt; fetch_names(articles.query)
+['fetch_object_by_id', 'fetch_objects',
+ 'fetch_objects_by_ids']
+&gt;&gt;&gt; fetch_names(articles.generate)
+['fetch_objects', 'fetch_objects_by_ids']</code></pre>
+          <p>We've found the method twice. If we move it up to the collection, which one should we move?</p>
+        </section>
+
+        <section id="two-fetches">
+          <h2>Whose method?</h2>
+          <p>Let's give the two methods the same job. Fetch three articles and ask a language model to shorten each title. Before we worry about credentials, there's a smaller question we can answer offline. Will Python even accept the arguments?</p>
+          <pre><code><b>from</b> inspect <b>import</b> signature
+
+options = dict(
+    limit=3,
+    single_prompt=<s>"Shorten this title: {title}"</s>,
+)
+<b>for</b> group <b>in</b> (articles.query, articles.generate):
+    <b>try</b>:
+        signature(group.fetch_objects).bind(**options)
+    <b>except</b> TypeError <b>as</b> error:
+        print(error)
+    <b>else</b>:
+        print(<s>"Arguments fit"</s>)
+
+<i># got an unexpected keyword argument 'single_prompt'</i>
+<i># Arguments fit</i></code></pre>
+          <p>Notice the absence of parentheses after <code>fetch_objects</code>. We handed the method itself to <code>signature</code>. Calling <code>bind</code> tries to match our arguments to its parameters without running the method. It doesn't check the types of the values or look up a property called <code>title</code>. The braces are ordinary characters in a string here. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_openai.py#L26-L45">generative search test</a> shows a prompt that refers to a different property depending on which name goes between the braces.</p>
+          <p>Compare the ends of the methods. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203">Query</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/generate/executor.py#L232-L252">generate</a> both send a search request. Here's an excerpt from the second request that you won't find in the first:</p>
+          <pre><code>generative=_Generative(
+    single=single_prompt,
+    grouped=grouped_task,
+    grouped_properties=grouped_properties,
+    generative_provider=generative_provider,
+),</code></pre>
+          <p>They also make different promises about the reply. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L299-L304"><code>QueryReturn</code></a> holds ordinary objects. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L231-L250"><code>GenerativeReturn</code></a> has room for a generated result for the whole group and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L193-L207">one on each object</a>. Whether a model actually supplies text is another question.</p>
+          <p>We could keep plain <code>articles.fetch_objects()</code> for retrieval and invent <code>articles.fetch_objects_and_generate()</code> for the other job. That might be easier to find. Now try naming the two versions of <code>near_text</code>, <code>hybrid</code> and <code>bm25</code> the same way. At some point it's handy to be able to choose the whole family in one go.</p>
+        </section>
+
+        <section id="middle-dot">
+          <h2>The middle dot</h2>
+          <p>In the client's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L116-L139">collection constructor</a>, the word for each family is <strong>namespace</strong>. Here a namespace is an ordinary object. Look at what the constructor hands it. This is the query assignment with the type parameters and annotation left out:</p>
+          <pre><code>self.query = _QueryCollection(
+    connection=connection,
+    name=name,
+    consistency_level=consistency_level,
+    tenant=tenant,
+    properties=properties,
+    references=references,
+    validate_arguments=validate_arguments,
+)</code></pre>
+          <p>We can keep a reference to one of its methods, walk away from the collection and still know which collection the method will query.</p>
+          <pre><code>fetch = articles.query.fetch_objects
+print(fetch.__self__ <b>is</b> articles.query)  <i># True</i>
+client.close()</code></pre>
+          <p>Python calls this a <strong>bound method</strong>. If we called <code>fetch(limit=3)</code> on a connected client, Python would supply the query object as <code>self</code>. That object already has the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L70-L97">name, tenant and connection</a> it needs. Saving the method doesn't keep the connection open.</p>
+          <p>Here's the trade I'd make as a maintainer. I'd keep <code>.query</code> because choosing it once makes the next few guesses better. Learn <code>query.fetch_objects</code> and <code>query.hybrid</code> and you have a good chance of finding their generative counterparts. When the client <a href="https://github.com/weaviate/weaviate-python-client/commit/1eb532318cdeab3b1f35d93ba5a43ebe4803f74e">added <code>fetch_objects_by_ids</code></a>, the same change put it on both families. That's evidence of a pattern, not a record of why anyone chose it.</p>
+          <p>It isn't a perfect rule. The lists we printed show no <code>generate.fetch_object_by_id</code>. And how would you guess which family checks for existence? <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L201-L209"><code>articles.exists()</code></a> asks about the collection. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L220-L246"><code>articles.data.exists(uuid)</code></a> asks about one object. A guide that says "all reads go under query" will send someone to the wrong place.</p>
+        </section>
+
+        <section id="next-dot">
+          <h2>After the next dot</h2>
+          <p>Let's ask for articles matching either of two title patterns. We can define this little function offline. To call it, pass in an <code>Article</code> collection from a connected synchronous client, with a filterable text property called <code>title</code>.</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> Filter
+
+title = Filter.by_property(<s>"title"</s>)
+py = title.like(<s>"py*"</s>)
+sql = title.like(<s>"sql*"</s>)
+
+<b>def</b> fetch_titles(articles):
+    result = articles.query.fetch_objects(
+        filters=py | sql,
+        return_properties=[<s>"title"</s>],
+        limit=3,
+    )
+    <b>return</b> [
+        obj.properties[<s>"title"</s>] <b>for</b> obj <b>in</b> result.objects
+    ]</code></pre>
+          <div class="pair">
+            <div>
+              <p>We've used <code>title</code> twice: as the property to test in the filter and as the property to send back in each result. We could ask for a different property back without changing which articles match. Now put the first filter on one line:</p>
+              <pre><code>py = Filter.by_property(<s>"title"</s>).like(<s>"py*"</s>)</code></pre>
+              <p>This is a <strong>fluent interface</strong>. Each call gives us something on which the next operation makes sense. Unlike <code>articles.query</code>, the middle part runs a function. What comes back determines what we can ask for next.</p>
+            </div>
+            <aside><h3>A real match</h3>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_filter.py#L27-L55"><code>test_filters_text</code></a>, the client inserts Banana, Apple and Mountain. The case <code>like("*nana")</code> expects just the UUID of Banana. The star is a wildcard.</aside>
+          </div>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L649-L652"><code>by_property</code></a> returns a property builder. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L295-L300"><code>like</code> method</a> returns a filter value containing a target, an operator and a pattern. It doesn't return the builder. Try looking for the same method at different points in the chain:</p>
+          <pre><code>print(hasattr(title, <s>"like"</s>))           <i># True</i>
+print(hasattr(Filter.by_id(), <s>"like"</s>))  <i># False</i>
+print(hasattr(py, <s>"like"</s>))              <i># False</i></code></pre>
+          <p>That's a useful distinction an editor can show us. It knows we chose a property rather than an ID. It can't tell from <code>"title"</code> whether we chose a real property. We haven't even told <code>Filter</code> which collection we're talking about.</p>
+        </section>
+
+        <section id="either-pattern">
+          <h2>Either pattern</h2>
+          <p>Now for a choice the completion menu doesn't help with. A colleague replaces the vertical bar with the English word <code>or</code>. Both filters still look fine when inspected separately. What will the client send?</p>
+          <figure class="lab">
+            <details open><summary>Use or</summary>
+              <pre><code>rule = py <b>or</b> sql
+print(rule <b>is</b> py)          <i># True</i>
+print(rule.operator.value)  <i># Like</i></code></pre>
+              <p>Python tests the truth of <code>py</code>. It's truthy, so Python returns it without consulting <code>sql</code>. We still have a perfectly good filter. It mentions only one pattern.</p>
+            </details>
+            <details><summary>Use |</summary>
+              <pre><code>rule = py | sql
+print(rule.operator.value)              <i># Or</i>
+print([f.value <b>for</b> f <b>in</b> rule.filters])  <i># ['py*', 'sql*']</i></code></pre>
+              <p>Python calls the filter's <code>__or__</code> method. The new filter holds both operands. Neither one had to answer a question about its own truth.</p>
+            </details>
+            <details><summary>Pass a list</summary>
+              <pre><code>rule = Filter.any_of([py, sql])
+print(rule.operator.value)              <i># Or</i>
+print([f.value <b>for</b> f <b>in</b> rule.filters])  <i># ['py*', 'sql*']</i></code></pre>
+              <p>We get the same pair of patterns. If the caller supplies a list of search terms, we can build a list of filters in a loop without treating the first term specially.</p>
+            </details>
+            <figcaption>Inspecting the filter objects before a query. The operator and operand fields are implementation details used here to see what survived the expression.</figcaption>
+          </figure>
+          <p>The SDK can <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L67-L74">define what <code>|</code> builds</a>. Python doesn't offer a corresponding hook to combine the operands of <code>or</code>. By the time <code>fetch_objects</code> sees <code>filters=py or sql</code>, there's nothing to distinguish it from <code>filters=py</code>. I'd teach <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_filter.py#L81-L113"><code>Filter.any_of</code></a> alongside the compact spelling. It's a name readers can find under <code>Filter</code>, and its tests tell us what to expect with one filter or none.</p>
+        </section>
+
+        <section id="keep-the-prefix">
+          <h2>Keep the prefix</h2>
+          <p>One last review. A caller notices that two filters follow the same reference, <code>hasCategory</code>, before testing different properties on the category. They'd like to give that common prefix a name, just as we did with <code>title</code>. Here are the opening lines of a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_filter.py#L168-L188">regression test</a>:</p>
+          <pre><code>ref = Filter.by_ref(<s>"hasCategory"</s>)
+
+name_filter = ref.by_property(<s>"name"</s>).equal(<s>"Electronics"</s>)
+rating_filter = ref.by_property(<s>"rating"</s>).greater_than(4)</code></pre>
+          <p>Suppose the implementation saves an allocation by attaching the final property directly to the end of the path stored in <code>ref</code>. The first filter looks right. Would you approve it?</p>
+          <details><summary>Follow the second call</summary>
+            <p>No. The first call leaves <code>"name"</code> where the next call expects to find either another reference or an empty slot. That's what went wrong in the <a href="https://github.com/weaviate/weaviate-python-client/commit/1b0c3ddf9400b6cab52d086fc8c2cf03acc7c030">earlier implementation</a>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L158-L172">fix copies the reference path</a> before walking to the end and attaching the property. The test checks both names after building both filters, and checks that their targets are distinct objects.</p>
+            <p>I'd be careful about how I described that fix to a user. Finishing two filters from this prefix works. Extending the prefix itself with <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L564-L573">another <code>ref.by_ref(...)</code></a> still changes the builder and returns <code>self</code>. The dots look identical. It's what you can safely keep between calls that differs.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../why-not-the-constructor/"><span>← Chapter 12</span>Why not just call the constructor?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
