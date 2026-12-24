@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seven definitions of the same function | After the Quickstart</title>
+  <meta name="description" content="Ask for just the title in two different ways. Both requests can get you the same data. Only one earns you a warning when you try to read the view count.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 8</span> Production Python</div>
+        <h1 class="compact">Seven definitions <em>of the same function</em></h1>
+        <p>Ask for just the title in two different ways. Both requests can get you the same data. Only one earns you a warning when you try to read the view count.</p>
+        <div class="meta"><a href="../#part-2">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Seven punched cards fan out from one reader. Its needle points to the middle of seven settings.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#two-requests" aria-current="location">Just the title</a></li>
+          <li><a href="#seven">Count the bodies</a></li>
+          <li><a href="#compare">Read two signatures</a></li>
+          <li><a href="#author">Add an author</a></li>
+          <li><a href="#seventh">The seventh answer</a></li>
+          <li><a href="#review-menu">Review the menu</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="two-requests">
+          <h2>Just the title</h2>
+          <p>Our articles now have a view count. The front page needs both the title and the count, but the menu of recent articles needs only the title. Let's ask for less data when we're building the menu.</p>
+          <p>Here are two ways to do it. Before you check, predict which of the last two lines mypy will object to. Both look like mistakes.</p>
+          <pre><code><b>from</b> typing <b>import</b> TypedDict, reveal_type
+<b>from</b> weaviate <b>import</b> WeaviateClient
+
+<b>class</b> Article(TypedDict):
+    title: str
+    views: int
+
+<b>class</b> Headline(TypedDict):
+    title: str
+
+<b>def</b> menu(client: WeaviateClient) -&gt; None:
+    articles = client.collections.use(
+        <s>"Article"</s>, data_model_properties=Article
+    )
+    q = articles.query
+    a = q.fetch_objects(return_properties=[<s>"title"</s>])
+    b = q.fetch_objects(return_properties=Headline)
+
+    print(a.objects[0].properties[<s>"views"</s>])
+    print(b.objects[0].properties[<s>"views"</s>])</code></pre>
+          <p>Save that as <code>menu.py</code> and run <code>python -m mypy menu.py</code> with the client installed. We're checking the function, not calling it. No need to start Weaviate or arrange for a first object. On Python 3.13 with mypy 2.4.1, there's one error, on the line that reads from <code>b</code>:</p>
+          <pre><code>TypedDict "Headline" has no key "views"</code></pre>
+          <p>Replace the two prints with <code>reveal_type(a)</code> and <code>reveal_type(b)</code>. Here's the answer with the long module names and dictionary definitions trimmed:</p>
+          <pre><code>a    QueryReturn[Article, None]
+b    QueryReturn[Headline, None]</code></pre>
+          <p>Read the first word inside each pair of brackets as the type of each object's properties. The second describes its references, the links to other objects. Why did a list of one property name leave the first type alone?</p>
+        </section>
+
+        <section id="seven">
+          <h2>Count the bodies</h2>
+          <div class="pair">
+            <div>
+              <p>Open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.pyi#L18-L119">synchronous query stub</a> and search for <code>def fetch_objects</code>. Seven matches. In an ordinary Python class, if we define the same method twice, the second definition replaces the first. Why keep the other six?</p>
+              <p>Look at what comes just before each <code>def</code> and just after the return type. Every one has <code>@overload</code> at the top and <code>...</code> for a body.</p>
+            </div>
+            <aside><h3>One extra letter</h3>A <code>.pyi</code> file is a stub. It describes an interface for type checkers. Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16"><code>sync.py</code></a> instead and the class body is just <code>pass</code>. It inherits the method from its executor.</aside>
+          </div>
+          <p>Each <strong>overload</strong> pairs a way of calling a function with the return type for that call. Mypy can compare the arguments we wrote with those signatures. Python doesn't run a contest between seven implementations when we call the method.</p>
+          <p>In fact, if you search the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L119-L146">executor</a>, you'll get an eighth match. After the overloads comes a plain <code>def</code> with a body. That's where you'll find the code that <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203">prepares the request and calls the connection</a>. The same body handles our two calls.</p>
+          <p>We can read the seven declarations much faster if we ignore everything that stays the same. The <code>limit</code> parameter, for instance, appears in every one. So does the lone <code>*</code>, which makes the following arguments keyword-only. Two parameters account for all the differences.</p>
+        </section>
+
+        <section id="compare">
+          <h2>Read two signatures</h2>
+          <p>Keep <code>return_references</code> out of the call for a moment. Put the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.pyi#L22-L35">first signature</a> next to the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.pyi#L64-L77">fourth</a>. Here they are with the common options removed:</p>
+          <pre><code><b>@overload</b>
+<b>def</b> fetch_objects(
+    self, *,
+    return_properties: Union[PROPERTIES, bool, None] = None,
+    return_references: Literal[None] = None,
+) -&gt; QueryReturn[Properties, References]: ...
+
+<b>@overload</b>
+<b>def</b> fetch_objects(
+    self, *,
+    return_properties: Type[TProperties],
+    return_references: Literal[None] = None,
+) -&gt; QueryReturn[TProperties, References]: ...</code></pre>
+          <p>Case matters here. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L1079-L1083"><code>PROPERTIES</code></a> in capitals is a short name for the allowed property selectors. A string like <code>"title"</code> qualifies, as does a sequence of strings. <code>Union</code> means any of the alternatives will do. So our list fits the first signature. <code>Literal[None]</code> allows only the value <code>None</code>, which we get by leaving references out.</p>
+          <p>Now read the return line. <code>Properties</code> in mixed case is the type variable the query inherited from the collection. For us that's <code>Article</code>. Nowhere in that signature does the list of strings contribute a new properties type. Even a list written out right there in the call leaves us with <code>Article</code>.</p>
+          <p>For <code>b</code> we gave the method a class, <code>Headline</code>. The fourth signature has a place for it: <code>Type[TProperties]</code>. Substitute <code>Headline</code> for <code>TProperties</code> in the return line. Now mypy has a specific set of keys to check against, and <code>"views"</code> isn't one of them.</p>
+          <p>Why have <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L83-L96">two type variables</a> with such similar names? Because both types are in play at once. <code>q</code> still belongs to an <code>Article</code> collection. We only want <code>Headline</code> for this particular result. Add <code>reveal_type(q.fetch_objects())</code> after the menu queries and we're back to <code>QueryReturn[Article, None]</code>.</p>
+        </section>
+
+        <section id="author">
+          <h2>Add an author</h2>
+          <p>Now the menu needs a byline. Suppose an article links to its author through a reference called <code>author</code>. We can ask to follow that link by name. Or we can give the query a model for the links, just as we gave it a model for the properties.</p>
+          <p>Add these imports and definitions above <code>menu</code>. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L499-L519"><code>CrossReference</code></a> holds the linked objects. The two arguments in brackets describe their properties and their own references. We're stopping at the author.</p>
+          <pre><code><b>from</b> weaviate.classes.generics <b>import</b> CrossReference
+<b>from</b> weaviate.classes.query <b>import</b> QueryReference
+
+<b>class</b> Author(TypedDict):
+    name: str
+
+<b>class</b> Links(TypedDict):
+    author: CrossReference[Author, None]</code></pre>
+          <p>Try each pair inside <code>menu</code> after the assignment to <code>q</code>. In each pair only the second call asks for <code>Headline</code>. Predict the second type in the brackets before you read the answers.</p>
+          <figure class="lab">
+            <details open><summary>Omit the link</summary><pre><code>q.fetch_objects()
+q.fetch_objects(return_properties=Headline)
+
+# 1   QueryReturn[Article, None]
+# 4   QueryReturn[Headline, None]</code></pre><p>Both keep the collection's references type. Here that's <code>None</code>. If we had supplied a references model to <code>use</code>, we'd keep that instead.</p></details>
+            <details><summary>Give a link name</summary><pre><code>link = QueryReference(link_on=<s>"author"</s>)
+q.fetch_objects(return_references=link)
+q.fetch_objects(
+    return_properties=Headline, return_references=link
+)
+
+# 2   QueryReturn[Article, CrossReferences]
+# 5   QueryReturn[Headline, CrossReferences]</code></pre><p>We supplied instructions to follow a link, but no dictionary type for the result. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L532-L536"><code>CrossReferences</code></a> describes a general mapping from string keys to groups of linked objects.</p></details>
+            <details><summary>Give a link model</summary><pre><code>q.fetch_objects(return_references=Links)
+q.fetch_objects(
+    return_properties=Headline, return_references=Links
+)
+
+# 3   QueryReturn[Article, Links]
+# 6   QueryReturn[Headline, Links]</code></pre><p>The second position now holds <code>Links</code>. Follow <code>obj.references["author"].objects</code> and each linked object's properties have type <code>Author</code>. Mypy reports <code>str</code> for its <code>"name"</code>.</p></details>
+            <figcaption>Six calls checked with mypy. Numbers refer to the order of the overloads in the stub. Results use the SDK's short type names.</figcaption>
+          </figure>
+          <p>That's two ways to determine the properties type and three ways to determine the references type. Two times three accounts for six signatures. What's left?</p>
+        </section>
+
+        <section id="seventh">
+          <h2>The seventh answer</h2>
+          <p>So far we could point at the expression in each call and say exactly which kind of argument it was. Now imagine a helper whose caller makes the choice. Add a second parameter to <code>menu</code> and try this body:</p>
+          <pre><code><b>def</b> menu(
+    client: WeaviateClient,
+    choice: type[Headline] | list[str],
+) -&gt; None:
+    q = client.collections.use(
+        <s>"Article"</s>, data_model_properties=Article
+    ).query
+    reveal_type(q.fetch_objects(return_properties=choice))</code></pre>
+          <p>The vertical bar means "or". A single run will supply one value, but the checker has to account for both. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.pyi#L106-L119">seventh overload</a> accepts broad combinations of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L681-L684">allowed inputs</a>. Its answer, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L760-L767"><code>QueryReturnType</code></a>, is a union of the six return forms we've just seen.</p>
+          <p>Does that mean mypy prints all six for this helper? No. It can consider the alternatives in a union argument separately. In this experiment it reports just two possibilities:</p>
+          <pre><code>QueryReturn[Headline, None] | QueryReturn[Article, None]</code></pre>
+          <p>We haven't learned which internal steps mypy took by looking at that output. We <em>have</em> learned why reading only the broadest signature can be misleading. Neither choice asks for a link. Both answers preserve that fact.</p>
+        </section>
+
+        <section id="review-menu">
+          <h2>Review the menu</h2>
+          <p>A contributor proposes switching the menu from <code>Headline</code> to <code>["title"]</code>. It saves a class definition. A test that checks the returned dictionary for a single title passes either way. Would you approve?</p>
+          <details>
+            <summary>Compare the two kinds of evidence</summary>
+            <p>I'd keep <code>Headline</code> if the menu code relies on type checking. The list really can restrict the data. In the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L988-L1020">test with John and Graham</a>, John has an age of 43, but the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L947-L950">selection of just <code>name</code></a> leaves <code>age</code> out. In a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1460-L1482">separate test</a>, a query model with just <code>int_</code> leaves out <code>ints</code> despite the collection model including both.</p>
+            <p>Our probe checks something neither dictionary comparison can tell us. With the list, mypy still accepts the lookup of <code>"views"</code> and reports <code>int</code>. With the class, it spots the mistake before we run the menu. I'd want that warning the next time someone copies code from the front page.</p>
+          </details>
+          <p>And if you're changing the SDK itself, resist the temptation to patch just <code>sync.pyi</code>. The <a href="https://github.com/weaviate/weaviate-python-client/commit/f5bced2990a709fa0955f9a6b846d84ca77ea370">change that introduced the stub generator</a> explains the family resemblance. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/tools/stubs.py#L25-L44">generator</a> keeps the executor's overloads and skips the implementation for overloaded methods. Start with the executor and check the generated signatures against a caller like ours.</p>
+          <p>One question a better signature still can't settle: what happens if the dictionary we actually receive doesn't match the class we supplied?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../inside-the-square-brackets/"><span>← Chapter 7</span>Inside the square brackets</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

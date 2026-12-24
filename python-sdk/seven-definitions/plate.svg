@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Seven punched cards fan out from one reader. Its needle points to the middle of seven settings.</title>
+  <defs>
+    <pattern id="ground" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(67)">
+      <path d="M0 0V4" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(32)">
+      <path d="M0 0V5" stroke-width="2"/>
+    </pattern>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="5" height="5">
+      <circle cx="2" cy="2" r=".95" fill="#16322e" stroke="none"/>
+    </pattern>
+    <pattern id="stock" patternUnits="userSpaceOnUse" width="12" height="17" x="-42" y="40">
+      <path d="M0 0h12v17H0Z" stroke="#a88649" stroke-width=".75"/>
+      <path d="M5 8h2" stroke="#a88649" stroke-width="1"/>
+    </pattern>
+    <path id="card" d="M-54 273V5q0-5 5-5h84l19 19v254Z"/>
+    <g id="form">
+      <use href="#card" x="-4" y="5" fill="#163d37" stroke="none" opacity=".46"/>
+      <use href="#card" y="4" fill="#c49654"/>
+      <use href="#card"/>
+      <path d="M-50 94 51 46v182H-50Z" fill="url(#dots)" stroke="none" opacity=".24"/>
+      <path d="M-49 28V5h78" stroke="#fffcef" stroke-width="2"/>
+      <path d="M-53 31H53M-46 35H46" stroke-width="1.35"/>
+      <path d="M-42 40h84v187h-84Z" fill="url(#stock)" stroke-width="1.1"/>
+      <path d="M-48 47v139m96-139v139" stroke-dasharray="1 8" stroke-width="2.6"/>
+      <path d="M-41 12h34v9h-34Z" fill="#1e594f" stroke="none"/>
+      <path d="M-2 13h20m-20 6h11" stroke-width="2.2"/>
+      <circle cx="33" cy="19" r="5.5" fill="#162f2c"/>
+      <path d="M29 17q5-4 8 0" stroke="#e1bb73" stroke-width="1.6"/>
+    </g>
+    <g id="punch" stroke="none">
+      <path d="M0 0h8v13H0Z" fill="#173831"/>
+      <path d="M0 0h8v2H2v10H0Z" fill="#9b733d"/>
+    </g>
+    <g id="first">
+      <use href="#punch" x="-40" y="42"/><use href="#punch" x="-16" y="42"/>
+      <use href="#punch" x="-28" y="59"/><use href="#punch" x="-4" y="59"/>
+      <use href="#punch" x="-40" y="76"/><use href="#punch" x="-28" y="76"/>
+      <use href="#punch" x="-16" y="93"/><use href="#punch" x="-40" y="110"/>
+      <use href="#punch" x="-28" y="127"/><use href="#punch" x="-40" y="144"/>
+      <use href="#punch" x="-16" y="161"/><use href="#punch" x="-28" y="178"/>
+    </g>
+    <g id="second">
+      <use href="#punch" x="-28" y="42"/><use href="#punch" x="-16" y="42"/>
+      <use href="#punch" x="-40" y="59"/><use href="#punch" x="-28" y="76"/>
+      <use href="#punch" x="-4" y="76"/><use href="#punch" x="-40" y="93"/>
+      <use href="#punch" x="-16" y="110"/><use href="#punch" x="-28" y="110"/>
+      <use href="#punch" x="-40" y="127"/><use href="#punch" x="-40" y="144"/>
+      <use href="#punch" x="-28" y="161"/><use href="#punch" x="-40" y="178"/>
+    </g>
+    <g id="third">
+      <use href="#punch" x="-40" y="42"/><use href="#punch" x="-4" y="42"/>
+      <use href="#punch" x="-28" y="59"/><use href="#punch" x="-16" y="59"/>
+      <use href="#punch" x="-40" y="76"/><use href="#punch" x="-40" y="93"/>
+      <use href="#punch" x="-28" y="110"/><use href="#punch" x="-16" y="127"/>
+      <use href="#punch" x="-40" y="144"/><use href="#punch" x="-28" y="144"/>
+      <use href="#punch" x="-40" y="161"/><use href="#punch" x="-28" y="178"/>
+    </g>
+    <g id="grille">
+      <path d="M0 0h67M0 12h67M0 24h67M0 36h67M0 48h67" stroke="#bfe1ba" stroke-width="7.5"/>
+      <path d="M0-2h67M0 10h67M0 22h67M0 34h67M0 46h67" stroke="#193e37" stroke-width="7.5"/>
+      <path d="M0 0h67M0 12h67M0 24h67M0 36h67M0 48h67" stroke="#276453" stroke-width="2"/>
+    </g>
+    <g id="screw" stroke-width="1.8">
+      <circle r="5.7" fill="#e9bf73"/><path d="m-3 2 6-4"/>
+    </g>
+    <g id="tick">
+      <path d="M0-75v11" stroke-width="4"/>
+      <path d="M-4-57h8v10h-8Z" stroke="none" fill="#286659"/>
+    </g>
+    <g id="guide">
+      <path d="M0 0v-16q0-6 6-6h17q6 0 6 6V0Z" fill="#e4ae5a"/>
+      <path d="M0-12h29v12H0Z" fill="url(#hatch)" stroke="none"/>
+      <path d="M5-17h17" stroke="#fff6cf" stroke-width="2"/>
+      <path d="M7 0v-10h15V0" fill="#193e37"/>
+    </g>
+  </defs>
+  <ellipse cx="280" cy="374" rx="249" ry="24" stroke="none" fill="url(#ground)" opacity=".64"/>
+  <path d="M87 354h65v26H87Zm321 0h65v26h-65Z" fill="#163b34"/>
+  <path d="M101 204h358q18 0 26 15l19 36H56l19-36q8-15 26-15Z" fill="#78b496"/>
+  <path d="M87 216h386l14 28H73Z" fill="#14362f"/>
+  <path d="M94 210h372" stroke="#d2e5ba" stroke-width="2"/>
+  <g transform="translate(280 298)">
+    <g transform="rotate(-54) translate(0 -275)">
+      <use href="#form" fill="#efd396"/><use href="#first"/>
+    </g>
+    <g transform="rotate(54) translate(0 -275)">
+      <use href="#form" fill="#efd396"/><use href="#second" transform="scale(-1 1)"/>
+    </g>
+    <g transform="rotate(-36) translate(0 -275)">
+      <use href="#form" fill="#fff7db"/><use href="#second"/>
+    </g>
+    <g transform="rotate(36) translate(0 -275)">
+      <use href="#form" fill="#fff7db"/><use href="#third" transform="scale(-1 1)"/>
+    </g>
+    <g transform="rotate(-18) translate(0 -275)">
+      <use href="#form" fill="#f1d79f"/><use href="#third"/>
+    </g>
+    <g transform="rotate(18) translate(0 -275)">
+      <use href="#form" fill="#f1d79f"/><use href="#first" transform="scale(-1 1)"/>
+    </g>
+    <g transform="translate(0 -275)">
+      <use href="#form" fill="#fff9e7"/>
+      <path d="M-54 31V5q0-5 5-5h84l19 19v12Z" fill="#d64729"/>
+      <path d="M-48 5h78" stroke="#ffbc88" stroke-width="2"/>
+      <path d="M-41 12h34v9h-34Z" fill="#fff4d2" stroke="none"/>
+      <path d="M-2 13h20m-20 6h11" stroke="#fff4d2" stroke-width="2.2"/>
+      <circle cx="33" cy="19" r="5.5" fill="#16332f"/>
+      <use href="#first"/><use href="#third" transform="scale(-1 1)"/>
+      <use href="#punch" x="-4" y="93"/><use href="#punch" x="-4" y="110"/>
+      <use href="#punch" x="-16" y="127"/><use href="#punch" x="8" y="144"/>
+      <use href="#punch" x="-4" y="161"/><use href="#punch" x="20" y="178"/>
+    </g>
+  </g>
+  <path d="M85 217h390l-8 18H93Z" fill="url(#hatch)" stroke="none" opacity=".7"/>
+  <path d="M80 231h400l17 20H63Z" fill="#225849"/>
+  <use href="#guide" x="76" y="242"/><use href="#guide" x="455" y="242"/>
+  <path d="M54 268q0-28 32-28h388q32 0 32 28v70q0 30-32 30H86q-32 0-32-30Z" fill="#21584c"/>
+  <rect x="54" y="240" width="452" height="117" rx="28" fill="#6ba58e"/>
+  <path d="M55 300q162 62 449-23v53q0 25-28 26H83q-28 0-28-26Z" fill="url(#dots)" stroke="none" opacity=".56"/>
+  <path d="M60 278v-10q0-22 27-22h387q20 0 24 15" stroke="#d9eac2" stroke-width="3"/>
+  <path d="M63 334q4 17 23 17h388q19 0 23-17" stroke-width="1.5"/>
+  <path d="M58 349q6 12 30 12h382q25 0 32-12" stroke="#80b298" stroke-width="1.7"/>
+  <use href="#grille" x="94" y="277"/><use href="#grille" x="399" y="277"/>
+  <use href="#screw" x="75" y="263"/><use href="#screw" x="485" y="263"/>
+  <use href="#screw" x="75" y="335"/><use href="#screw" x="485" y="335"/>
+  <g transform="translate(280 338)">
+    <path d="M-100 6v-8a100 100 0 0 1 200 0v8Z" fill="#1a473f"/>
+    <path d="M-96 2v-8a96 96 0 0 1 192 0v8Z" fill="#e7b764"/>
+    <path d="M-91-13a91 91 0 0 1 182 0" stroke="#fff3c3" stroke-width="2.5"/>
+    <path d="M-85-7a85 85 0 0 1 170 0Z" fill="#fff9e7"/>
+    <path d="M-84-8a84 84 0 0 1 168 0q-14-73-84-73T-84-8Z" fill="url(#hatch)" stroke="none"/>
+    <g transform="translate(0 -7)">
+      <path d="M-70-40A81 81 0 0 1 70-40M-37-21a43 43 0 0 1 74 0" stroke-width="1.4"/>
+      <use href="#tick" transform="rotate(-60)"/><use href="#tick" transform="rotate(-40)"/><use href="#tick" transform="rotate(-20)"/>
+      <use href="#tick"/><use href="#tick" transform="rotate(20)"/><use href="#tick" transform="rotate(40)"/><use href="#tick" transform="rotate(60)"/>
+      <path d="M-6-8 0-78 6-8Z" fill="#d14325" stroke="#b83d26" stroke-width="1.5"/>
+      <path d="M-34 0a34 22 0 0 1 68 0Z" fill="#286659"/>
+      <circle cy="-6" r="10" fill="#e9b762"/><circle cy="-6" r="4" fill="#162f2c"/>
+    </g>
+    <path d="M-98 1H98v7H-98Z" fill="#cc9048"/>
+    <path d="M-92 4H92" stroke="#ffe1a4" stroke-width="1.6"/>
+  </g>
+  <g stroke="#cc4228" stroke-width="3.3">
+    <path d="M77 77 54 56m39 4L82 33m-27 60-28-7m441-27 9-28m7 44 24-22m-1 40 27-9"/>
+  </g>
+</svg>
