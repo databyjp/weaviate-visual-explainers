@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The many ways a request can fail | After the Quickstart</title>
+  <meta name="description" content="The exception says &quot;Object was not added&quot;. Before you send the article again, find out who wrote that sentence and when.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 17</span> Library design</div>
+        <h1 class="compact">The many ways <em>a request can fail</em></h1>
+        <p>The exception says "Object was not added". Before you send the article again, find out who wrote that sentence and when.</p>
+        <div class="meta"><a href="../#part-3">Table of contents</a><span>9 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A half-printed telegram and a loose plug beside the teleprinter">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#who-said-that" aria-current="location">Who said that?</a></li>
+          <li><a href="#lost-reply">Lose the reply</a></li>
+          <li><a href="#read-or-write">A read during a write</a></li>
+          <li><a href="#count-attempts">Count the attempts</a></li>
+          <li><a href="#keep-the-id">Keep the ID</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="who-said-that">
+          <h2>Who said that?</h2>
+          <p>You're importing articles, one at a time, with the synchronous client. A call to <code>col.data.insert({"title": "Birds"})</code> raises an exception. Here's the message, wrapped to fit:</p>
+          <pre><code>WeaviateTimeoutError: The request to Weaviate timed out
+while awaiting a response. Try adjusting the timeout
+config for your client. Details: Object was not added</code></pre>
+          <p>The first sentence sounds uncertain. The last five words sound quite sure. If those words came from a database that had rejected our article, we could look for the reason, fix it and try again. Can we?</p>
+          <p>Search for <code>Object was not added</code>. You'll find it in the argument list of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L145-L156"><code>insert</code></a>. Here's the end of the call, condensed:</p>
+          <pre><code><b>return</b> executor.execute(
+    response_callback=resp,
+    method=self._connection.post,
+    path=path,
+    weaviate_object=weaviate_obj,
+    error_msg=<s>"Object was not added"</s>,
+    # Other arguments omitted
+)</code></pre>
+          <p>Python evaluates those arguments <em>before</em> it calls <code>execute</code>. The SDK supplied that sentence before it even tried the POST. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L452-L457">timeout exception's constructor</a> appends it after <code>Details:</code>. Nothing about those five words tells us what happened at the other end.</p>
+          <div class="pair">
+            <div>
+              <p>Here's a second surprise. In the same method, the little function that handles success takes a response and never reads it:</p>
+              <pre><code><b>def</b> resp(res: Response) -&gt; uuid_package.UUID:
+    <b>return</b> uuid_package.UUID(weaviate_obj[<s>"id"</s>])</code></pre>
+              <p>The client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L133-L146">chose the ID</a> before sending the request. The connection checks for HTTP 200 before this callback runs. If the call raises instead, the assignment in <code>uid = col.data.insert(row)</code> never happens. We may have lost our best clue for finding that article.</p>
+            </div>
+            <aside><h3>A Python trap</h3>If the previous iteration of an import loop assigned <code>uid</code>, the name can still hold the <em>previous article's</em> ID in your exception handler. An unsuccessful assignment doesn't clear the old value.</aside>
+          </div>
+        </section>
+
+        <section id="lost-reply">
+          <h2>Lose the reply</h2>
+          <p>Let's see if we can make the same exception appear with two different outcomes. We'll give the real SDK an HTTPX mock transport. Our entire substitute for storage is a list called <code>saved</code>. The handler gets the actual HTTP request, so it can read the ID from the body. We control exactly when it raises.</p>
+          <p>Start each run with an empty list. Predict which part of the exception changes when the handler records the write. Then try a third run in which we let the reply through.</p>
+          <figure class="lab">
+            <details open><summary>Before saving</summary>
+              <pre><code><b>def</b> handle(request):
+    <b>raise</b> httpx.ReadTimeout(<s>"no reply"</s>, request=request)
+
+# WeaviateTimeoutError
+# ReadTimeout
+# saved: 0</code></pre>
+              <p>Our handler received a request and did nothing with it. The second line of output names the exception that caused the first.</p>
+            </details>
+            <details><summary>After saving</summary>
+              <pre><code><b>def</b> handle(request):
+    saved.append(json.loads(request.content)[<s>"id"</s>])
+    <b>raise</b> httpx.ReadTimeout(<s>"no reply"</s>, request=request)
+
+# WeaviateTimeoutError
+# ReadTimeout
+# saved: 1</code></pre>
+              <p>Same exception type, same message, same cause type. The list changed. Only the experimenter gets to see that list.</p>
+            </details>
+            <details><summary>Return 200</summary>
+              <pre><code><b>def</b> handle(request):
+    saved.append(json.loads(request.content)[<s>"id"</s>])
+    <b>return</b> httpx.Response(200)
+
+# ID matches: True
+# saved: 1</code></pre>
+              <p>We didn't even send a body back. The callback returns the ID from the outgoing dictionary, and it matches the one the handler read.</p>
+            </details>
+            <figcaption>Offline experiment with an injected read timeout. The list models a write. These are not observations of a Weaviate server or a simulation of its storage rules.</figcaption>
+          </figure>
+          <details><summary>Run the experiment without a server</summary>
+            <p>With this edition's SDK and dependencies installed, put one of the handlers above between the two blocks below. This test uses private attributes to substitute the transport and bypass startup. Don't call <code>connect()</code> or use the client's context manager here.</p>
+            <pre><code><b>import</b> httpx, json, weaviate
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+<b>from</b> weaviate.exceptions <b>import</b> WeaviateTimeoutError
+
+saved = []</code></pre>
+            <pre><code>params = ConnectionParams.from_url(
+    <s>"http://example.invalid"</s>, grpc_port=50051
+)
+client = weaviate.WeaviateClient(connection_params=params)
+conn = client._connection
+conn._client = httpx.Client(
+    transport=httpx.MockTransport(handle)
+)
+conn._connected = <b>True</b>
+<b>try</b>:
+    col = client.collections.use(<s>"Article"</s>)
+    uid = col.data.insert({<s>"title"</s>: <s>"Birds"</s>})
+    print(<s>"ID matches:"</s>, str(uid) == saved[0])
+<b>except</b> WeaviateTimeoutError <b>as</b> exc:
+    print(type(exc).__name__)
+    print(type(exc.__cause__).__name__)
+<b>finally</b>:
+    client.close()
+print(<s>"saved:"</s>, len(saved))</code></pre>
+            <p>Print <code>str(exc)</code> inside the handler to see the opening message. We inject an exception rather than waiting for a clock, so the experiment tests the SDK's reaction to a timeout, not HTTPX's timing.</p>
+          </details>
+          <p>The two failing runs leave the caller with the same evidence. If we blindly repeat the original call, the SDK calls <code>uuid4()</code> again. In the second run we'd risk giving the same article two identities. If we silently skip the row, the first run loses it altogether.</p>
+        </section>
+
+        <section id="read-or-write">
+          <h2>A read during a write</h2>
+          <p>Some exceptions do tell us that a request never went out. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L120-L128"><code>test_insert_bad_input</code></a>, the caller supplies the Python class <code>BadInput</code> as a property value. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L682-L705">property serializer</a> raises <code>WeaviateInvalidInputError</code> before <code>insert</code> calls the connection. Repeating those inputs won't help.</p>
+          <p>Why inject a <code>ReadTimeout</code> for a write? Open the client's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_timeouts.py#L14-L16"><code>test_timeout_rest_insert</code></a>. It inserts <code>{"what": "ever"}</code> and expects <code>WeaviateTimeoutError</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L91-L105">mock POST handler</a> waits two seconds before replying. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L154-L167">client fixture</a> sets <code>insert=1.5</code>. It's waiting to <em>read the reply</em> that takes too long.</p>
+          <p>There's a useful bit of history here. The client <a href="https://github.com/weaviate/weaviate-python-client/commit/f68b5f869c340c1845d204d12c6eaac74d6fee9a">used to assign the insert timeout to HTTPX's write setting</a>. That limits waiting to send data. It doesn't help you set how long to wait for a response after a small request has already gone out.</p>
+          <p>Today, for this non-GraphQL POST, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L682-L695"><code>__get_timeout</code></a> sets <code>read</code> to the insert timeout. Connect and write inherit five seconds; pool acquisition has its own setting. Don't add a stopwatch assertion that <code>insert</code> must finish within 1.5 seconds. The read setting limits waiting for response data, not the whole operation.</p>
+          <div class="pair">
+            <div>
+              <p>Follow the error back up. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L736-L756"><code>_send</code></a> gives <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99"><code>execute</code></a> both the HTTPX send method and an exception callback. If the send raises, that callback reaches <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L697-L704">this translation</a>, excerpted:</p>
+              <pre><code><b>if</b> isinstance(e, ReadTimeout):
+    <b>raise</b> WeaviateTimeoutError(error_msg) <b>from</b> e
+<b>raise</b> e</code></pre>
+              <p>The <code>from e</code> sets <code>__cause__</code>. Application code can catch the SDK exception while a maintainer can still inspect the original traceback. There's no retry of the read timeout in this handler.</p>
+              <p>Try <code>json.loads(exc.__cause__.request.content)["id"]</code> in the exception handler in our experiment, with the exception bound to <code>exc</code>. Both simulated timeouts kept the request, so we can recover the ID even though the assignment failed. That still tells us nothing about whether the write succeeded, and the traceback won't help us after a restart.</p>
+            </div>
+            <aside><h3>Change one word</h3>Substitute <code>httpx.WriteTimeout</code> in the experiment. It falls through to <code>raise e</code> and escapes our <code>except</code> block. A timeout during a write operation and an HTTPX write timeout are different descriptions.</aside>
+          </div>
+          <p>Now have the handler return <code>httpx.Response(422, json={"error": "bad row"})</code>. We got a reply. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L706-L716">status check</a> raises <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L33-L61"><code>UnexpectedStatusCodeError</code></a>, which exposes the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L80-L86">status and decoded body</a> as <code>status_code</code> and <code>error</code>. A 403 gets the more specific <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L468-L472"><code>InsufficientPermissionsError</code></a>. Catch that subclass first if you want to give different advice. Python takes the first matching <code>except</code>.</p>
+        </section>
+
+        <section id="count-attempts">
+          <h2>Count the attempts</h2>
+          <p>Suppose we change one line to <code>col.data.insert_many([row])</code>. The nearby <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_timeouts.py#L25-L28">gRPC timeout test</a> expects <code>WeaviateQueryError</code>. For an insert? And will the SDK already have retried by the time we catch it?</p>
+          <p>Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L211-L218"><code>max_retries=2</code></a> through the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L172-L182">batch request builder</a> to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1054-L1080"><code>ConnectionSync.grpc_batch_objects</code></a>. That method gives the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/retry.py#L41-L61">retry helper</a> the generated stub's <code>BatchObjects</code> method and a starting count of zero. Here's the crucial part, with logging omitted:</p>
+          <pre><code><b>if</b> err.code() != StatusCode.UNAVAILABLE:
+    <b>raise</b> e
+time.sleep(2**count)
+<b>if</b> count &gt; self.n:
+    <b>raise</b> WeaviateRetryError(str(e), count) <b>from</b> e</code></pre>
+          <p>A gRPC <code>DEADLINE_EXCEEDED</code> goes straight back to the connection on the first attempt. The connection raises <code>WeaviateBatchError</code> with the RPC error's details. It's a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L255-L260">subclass of <code>WeaviateQueryError</code></a>, which explains the test. The assertion about the text inside that test's <code>with pytest.raises</code> block is after the raising call, so it doesn't run on the expected path. Don't rely on finding a status name in the message.</p>
+          <p>Try the count again if every call raises <code>UNAVAILABLE</code>. The line after our excerpt calls the helper again with <code>count + 1</code> and the same request. How many times does it call the stub?</p>
+          <details><summary>Trace the comparison</summary>
+            <pre><code>count   call   sleep   count &gt; 2
+    0      1     1 s   False
+    1      2     2 s   False
+    2      3     4 s   False
+    3      4     8 s   True</code></pre>
+            <p>Four calls, three retries. The comparison is strictly greater than, and the sleep comes <em>before</em> the check. Even the final failure incurs a wait. I checked this by substituting a stub that always raises <code>UNAVAILABLE</code> and recording the sleep arguments instead of sleeping. All four calls received the same request object.</p>
+            <p>The helper finally raises <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L460-L465"><code>WeaviateRetryError</code></a>. It's not a gRPC <code>RpcError</code>, so it escapes the connection's handler. Those counts describe this SDK loop, not packets on a network or the number of writes a server performed.</p>
+          </details>
+          <p>So the helper can make four attempts with the same IDs. Calling <code>insert_many</code> yourself a second time with plain dictionaries would <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L176-L199">allocate new IDs</a>, just as repeating the single insert would.</p>
+          <p>One more reason not to wrap the whole call in a retry loop: a reply can report a mixture of outcomes. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L373-L396"><code>test_insert_many_error</code></a>, the test reads back <code>"some other name"</code> at index 1 and finds errors at 0 and 2. Replaying the whole input would resubmit the successful middle row too.</p>
+        </section>
+
+        <section id="keep-the-id">
+          <h2>Keep the ID</h2>
+          <p>Here's a proposed fix for the original single insert. The importer allocates an ID first. On timeout it checks whether that ID exists. If so, it marks the row complete. Otherwise it immediately repeats the insert with the same ID. Would you approve?</p>
+          <details><summary>Review the two branches</summary>
+            <p>I'd keep the first change. Allocate and persist an ID with the source row before the first attempt, so a restart can recover it too. Pass it as <code>col.data.insert(row, uuid=uid)</code>. Record which collection and, where applicable, which tenant it belongs to.</p>
+            <p>But <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L232-L246"><code>exists</code></a> turns a HEAD response into a boolean. A 204 doesn't tell us whether the article matches. I'd <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_object_by_id/executor.py#L144-L177">fetch by ID</a> and compare the properties that identify the intended version. A different article under that ID needs investigation, not an overwrite.</p>
+            <p>And a 404 can't rule out an earlier request still in progress. Even with a stable ID, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1687-L1691">double-insert test</a> expects the second single insert to raise <code>UnexpectedStatusCodeError</code>. It doesn't promise a particular status or say what happens for a batch.</p>
+            <p>I'd keep an unresolved row pending until I could verify the intended state or establish that replay is safe for this operation. That's the point of asking about <strong>idempotence</strong>: can repeating it change the effect beyond doing it once? A stable ID gives us a way to check. It doesn't answer that question by itself.</p>
+          </details>
+          <p>As for the exception, I'd propose "Timed out waiting for the insert response. Write outcome unknown." Keep the original cause. Give the caller the ID if available. When that importer grows from one row to a million, we'll want to spend less time waiting for replies without losing track of which rows still need an answer.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../speaking-two-languages/"><span>← Chapter 16</span>Speaking two languages</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
