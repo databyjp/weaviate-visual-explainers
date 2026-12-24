@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The hidden machinery of with | After the Quickstart</title>
+  <meta name="description" content="We catch a typo before our first search. How did we lose the connection while we&#x27;re still inside the block that opened it?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 11</span> Production Python</div>
+        <h1 class="compact">The hidden <em>machinery of <code>with</code></em></h1>
+        <p>We catch a typo before our first search. How did we lose the connection while we're still inside the block that opened it?</p>
+        <div class="meta"><a href="../#part-2">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A door swings shut under the pull of a stretched brass spring">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#second-error" aria-current="location">The second error</a></li>
+          <li><a href="#same-client">Enter twice</a></li>
+          <li><a href="#move-the-failure">Move the failure</a></li>
+          <li><a href="#before-entry">Before entry</a></li>
+          <li><a href="#what-closes">What actually stops?</a></li>
+          <li><a href="#borrowed-client">A borrowed client</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="second-error">
+          <h2>The second error</h2>
+          <p>Our search tool has grown a little. We can run several searches against the same <code>Article</code> collection without opening a new connection each time. We've pulled the code for one search into a function:</p>
+          <pre><code><b>import</b> weaviate
+<b>from</b> pydantic <b>import</b> ValidationError
+<b>from</b> weaviate.classes.query <b>import</b> MetadataQuery
+
+<b>def</b> search(client, settings):
+    <b>with</b> client:
+        ask = MetadataQuery(**settings)
+        articles = client.collections.use(<s>"Article"</s>)
+        <b>return</b> articles.query.near_vector(
+            [1.0, 0.0], return_metadata=ask
+        )</code></pre>
+          <p>That <code>with</code> looks reassuring. If anything goes wrong, we've taken care of cleanup. Let's arrange for something to go wrong on the very first line of the block.</p>
+          <div class="pair">
+            <div>
+              <pre><code>bad = {<s>"distnace"</s>: True}
+
+<b>with</b> weaviate.connect_to_local() <b>as</b> client:
+    <b>try</b>:
+        search(client, bad)
+    <b>except</b> ValidationError:
+        print(<s>"Check the settings"</s>)
+
+    print(client.is_connected())</code></pre>
+            </div>
+            <aside><h3>Read or run</h3>This example needs a running local Weaviate with the default ports. The typo keeps us from reaching the collection. For a successful search we'd need an <code>Article</code> collection with two-dimensional vectors. We'll also try the failure offline.</aside>
+          </div>
+          <p>The wrong spelling of <code>distance</code> makes Pydantic raise <code>ValidationError</code>. We expect the message. What about the Boolean? We're still inside the block that opened the connection.</p>
+          <details>
+            <summary>Check the client</summary>
+            <p>It prints <code>False</code>. Try <code>client.get_meta()</code> at the same indentation and you'll get <code>WeaviateClosedClientError</code>. We can reproduce the problem without a second search or even a collection. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L718-L736">HTTP request code</a> checks the connection before building that request.</p>
+          </details>
+          <p>There are two <code>with</code> statements in this program. How many clients are there?</p>
+        </section>
+
+        <section id="same-client">
+          <h2>Enter twice</h2>
+          <p>Pull the call to <code>connect_to_local()</code> onto its own line and give each block a name for what it receives. Here's the same nesting with the search removed:</p>
+          <pre><code>manager = weaviate.connect_to_local()
+<b>with</b> manager <b>as</b> outer:
+    <b>with</b> outer <b>as</b> inner:
+        print(manager <b>is</b> outer <b>is</b> inner)
+    print(outer.is_connected())</code></pre>
+          <p>Python calls a method named <code>__enter__</code> on the context manager and assigns the return value to the name after <code>as</code>. Omit <code>as</code>, as we did in <code>search</code>, and Python still calls the method. It just discards the return value.</p>
+          <p>Look at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L168-L173">both methods on the synchronous client</a>, with annotations omitted:</p>
+          <pre><code><b>def</b> __enter__(self):
+    executor.result(self.connect())
+    <b>return</b> self
+
+<b>def</b> __exit__(self, exc_type, exc_value, traceback):
+    executor.result(self.close())</code></pre>
+          <p><code>return self</code> settles the question. All three names refer to one object. The first <code>print</code> gives us <code>True</code>. The second gives us <code>False</code>, even though this time there wasn't an exception.</p>
+          <div class="pair">
+            <div>
+              <p>But didn't we connect again on the way in? Yes. In fact, counting the call made by the factory, we called <code>connect()</code> three times. Here are the first lines of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L958-L965"><code>ConnectionSync.connect</code></a>:</p>
+              <pre><code><b>def</b> connect(self, force: bool = False) -&gt; None:
+    <b>if</b> self._connected <b>and not</b> force:
+        <b>return</b> None</code></pre>
+            </div>
+            <aside><h3>Read inside out</h3>In <code>executor.result(self.connect())</code>, Python calls <code>connect()</code> first. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L102-L104">outer function</a> checks that it didn't get something it would have to await.</aside>
+          </div>
+          <p>The second and third calls return early. Nobody counts how many blocks are using the connection. When the inner block ends, its <code>__exit__</code> calls <code>close()</code> on the very client the outer block is still using. We've ruled out Pydantic as the cause. Now we can use its predictable failure to find out exactly when Python does the closing.</p>
+        </section>
+
+        <section id="move-the-failure">
+          <h2>Move the failure</h2>
+          <p>Suppose the helper had ended with <code>client.close()</code> instead of using <code>with</code>. A <code>return</code> above that line would skip it. So would an exception. If you've used <code>try</code> and <code>finally</code>, you know how to get a call to run on both paths.</p>
+          <p>Here's a first approximation for <em>this client</em>. Notice which line sits outside the <code>try</code>.</p>
+          <pre><code>client.connect()
+<b>try</b>:
+    ask = MetadataQuery(**settings)
+<b>finally</b>:
+    client.close()</code></pre>
+          <p>Let's put that approximation to a test. We can run the client's actual <code>__enter__</code> and <code>__exit__</code> methods offline. We'll make a subclass that replaces the two operations they call with print statements. We can also make either operation fail on demand.</p>
+          <pre><code><b>class</b> TraceClient(weaviate.WeaviateClient):
+    fail_at = None
+
+    <b>def</b> connect(self):
+        print(<s>"connect"</s>)
+        <b>if</b> self.fail_at == <s>"entry"</s>:
+            <b>raise</b> RuntimeError(<s>"entry"</s>)
+
+    <b>def</b> close(self):
+        print(<s>"close"</s>)
+        <b>if</b> self.fail_at == <s>"exit"</s>:
+            <b>raise</b> RuntimeError(<s>"exit"</s>)</code></pre>
+          <p>Use the opening imports and <code>bad</code> dictionary. The constructor needs an address, but our replacement <code>connect</code> never uses it. Here's a smaller helper that returns just the distance switch:</p>
+          <pre><code>params = weaviate.connect.ConnectionParams.from_url(
+    <s>"http://localhost:8080"</s>, 50051
+)
+
+<b>def</b> run(settings, fail_at=None):
+    probe = TraceClient(connection_params=params)
+    probe.fail_at = fail_at
+    <b>with</b> probe <b>as</b> active:
+        print(<s>"body"</s>, active <b>is</b> probe)
+        <b>return</b> MetadataQuery(**settings).distance</code></pre>
+          <p>Move the failure from the body to entry, then try breaking cleanup while the original exception is still on its way out. Predict the last line the caller will see each time.</p>
+          <figure class="lab">
+            <details open><summary>Return a value</summary><pre><code>print(<s>"result"</s>, run({<s>"distance"</s>: True}))
+# connect
+# body True
+# close
+# result True</code></pre><p>Python evaluates the expression after <code>return</code>, then runs the exit method. Only when that finishes does the caller get the Boolean.</p></details>
+            <details><summary>Misspell a key</summary><pre><code><b>try</b>:
+    run(bad)
+<b>except</b> ValidationError:
+    print(<s>"caught"</s>)
+# connect
+# body True
+# close
+# caught</code></pre><p>By the time the handler gets control, we've already seen <code>close</code>. Catching the error here can't keep the inner block open.</p></details>
+            <details><summary>Fail on entry</summary><pre><code><b>try</b>:
+    run(bad, <s>"entry"</s>)
+<b>except</b> RuntimeError <b>as</b> exc:
+    print(exc)
+# connect
+# entry</code></pre><p>There's no <code>body</code> and no <code>close</code>. The call to <code>__enter__</code> raised, so Python never took responsibility for calling this manager's <code>__exit__</code>.</p></details>
+            <details><summary>Fail twice</summary><pre><code><b>try</b>:
+    run(bad, <s>"exit"</s>)
+<b>except</b> RuntimeError <b>as</b> exc:
+    print(exc, type(exc.__context__).__name__)
+# connect
+# body True
+# close
+# exit ValidationError</code></pre><p>The caller gets the cleanup error. Python kept the exception it was handling in <code>__context__</code>. A handler for <code>ValidationError</code> alone would miss this pair.</p></details>
+            <figcaption>Offline replay using the SDK's context manager and simulated connection operations. The trace shows calls, not the state of any sockets.</figcaption>
+          </figure>
+          <p>Where does the <code>finally</code> analogy fall short? A context manager gets a say in what happens to an exception. On a normal exit, including a <code>return</code>, Python passes three <code>None</code> values to <code>__exit__</code>. When an exception escapes the body, it passes the exception's type, the exception itself and its traceback.</p>
+          <p>If the method returns a truthy value on that second path, Python suppresses the exception and continues after the block. The client's method ignores all three arguments and falls off the end, returning <code>None</code>. That's why our typo reaches the caller when cleanup succeeds.</p>
+        </section>
+
+        <section id="before-entry">
+          <h2>Before entry</h2>
+          <p>Now there's a loose end. If a connection attempt fails halfway through, who cleans up? Look at the very first expression Python must evaluate here:</p>
+          <pre><code><b>with</b> weaviate.connect_to_local() <b>as</b> client:</code></pre>
+          <p>Python needs a manager before it can call <code>__enter__</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236">local factory</a> constructs the client and hands it to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L404">this helper</a> before returning it:</p>
+          <pre><code><b>def</b> __connect(client: WeaviateClient) -&gt; WeaviateClient:
+    <b>try</b>:
+        client.connect()
+        <b>return</b> client
+    <b>except</b> Exception <b>as</b> e:
+        client.close()
+        <b>raise</b> e</code></pre>
+          <p>So if that first <code>connect()</code> raises an <code>Exception</code>, the helper itself attempts cleanup. The <code>with</code> statement hasn't even received the client. This explains why a seemingly redundant <code>close()</code> belongs here even when every example you write uses a context manager.</p>
+          <p>Compare <code>with weaviate.WeaviateClient(...)</code> using explicit connection parameters. Now the connection attempt happens in <code>__enter__</code>, just as in our trace. There's no call to the factory helper. If you need to guarantee a close attempt even on failed entry with a directly constructed client, put <code>client.connect()</code> <em>inside</em> a <code>try</code> and <code>client.close()</code> in its <code>finally</code>.</p>
+        </section>
+
+        <section id="what-closes">
+          <h2>What actually stops?</h2>
+          <p>It's easy to write a test that calls <code>close()</code> and checks <code>not client.is_connected()</code>. That method ultimately <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L282-L283">reads a Boolean</a>. Suppose someone just set it to <code>False</code>. What would we miss?</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L785-L795">synchronous close path</a> closes the HTTP client and the gRPC channel when present. There's another job <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L758-L762">near the top of the method</a>. Some authenticated clients start a background thread to renew an access token. The thread can be waiting for its next turn long after the last search.</p>
+          <p>A <a href="https://github.com/weaviate/weaviate-python-client/commit/21dc4b54118dd31814f21398f3b513ea6cee9f1e">fix to the token refresher</a> describes a case where the client created a shutdown signal but never sent it. The thread kept refreshing after close. Now the thread <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L569-L585">waits on a signal of its own</a> and cleanup <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L615-L622">sets it</a>.</p>
+          <p>Look at the extra work in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_auth.py#L379-L402">reconnection test</a>. It saves the first thread, closes the client, waits up to two seconds for that thread to finish and checks that it's dead. Then it reconnects and checks that exactly one new refresher is alive. It's the test that waits for the thread here. Sending a stop signal and seeing the thread stop are two different observations.</p>
+        </section>
+
+        <section id="borrowed-client">
+          <h2>A borrowed client</h2>
+          <p>Back to <code>search</code>. There's a reason we checked the connection instead of just correcting the typo and calling <code>search</code> again. Another trip through the inner <code>with</code> would call <code>connect()</code> on a closed client. It could quietly reconnect, and we'd never spot the extra work.</p>
+          <p>A colleague suggests moving the <code>MetadataQuery</code> line above the inner <code>with</code>. Would you take that fix? Which two calls would you make to check it?</p>
+          <details>
+            <summary>Try a failure and a success</summary>
+            <p>That change saves the connection when validation fails. A successful search still closes it on the way out through <code>return</code>. I'd remove the inner <code>with</code> entirely and let <code>search</code> borrow the caller's client. Here's the check I'd run with the local collection described at the start:</p>
+            <pre><code><b>def</b> search(client, settings):
+    ask = MetadataQuery(**settings)
+    articles = client.collections.use(<s>"Article"</s>)
+    <b>return</b> articles.query.near_vector(
+        [1.0, 0.0], return_metadata=ask
+    )
+
+<b>with</b> weaviate.connect_to_local() <b>as</b> client:
+    <b>try</b>:
+        search(client, bad)
+    <b>except</b> ValidationError:
+        <b>assert</b> client.is_connected()
+    <b>else</b>:
+        <b>raise</b> AssertionError(<s>"Expected a bad key"</s>)
+
+    result = search(client, {<s>"distance"</s>: True})
+    client.get_meta()
+
+<b>assert not</b> client.is_connected()</code></pre>
+            <p>The extra request after success is deliberate. Like the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_client.py#L449-L462">context manager test</a>, we care whether we can still do work at a particular line. Here it's the caller that knows when the last request has finished. That's where I'd leave the one remaining <code>with</code>.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../beyond-dictionaries/"><span>← Chapter 10</span>When a dictionary isn't enough</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
