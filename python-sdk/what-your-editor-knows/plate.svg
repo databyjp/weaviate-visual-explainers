@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>A stereoscope with two views of a lighthouse, only one marking the faulty beacon</title>
+  <defs>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="4.5" height="4.5" patternTransform="rotate(34)"><path d="M0 0v5" stroke-width="1.7"/></pattern>
+    <pattern id="shadow" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(65)"><path d="M0 0v4" stroke-width="1.4"/></pattern>
+    <pattern id="grain" patternUnits="userSpaceOnUse" width="5" height="5"><circle cx="1.6" cy="1.6" r=".95" fill="#162f2c" stroke="none"/></pattern>
+    <g id="print" stroke-width="1.8">
+      <rect width="108" height="103" rx="4" fill="#aad2b8"/>
+      <path d="M2 36V3h104v22L73 14 29 39Z" fill="url(#grain)" stroke="none" opacity=".55"/>
+      <path d="M5 46h24m-16-5h24m46-6h19m-26 4h15" stroke="#fff9e7" stroke-width="2.5"/>
+      <path d="m10 25 5-1 4 3q2-6 9-6m-3-7 4 2 5-4"/>
+      <path d="M0 67h108v32q0 4-4 4H4q-4 0-4-4Z" fill="#33796c"/>
+      <path d="M2 71h32m38 0h17m7 0h9M8 80h13m-9 6h20m56-8h12M3 94h14m72 2h14" stroke="#fff3cb" stroke-width="1.5"/>
+      <path d="m16 103 6-12 12-7 3-12 20-7 14 5 4 13 8 3 8 17Z" fill="#e6c487"/>
+      <path d="m18 102 12-8 6-3 5-11 11-4-5 11 15-4 7-9 6 10 8 2 8 17Z" fill="#173d37"/>
+      <path d="m43 96 9-6m19 1 5 6m-22-1 6-3" stroke="#76af95"/>
+      <path d="M47 34h16l5 39q-12 6-26 0Z" fill="#fff9e7"/>
+      <path d="M46 44q9 3 18 0l1.5 12q-10 4-21 0Z" fill="#d44c2c"/>
+      <path d="M58 36h5l5 37-8 2Z" fill="url(#hatch)" stroke="none"/>
+      <path d="M53 74v-9q3-4 6 0v9M52 40v2"/>
+      <path d="M48 20h14v12H48Z" fill="#ffd988"/>
+      <path d="m44 20 11-8 11 8Zm-1 11h24l-4 5H47Z" fill="#174a40"/>
+      <path d="M55 12V8m-3 14v7m6-7v7m-15 2v-5m24 5v-5" stroke-width="1.35"/>
+      <path d="M88 65V48l-10 16Zm3-12v11h7Z" fill="#fff9e7" stroke-width="1.25"/>
+      <path d="M77 67h23l-6 5H82Z" fill="#162f2c"/>
+    </g>
+    <g id="screw" stroke-width="1.6"><circle r="4.5" fill="#f1cf85"/><path d="m-2 2 4-4"/></g>
+    <g id="lens">
+      <path d="M-36-24 0-43c35-16 62 46 31 73l-21 16Z" fill="#d39a49"/>
+      <path d="M25-33c17 16 23 42 6 63L10 46 0-2Z" fill="url(#hatch)" stroke="none"/>
+      <path d="M4-40q35 1 35 38M17 41q22-10 22-37" stroke-width="1.5"/>
+      <g transform="translate(-12 7)">
+        <ellipse rx="39" ry="44" fill="#edbf6c"/>
+        <path d="M-36-3A36 41 0 0 1 9-39m7 4 6 4" stroke="#fff5c9" stroke-width="3"/>
+        <path d="M-30 23q13 27 43 15" stroke-width="1.5"/>
+        <ellipse rx="32" ry="36" fill="#183c37"/>
+        <ellipse cx="2" cy="1" rx="27" ry="31" fill="#286659"/>
+        <path d="M-22 10Q-1 27 25-10C36 22 3 55-22 10Z" fill="#89bfa4" stroke="none"/>
+        <path d="M-18 17Q0 26 24 2q-6 48-42 15Z" fill="url(#grain)" stroke="none"/>
+        <path d="M-17-5q1-14 14-17" stroke="#fff9e7" stroke-width="6"/>
+        <circle cx="8" cy="-21" r="3" fill="#fff9e7" stroke="none"/>
+        <path d="M8 25q9-2 13-13" stroke="#fff5c9" stroke-width="1.8"/>
+      </g>
+    </g>
+  </defs>
+  <path d="M30 371q42-24 175-17l127 18q-3 29-186 28Q14 389 30 371Z" fill="url(#shadow)" stroke="none" opacity=".56"/>
+  <path d="M95 389q51-21 110-12l51 10-62 7Z" fill="url(#hatch)" stroke="none"/>
+  <path d="M176 254 424 126l33 7v15L209 277l-33-8Z" fill="#b4cfb4"/>
+  <path d="M209 262 457 133v15L209 277Z" fill="#286659"/>
+  <path d="M209 262 457 133v15L209 277Z" fill="url(#hatch)" stroke="none"/>
+  <path d="M191 257 437 130m-239 129 246-128" stroke-width="1.6"/>
+  <path d="m303 211 21-11m7-4 30-15" stroke="#fff9e7"/>
+  <g transform="matrix(1 .21 0 1 261 13)">
+    <rect x="4" y="-3" width="254" height="134" rx="9" fill="#e6c487"/>
+    <rect width="254" height="134" rx="9" fill="#fff3d0"/>
+    <use href="#print" x="12" y="11"/><use href="#print" x="134" y="11"/>
+    <path d="M127 9v107m-115 4h108m14 0h108" stroke-width="1.4"/>
+    <path d="M175 33c-1-24 36-24 34-1s-37 28-39 5q-1-13 11-18" stroke="#cc4228" stroke-width="3.5"/>
+    <path d="M-8 127h269v12H-8Z" fill="#286659"/>
+    <path d="M-6 130h265" stroke="#a9d6b4"/>
+    <path d="M104 130h46v17l-12 7h-25l-9-7Z" fill="#e6b869"/>
+    <use href="#screw" x="126" y="142"/>
+    <path d="M2 136v-29q0-6 6-6h7v31l-5 4Zm237-4v-31h8q5 0 5 6v29h-8Z" fill="#f1cf85"/>
+    <path d="M6 106v21m237-21v21" stroke="#fff9e7" stroke-width="1.8"/>
+  </g>
+  <path d="m326 86-184 95m305-69-184 95" stroke="#cc4228" stroke-width="2.6" stroke-dasharray="6 9"/>
+  <g transform="rotate(18 188 279)">
+    <path d="M168 268h40v38c-15 28 21 55 2 79q-22 16-44 0c-19-24 17-51 2-79Z" fill="#286659"/>
+    <path d="M191 301h16c-13 30 22 57 2 83l-18 6q14-18 5-45t-5-44Z" fill="url(#hatch)" stroke="none"/>
+    <path d="M175 316c4 24-14 39-6 57" stroke="#9dceb0" stroke-width="4"/>
+    <path d="M163 286q25 9 50 0v19q-25 10-50 0Zm1 93q24 10 48 0l-2 8q-22 12-44 0Z" fill="#e6b869"/>
+    <path d="M165 300q23 9 46 0" stroke-width="1.3"/>
+  </g>
+  <g transform="matrix(1 .21 0 1 44 155)">
+    <path d="M12 3 73-42q9-6 23-6h185q33 1 33 32v53q0 14-11 22l-60 45Z" fill="#70ab91"/>
+    <path d="M245 12 306-34q8 7 8 22v49q0 14-11 22l-60 45Z" fill="#246456"/>
+    <path d="m265 6 46-34 3 65q0 14-11 22l-60 45Z" fill="url(#hatch)" stroke="none"/>
+    <path d="M19-1 78-44h202q31 0 31 30v54q0 9-7 15l-61 46" stroke-width="1.5"/>
+    <path d="M46-13 79-38q6-4 28-3h156m9 0h10" stroke="#d6e8c2" stroke-width="2.8"/>
+    <path d="M32-4h190q27 0 32 28v56q0 20-16 29h-81l-12-23q-13-21-27 0l-12 23H24Z" fill="#deae5c"/>
+    <path d="M0 29Q0 0 30 0h187q31 0 31 30v56q0 27-26 27h-73l-11-23q-14-22-28 0l-11 23H27Q0 113 0 85Z" fill="#275f55"/>
+    <path d="M4 65h238v25q0 18-20 18h-70l-11-23q-16-22-33 0l-12 23H23Q4 108 4 86Z" fill="url(#grain)" stroke="none"/>
+    <path d="M5 32Q5 6 29 6h187q25 0 26 22" stroke="#98c9a8" stroke-width="2"/>
+    <path d="M12 100q5 8 17 8h65m61 0h67q17 0 20-18" stroke-width="1.5"/>
+    <use href="#screw" x="17" y="17"/><use href="#screw" x="231" y="17"/><use href="#screw" x="17" y="95"/><use href="#screw" x="231" y="95"/>
+    <use href="#lens" x="70" y="50"/><use href="#lens" x="190" y="50"/>
+    <path d="M118 17h13m-11 6h9" stroke="#edbf6c" stroke-width="2"/>
+  </g>
+  <path d="m230 66-26-9m29-9-17-16m33 6-5-21M388 263l23-12m-31 5 39-21" stroke="#cc4228" stroke-width="3.3"/>
+</svg>
