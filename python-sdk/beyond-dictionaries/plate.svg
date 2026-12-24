@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Loose index cards beside a fitted case with round, triangular and square openings</title>
+  <defs>
+    <pattern id="shadow" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(65)"><path d="M0 0v4" stroke-width="1.4"/></pattern>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="4.5" height="4.5" patternTransform="rotate(35)"><path d="M0 0v5" stroke-width="1.7"/></pattern>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="5" height="5"><circle cx="2" cy="2" r=".9" fill="#162f2c" stroke="none"/></pattern>
+    <g id="screw" stroke-width="1.5"><circle r="4" fill="#fff1be"/><path d="m-2 2 4-4"/></g>
+    <g id="hinge">
+      <rect width="41" height="25" rx="3" fill="#e6b869"/>
+      <rect x="-2" y="17" width="45" height="9" rx="3" fill="#efcd8a"/>
+      <path d="M9 18v7m14-7v7m10-7v7M3 20h4m6 0h6m8 0h3" stroke-width="1.6"/>
+      <use href="#screw" x="10" y="9"/><use href="#screw" x="31" y="9"/>
+    </g>
+    <g id="stock">
+      <rect width="208" height="128" rx="7" fill="#fff9e7"/>
+      <path d="M2 39h204M2 45h204" stroke="#cc4228" stroke-width="1.5"/>
+      <path d="M13 62h183M13 77h183M13 92h183M13 107h183M70 48v78" stroke="#629987" stroke-width="1.25"/>
+      <path d="M15 16h52v8H15Zm0 12h32v3H15Zm1 27h25v4H16Zm0 14h37v5H16Zm0 16h30v4H16Zm0 15h18v4H16Zm63-45h72v4H79Zm0 14h46v5H79Zm0 16h91v4H79Zm0 15h28v4H79Z" fill="#193e36" stroke="none"/>
+      <path d="M3 122h201m-61-5h12m8 0h30" stroke-width="1.2"/>
+    </g>
+    <g id="keys" stroke-width="2">
+      <circle cx="109" cy="21" r="10"/><path d="m145 10 12 21h-24Z"/><rect x="171" y="11" width="20" height="20" rx="1"/>
+    </g>
+    <g id="stack" stroke-width="1.8">
+      <rect x="6" y="-6" width="208" height="119" rx="7" fill="#efd59b"/>
+      <rect x="3" y="-3" width="208" height="119" rx="7" fill="#fff9e7"/>
+      <rect width="208" height="119" rx="7" fill="#fff9e7"/>
+    </g>
+    <g id="tab">
+      <path d="M0 18 5 4Q6 0 12 0h39q5 0 7 5l4 13"/>
+      <path d="M12 5h37" stroke="#fff3ce" stroke-width="1.8"/>
+      <path d="M14 11h20m6 0h6" stroke-width="3"/>
+    </g>
+    <g id="corner">
+      <path d="M0 0h15v13q0 5 5 5h12v13H7q-7 0-7-7Z" fill="#edc57c"/>
+      <path d="M4 4v18q0 5 5 5h18" stroke="#fff3ce" stroke-width="1.8"/>
+      <use href="#screw" x="8" y="11"/><use href="#screw" x="24" y="24"/>
+    </g>
+  </defs>
+  <path d="M12 340 118 278l229-40 192 63-115 100-227-37Z" fill="url(#shadow)" opacity=".6" stroke="none"/>
+  <path d="m158 335 63-26 274-2-79 87Z" fill="url(#hatch)" stroke="none"/>
+  <g transform="matrix(1 .2 0 1 291 23)">
+    <rect x="10" y="-10" width="234" height="129" rx="11" fill="#9bc6a6"/>
+    <path d="M229 6 242-5q2 3 2 8v107q0 6-4 10l-12 10Z" fill="#24594f"/>
+    <path d="M231 5 244 0v110q0 6-4 10l-12 10Z" fill="url(#hatch)" stroke="none"/>
+    <rect width="234" height="131" rx="11" fill="#72aa90"/>
+    <rect x="10" y="10" width="214" height="111" rx="6" fill="#21594e"/>
+    <path d="M12 113V16q0-5 5-5h201L207 23H26v79Z" fill="url(#hatch)"/>
+    <rect x="25" y="23" width="184" height="82" rx="5" fill="#58917e"/>
+    <rect x="32" y="30" width="170" height="68" rx="4" fill="url(#dots)" stroke-width="1.4"/>
+    <path d="M13-3h202M5 12q0-6 8-6h76m55 0h75q10 0 10 8m-201 88h178" stroke="#d5e9bd" stroke-width="2"/>
+    <path d="M94 0h46v16q0 4-4 4H98q-4 0-4-4Z" fill="#edc57c"/>
+    <rect x="105" y="6" width="24" height="8" rx="3" fill="#162f2c"/>
+    <use href="#hinge" x="20" y="104"/><use href="#hinge" x="173" y="104"/>
+  </g>
+  <path d="m199 230 93-79 233 47-93 79Z" fill="#193c36"/>
+  <path d="m199 230 93-79v24l-71 60Z" fill="#327361"/>
+  <path d="m205 229 84-72" stroke="#badaba"/>
+  <g transform="matrix(1 .2 0 1 213 147)">
+    <use href="#stack" x="59" y="-54"/>
+    <use href="#tab" x="198" y="-75" fill="#eac06f"/>
+    <rect x="53" y="-57" width="208" height="120" rx="5" fill="#eac06f"/>
+    <use href="#stack" x="45" y="-41"/>
+    <use href="#tab" x="112" y="-61" fill="#84b59b"/>
+    <rect x="39" y="-43" width="208" height="120" rx="5" fill="#84b59b"/>
+    <use href="#stack" x="31" y="-27"/>
+    <use href="#tab" x="32" y="-47" fill="#d95231"/>
+    <rect x="25" y="-29" width="208" height="120" rx="5" fill="#d95231"/>
+    <use href="#stack" x="15" y="-14"/>
+    <use href="#stack" x="6" y="-5"/>
+    <use href="#stock"/>
+    <use href="#keys" fill="#70ab91"/>
+    <path d="M1 70 208 54v29H0Z" fill="url(#dots)" stroke="none"/>
+  </g>
+  <path d="m432 277 93-79v101q0 9-6 14l-86 74-10-13Z" fill="#276456"/>
+  <path d="m432 277 93-79v101q0 9-6 14l-86 74-10-13Z" fill="url(#hatch)" stroke="none"/>
+  <path d="M437 287 523 214m-86 158 82-69"/>
+  <path d="m439 281 79-67" stroke="#acd4ae" stroke-width="2"/>
+  <path d="m432 277 93-79-10-2-94 79Z" fill="#a8ceb0"/>
+  <g transform="matrix(1 .2 0 1 199 230)">
+    <rect y="99" x="15" width="28" height="16" rx="5" fill="#193c36"/><rect y="99" x="190" width="28" height="16" rx="5" fill="#193c36"/>
+    <rect width="235" height="109" rx="7" fill="#6ba58e"/>
+    <path d="M1 69q103 43 232-21v54q0 6-6 6H7q-6 0-6-6Z" fill="url(#dots)" stroke="none" opacity=".64"/>
+    <rect x="-2" y="-2" width="239" height="16" rx="3" fill="#307564"/>
+    <path d="M2 2h231M9 21h217" stroke="#c6e1bd"/>
+    <path d="M8 102h216" stroke-width="1.5"/>
+    <use href="#corner" y="78"/><use href="#corner" transform="translate(235 78) scale(-1 1)"/>
+    <rect x="40" y="34" width="155" height="49" rx="7" fill="#19463e"/>
+    <rect x="39" y="29" width="155" height="49" rx="7" fill="#edc57c"/>
+    <rect x="43" y="33" width="147" height="41" rx="4" stroke-width="1.4"/>
+    <path d="M47 35h139" stroke="#fff3ce" stroke-width="1.8"/>
+    <use href="#screw" x="52" y="54"/><use href="#screw" x="181" y="54"/>
+    <use href="#keys" x="-28" y="32" fill="#173d37"/>
+    <path d="M73 59q7 7 14-2m22 4h15m23 0h13V49" stroke="#91c3a6" stroke-width="2.2"/>
+  </g>
+  <g transform="matrix(1 -.85 0 1 454 288)">
+    <rect width="47" height="42" rx="5" fill="#d6a458"/>
+    <path d="M8 9h31v23H8Z" fill="#183c37"/>
+    <path d="M9 15H0v13h9m29-13h9v13h-9" fill="#edc57c"/>
+    <rect x="4" y="15" width="38" height="11" rx="4" fill="#fff1be"/>
+  </g>
+  <g transform="translate(18 125) rotate(-27)">
+    <use href="#stock"/><use href="#keys" fill="#eac06f"/>
+    <path d="M2 56 206 92v29H2Z" fill="url(#hatch)" stroke="none"/>
+  </g>
+  <g transform="translate(24 154) rotate(-9)">
+    <use href="#stock"/><use href="#keys" fill="#70ab91"/>
+    <path d="M1 55 206 97v26H1Z" fill="url(#dots)" stroke="none"/>
+  </g>
+  <g transform="translate(42 199) rotate(9)">
+    <rect x="3" y="5" width="208" height="128" rx="7" fill="#e9c485"/>
+    <use href="#stock"/>
+    <circle cx="109" cy="21" r="10" fill="#70ab91"/>
+    <path d="m145 8 13 10-5 15h-16l-5-15Z" fill="#d95231"/>
+    <rect x="171" y="11" width="20" height="20" rx="1" fill="#70ab91"/>
+    <path d="M123 18q1-19 24-17 22 1 20 22t-25 19q-22-3-21-20 0-10 11-16" stroke="#cc4228" stroke-width="3.4"/>
+  </g>
+  <path d="M81 67 67 41m-1 38L34 62m21 33-24-2m442 256 30-26m-16 27 15-13" stroke="#cc4228" stroke-width="3.2"/>
+</svg>

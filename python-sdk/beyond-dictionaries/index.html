@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>When a dictionary isn't enough | After the Quickstart</title>
+  <meta name="description" content="Pass the string &quot;false&quot; to two classes in the client. Both accept it. Only one of them now holds a value that Python considers false.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 10</span> Production Python</div>
+        <h1 class="compact">When a dictionary <em>isn't enough</em></h1>
+        <p>Pass the string "false" to two classes in the client. Both accept it. Only one of them now holds a value that Python considers false.</p>
+        <div class="meta"><a href="../#part-2">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Loose index cards beside a fitted case with round, triangular and square openings">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#two-distances" aria-current="location">Two distances</a></li>
+          <li><a href="#banana">Find the banana</a></li>
+          <li><a href="#what-was-returned">A place for the answer</a></li>
+          <li><a href="#check-the-settings">Check the settings</a></li>
+          <li><a href="#full">How full is full?</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="two-distances">
+          <h2>Two distances</h2>
+          <p>Suppose you're writing a little search tool. The person running it can choose whether to see a distance next to each hit. You've read their settings from a file and ended up with this dictionary:</p>
+          <pre><code>settings = {<s>"distance"</s>: <s>"false"</s>}</code></pre>
+          <p>You might be tempted to write <code>if settings["distance"]:</code> and carry on. Try it. In Python, any nonempty string counts as true in an <code>if</code>, including the word <code>"false"</code>. Someone who went to the trouble of turning distances off would still see them.</p>
+          <div class="pair">
+            <div>
+              <p>Let's hand the dictionary to two classes from the Weaviate client. We're deliberately giving both of them the wrong type. Predict which line, if any, will raise an exception.</p>
+              <pre><code><b>from</b> weaviate.classes.query <b>import</b> MetadataQuery
+<b>from</b> weaviate.outputs.query <b>import</b> MetadataReturn
+
+ask = MetadataQuery(**settings)
+hit = MetadataReturn(**settings)
+print(repr(ask.distance), bool(ask.distance))
+print(repr(hit.distance), bool(hit.distance))</code></pre>
+            </div>
+            <aside><h3>Try it offline</h3>You'll need the Python client and its dependency Pydantic, but no server. The two stars in <code>**settings</code> unpack the dictionary into keyword arguments. Here that's the same as writing <code>distance="false"</code>.</aside>
+          </div>
+          <pre><code>False False
+'false' True</code></pre>
+          <p>Neither raised. The quotes in the second line are why we used <code>repr</code>. The first constructor turned our string into a Boolean. The second stored the string, spelling and all. If you've used a <code>TypedDict</code> to tell your editor what belongs in a dictionary, you know it won't perform either a check or a conversion for you. Who did the conversion here?</p>
+          <p>First, let's make sure we know what each class is <em>supposed</em> to hold. There's a lovely example in the client's tests involving a banana.</p>
+        </section>
+
+        <section id="banana">
+          <h2>Find the banana</h2>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_near_vector.py#L26-L48"><code>test_near_vector</code></a>, the test inserts four objects with the names <code>Banana</code>, <code>Fruit</code>, <code>car</code> and <code>Mountain</code>. Then it fetches the banana by ID, including its vector. That gives the test a vector it can use to search the very same collection.</p>
+          <p>Here's the first search, reformatted. You can read along without setting up the test's vectorizer.</p>
+          <pre><code>full_objects = collection.query.near_vector(
+    banana.vector[<s>"default"</s>],
+    return_metadata=MetadataQuery(
+        distance=True, certainty=True
+    ),
+).objects
+<b>assert</b> len(full_objects) == 4</code></pre>
+          <p>Read <code>distance=True</code> as "Please tell me how far away each hit is." The test then takes the distance of the <em>third</em> hit and uses it in a second search:</p>
+          <pre><code>objects_distance = collection.query.near_vector(
+    banana.vector[<s>"default"</s>],
+    distance=full_objects[2].metadata.distance
+).objects
+<b>assert</b> len(objects_distance) == 3</code></pre>
+          <p>Now we have a measurement. Passed directly to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_vector/query/executor.py#L373-L386"><code>near_vector</code></a>, that number is a cutoff: don't show me anything farther away than this. The test gets three hits instead of four.</p>
+          <p>What would you put in a dictionary called <code>metadata</code> under the key <code>"distance"</code>? Before the first search, a switch. After the first search, a number, if we got one. We can use two names for the dictionaries, but Python would happily let us swap them. Let's see how much further two classes get us.</p>
+        </section>
+
+        <section id="what-was-returned">
+          <h2>A place for the answer</h2>
+          <p>Start with the class that let the string through. Here are two fields from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L62-L87"><code>MetadataReturn</code></a>, with the rest of the class omitted:</p>
+          <pre><code><b>@dataclass</b>
+<b>class</b> MetadataReturn:
+    distance: Optional[float] = None
+    certainty: Optional[float] = None</code></pre>
+          <p>There are two separate promises on that first field. <code>Optional[float]</code> tells a type checker to expect a float or <code>None</code>. The <code>= None</code> gives the field a default. In our two-field example, remove the default from <code>distance</code> and a caller would have to supply that argument, even if the value they supplied was <code>None</code>.</p>
+          <p>Where's the method that accepts our keyword arguments? Python's standard library supplies it. The <code>@dataclass</code> decorator reads the annotated fields and generates an initializer. For those two fields, the work it does amounts to this:</p>
+          <pre><code><b>def</b> __init__(self, distance=None, certainty=None):
+    self.distance = distance
+    self.certainty = certainty</code></pre>
+          <p>Two assignments explain how we got a string into a field marked <code>float</code>. We still get a useful check: pass <code>distnace</code> instead and Python raises <code>TypeError</code>. The generated initializer has parameters with specific names. It also saves us writing the same assignment for every field, and the decorator generates a readable representation and equality comparisons too.</p>
+          <div class="pair">
+            <div>
+              <p>Try comparing three results. Which of these could our search tool print as a measured distance?</p>
+              <pre><code>missing = MetadataReturn()
+zero = MetadataReturn(distance=0.0)
+again = MetadataReturn(distance=0.0)
+
+<b>assert</b> zero == again
+<b>assert</b> zero != missing</code></pre>
+            </div>
+            <aside><h3>Equal by field</h3>These are three separate instances. For two instances of the same dataclass here, <code>==</code> compares the field values. All the other fields have their defaults, so distance decides it.</aside>
+          </div>
+          <p>Both <code>zero</code> and <code>again</code> have measurements. Yet <code>if zero.distance:</code> would skip printing one, just as it would skip a missing distance. Use <code>if zero.distance is not None:</code> instead.</p>
+          <p>That's a distinction the client has to make, too. Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L109-L131">code that reads a search reply</a>. Here's the constructor call reduced to one field:</p>
+          <pre><code>meta = MetadataReturn(
+    distance=add_props.distance
+    <b>if</b> add_props.distance_present
+    <b>else</b> None,
+)</code></pre>
+          <p>The reply carries a separate flag saying whether the distance is present. With that flag set, even <code>0.0</code> makes it into the result. Without it, the client supplies <code>None</code>. We found the code that decides what counts as an answer. It runs <em>before</em> the assignment in the dataclass.</p>
+        </section>
+
+        <section id="check-the-settings">
+          <h2>Check the settings</h2>
+          <p>Go back to the switch. The first clue is what's missing above <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L77-L87"><code>MetadataQuery</code></a>. There's no decorator. Follow its parent class to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L5-L12"><code>types.py</code></a> and put the two definitions together, abridged:</p>
+          <pre><code><b>class</b> _WeaviateInput(BaseModel):
+    model_config = ConfigDict(extra=<s>"forbid"</s>)
+
+<b>class</b> MetadataQuery(_WeaviateInput):
+    distance: bool = Field(default=False)
+    certainty: bool = Field(default=False)</code></pre>
+          <p><code>BaseModel</code> comes from Pydantic. When we construct a model, Pydantic uses the annotations to parse and check the input. Here <code>Field</code> supplies a default for a missing switch. The SDK has also made a choice about unexpected keys. What happens if our settings file contains both a typo and a value that can't be read as a Boolean?</p>
+          <p>Keep the imports from the opening experiment and add this helper. It prints the location and kind of each problem so we don't have to compare entire error messages.</p>
+          <pre><code><b>from</b> pydantic <b>import</b> ValidationError
+
+<b>def</b> read_settings(settings):
+    <b>try</b>:
+        ask = MetadataQuery(**settings)
+    <b>except</b> ValidationError <b>as</b> exc:
+        <b>for</b> error <b>in</b> exc.errors():
+            print(error[<s>"loc"</s>], error[<s>"type"</s>])
+    <b>else</b>:
+        print(repr(ask.distance))</code></pre>
+          <figure class="lab">
+            <details open><summary>No setting</summary><pre><code>read_settings({})
+# False</code></pre><p>The <code>else</code> runs because construction succeeded. We didn't supply a value, so we got the default. That leaves an uncomfortable possibility: did the model simply ignore our string earlier?</p></details>
+            <details><summary>Text switch</summary><pre><code>read_settings({<s>"distance"</s>: <s>"true"</s>})
+# True</code></pre><p>Now the value differs from the default. Pydantic recognized a spelling of true. Try <code>"0"</code> next: it's another nonempty string, but Pydantic reads it as <code>False</code>.</p></details>
+            <details><summary>A measurement</summary><pre><code>read_settings({<s>"distance"</s>: <s>"0.25"</s>})
+# ('distance',) bool_parsing</code></pre><p>That's a plausible distance for a hit. It won't do as a switch. The one-element tuple names the field Pydantic tried to parse.</p></details>
+            <details><summary>Add a typo</summary><pre><code>read_settings({
+    <s>"distance"</s>: <s>"0.25"</s>,
+    <s>"distnace"</s>: True,
+})
+# ('distance',) bool_parsing
+# ('distnace',) extra_forbidden</code></pre><p>One exception reports both problems. The second entry comes from <code>extra="forbid"</code>. Without a check for extra keys, a misspelled switch could leave the default in effect without telling us.</p></details>
+            <figcaption>Replay of the same constructor with four dictionaries, using Pydantic 2.12.0. No search runs.</figcaption>
+          </figure>
+          <p>So the conversion we saw is more selective than calling <code>bool()</code>. I'd still write <code>MetadataQuery(distance=False)</code> in Python. What Pydantic accepts at runtime from a file is a wider set of inputs than the <code>bool</code> your editor expects in source code.</p>
+          <p>It would be easy to come away with a rule: Pydantic for inputs, dataclasses for outputs. Scroll just below <code>MetadataQuery</code> to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L125-L165"><code>_MetadataQuery</code></a>. It's a dataclass, and it's still on the way <em>out</em> to Weaviate. Its <code>from_public</code> method copies the Boolean from the public model and adds information such as which vectors to return. At that point there's no settings string left to parse.</p>
+        </section>
+
+        <section id="full">
+          <h2>How full is full?</h2>
+          <p>Here's a small maintenance decision. The client has a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L89-L122"><code>MetadataQuery.full()</code></a> method that spells out a long list of switches set to <code>True</code>. A contributor proposes generating the list from Pydantic's field names so nobody can forget a field again. Try their idea without editing the client:</p>
+          <pre><code>settings = {key: True <b>for</b> key <b>in</b> MetadataQuery.model_fields}
+proposed = MetadataQuery(**settings)
+existing = MetadataQuery.full()
+
+<b>for</b> key, value <b>in</b> existing.model_dump().items():
+    <b>if</b> value != getattr(proposed, key):
+        print(key, value)</code></pre>
+          <p><code>model_dump()</code> gives us a dictionary of the model's values. <code>getattr(proposed, key)</code> reads an attribute whose name we only know at runtime. Would you accept the change if both models passed validation?</p>
+          <details>
+            <summary>Read the comparison</summary>
+            <p>It prints <code>query_profile False</code>. The proposed version would ask for timing details for every search that uses <code>full()</code>. Collecting those details costs extra work. On servers older than 1.36.9 the change would be more serious: the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L644-L650">client's version check</a> would raise <code>WeaviateUnsupportedFeatureError</code> before the search went out. The <a href="https://github.com/weaviate/weaviate-python-client/commit/906b35b62441aeca41e7628d6ddeace5dbc30bb2">change that added <code>full_with_profile()</code></a> left profiling out of <code>full()</code> on purpose. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_query_profile.py#L176-L203">integration tests</a> check the difference in the replies.</p>
+            <p>I'd keep the explicit list. The generated version answers "Which switches exist?" The maintainer has to decide which ones a caller who already uses <code>full()</code> has agreed to turn on.</p>
+          </details>
+          <p>For our search tool, we can construct <code>MetadataQuery</code> while we're still reading the settings file. But suppose we've already opened a client when Pydantic finds that typo. The search never runs. Who closes the connection?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../what-your-editor-knows/"><span>← Chapter 9</span>What your editor knows that Python doesn't</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
