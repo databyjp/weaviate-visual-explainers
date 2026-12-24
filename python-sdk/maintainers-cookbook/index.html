@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A maintainer's cookbook | After the Quickstart</title>
+  <meta name="description" content="Which line built this request? What changed it? Pick a question and take the shortest route from a user&#x27;s example to evidence you can put in a review.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Appendix D</span> After the Quickstart</div>
+        <h1>A maintainer's <em>cookbook</em></h1>
+        <p>Which line built this request? What changed it? Pick a question and take the shortest route from a user's example to evidence you can put in a review.</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/workbench.svg" width="240" height="160" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#follow-a-field" aria-current="location">Follow a field</a></li>
+          <li><a href="#trace-a-change">Trace a change</a></li>
+          <li><a href="#inspect-a-request">Inspect a request</a></li>
+          <li><a href="#run-one-test">Run one test</a></li>
+          <li><a href="#choose-a-server">When to use a server</a></li>
+          <li><a href="#check-the-types">Check the types</a></li>
+          <li><a href="#prepare-a-review">Prepare a review</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="follow-a-field">
+          <h2>Follow a field</h2>
+          <p>Run these commands from the Python client repository root. The Git recipes work offline in Bash, zsh and PowerShell. They need no Python environment. The examples use revision <code>8c540052</code>; <code>git grep</code> searches tracked files as they look on disk, including local edits.</p>
+          <p><strong>Start with the user's spelling.</strong> A caller says <code>articles.query.fetch_objects(return_properties=("title",))</code> lost the title. Find the files that define the method, then look for the field that should carry the name out of Python.</p>
+          <pre><code>git grep -l -F 'def fetch_objects(' -- '*.py'
+git grep -n -F 'non_ref_properties=' -- '*/grpc/*.py'
+git grep -n -F 'non_ref_properties' -- test</code></pre>
+          <div class="pair">
+            <div>
+              <p>The first search finds two executors. Choose <code>query/</code> rather than <code>generate/</code> because the caller used <code>articles.query</code>. Skip the overloads and look for <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203">where the method builds and sends the request</a>. Those are separate steps.</p>
+              <p>The second search finds <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L731-L742">the assignment to the protobuf field</a>. The third drops the equals sign because a test will <em>read</em> that field. It finds assertions for both an object's own properties and the properties of an object reached through a reference.</p>
+            </div>
+            <aside><h3>Search literally</h3><code>-F</code> treats the pattern as text. <code>-l</code> gives one hit per file, <code>-n</code> gives line numbers. After <code>--</code> come paths. Quote the wildcards so Git, rather than your shell, expands them.</aside>
+          </div>
+          <p>To check what happens between those two files, follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L581-L602"><code>_parse_return_properties</code></a>. It passes a nonempty tuple through. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L89-L97"><code>_query</code> property</a> tells you which class receives it: <code>_QueryGRPC</code>.</p>
+        </section>
+
+        <section id="trace-a-change">
+          <h2>Trace a change</h2>
+          <p><strong>Find the patch that changed a decision.</strong> Use a checkout with local history. If <code>git rev-parse --is-shallow-repository</code> prints <code>true</code>, an older change may be outside your copy. These line numbers refer to the book's revision.</p>
+          <pre><code>git grep -n -F '__convert_to_set' -- '*/grpc/query.py'
+git blame -L783,787 -- weaviate/collections/grpc/query.py</code></pre>
+          <p>The first command locates the helper and its callers. The second shows which commit last touched each of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L782-L787">five lines starting at its definition</a>. The signature and both returns date back to <code>9a2de062</code>. The condition between them points to <code>65781d3a</code>. Read the whole patch, including the tests:</p>
+          <pre><code>git show 65781d3a</code></pre>
+          <p><strong>When the line has moved</strong>, try two history searches. Both take a path pattern, so you can limit a common expression to the file where it matters.</p>
+          <pre><code>git log --oneline -S'__convert_to_set' -- '*/grpc/query.py'
+git log --oneline -G'isinstance\(args,' -- '*/grpc/query.py'</code></pre>
+          <p><code>-S</code> finds changes in the number of occurrences of the helper's name. It misses <a href="https://github.com/weaviate/weaviate-python-client/commit/65781d3ab75c1afcd4f67401d0cda3b0b682d98b">the tuple fix</a>. Nobody added or removed a call. <code>-G</code> finds an added or deleted line matching a regular expression. It catches the switch from checking for a list to checking for a sequence other than a string.</p>
+        </section>
+
+        <section id="inspect-a-request">
+          <h2>Inspect a request</h2>
+          <p><strong>See what the builder would send, offline.</strong> Use a trusted checkout and an active environment with the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/setup.cfg#L43-L54">client's dependencies and Python 3.11 or newer</a>. Start <code>python -B</code> at the root. The flag suppresses bytecode writes. Paste this into the Python prompt, then enter a blank line after the loop.</p>
+          <pre><code><b>import</b> weaviate
+<b>from</b> weaviate.collections.grpc.query <b>import</b> _QueryGRPC
+<b>from</b> weaviate.util <b>import</b> _ServerVersion
+
+print(weaviate.__file__)
+q = _QueryGRPC(
+    weaviate_version=_ServerVersion.from_string(<s>"1.36.0"</s>),
+    name=<s>"Dummy"</s>, tenant=None, consistency_level=None,
+    validate_arguments=True,
+)
+<b>for</b> value <b>in</b> ([<s>"title"</s>], (<s>"title"</s>,), <s>"title"</s>, [], None):
+    req = q.get(return_properties=value)
+    names = list(req.properties.non_ref_properties)
+    print(repr(value), req.HasField(<s>"properties"</s>), names)</code></pre>
+          <p>Check that the first path points into this checkout's <code>weaviate</code> directory. The constructor arguments come from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L10-L17">unit test helper</a>. The version is input to the builder. No server reports it, and no collection called <code>Dummy</code> needs to exist.</p>
+          <pre><code>['title'] True ['title']
+('title',) True ['title']
+'title' True ['title']
+[] True []
+None False []</code></pre>
+          <p>Keep the comma in <code>("title",)</code>. Without it you're testing the string twice. Now compare the last two rows. Printing only <code>names</code> would hide the difference: with no references requested, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L724-L741"><code>None</code> omits the whole properties message</a>, while <code>[]</code> supplies one with no names. Use <code>exit()</code> to return to your shell.</p>
+          <p>This checks a private request builder. If a report still reproduces through <code>fetch_objects</code>, check the arguments reaching the builder and the reply coming back before blaming the server.</p>
+        </section>
+
+        <section id="run-one-test">
+          <h2>Run one test</h2>
+          <p><strong>For a request with missing fields, start in <code>test/</code>.</strong> From here on, use a writable development checkout for tools that may create caches. Activate its environment with the client, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L1-L23">development requirements</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/requirements-test.txt#L1-L10">test requirements</a> installed. Check that <code>python</code> and <code>pytest</code> come from that environment.</p>
+          <pre><code>python -c "import sys; print(sys.executable)"
+python -c "import shutil; print(shutil.which('pytest'))"
+pytest --co -q test/collection/test_return_properties.py
+pytest -v test/collection/test_return_properties.py -k tuple
+pytest -q test/collection/test_return_properties.py</code></pre>
+          <p><code>--co</code> is short for <code>--collect-only</code>. It lists the test IDs without running the test bodies, but it still imports Python modules. Expect four cases: <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L20-L37">properties and references, each with a list and a tuple</a>. <code>-k tuple</code> selects the two tuple cases by name. Run the whole file next so a fix for tuples can't quietly break lists. For one exact case, pass the complete collected ID in single quotes, including its <code>[tuple]</code> suffix.</p>
+          <details><summary>pytest rejects an option you never typed?</summary>
+            <p>Read <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/pytest.ini#L1-L6"><code>pytest.ini</code></a>. The repository supplies <code>--benchmark-skip</code> and <code>--max-worker-restart=3</code> even for a single test. Check for the corresponding plugins in the active interpreter before changing the configuration:</p>
+            <pre><code>uv pip show pytest-benchmark pytest-xdist</code></pre>
+          </details>
+        </section>
+
+        <section id="choose-a-server">
+          <h2>When to use a server</h2>
+          <p><strong>Need a deliberately late reply?</strong> The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L361-L394">slow batch fixture</a> makes the service sleep longer than the insert timeout. Use the same development environment as for unit tests, on an isolated machine where you can open ports <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L26-L28">23536 and 23537</a>. No Weaviate installation is needed, but the fixture <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L123-L132">starts a real gRPC listener</a> on the wildcard address.</p>
+          <pre><code>pytest -v mock_tests/test_timeouts.py -k insert_exceeded</code></pre>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_timeouts.py#L42-L51">This test</a> checks that the failure report retains the submitted UUID. It can't tell you whether a real server committed a write before the deadline expired.</p>
+          <p><strong>Need Weaviate to reject a number in a text field?</strong> Search before running. Two integration files define <code>test_error_reset</code>.</p>
+          <pre><code>git grep -n -F 'def test_error_reset' -- integration</code></pre>
+          <div class="pair">
+            <div>
+              <p>For the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L212-L240">collection batch case</a>, use only a disposable local test stack already running on HTTP port 8080 and gRPC port 50051. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/conftest.py#L152-L170">fixture deletes a collection before creating it</a>. Check what owns those ports first. On Linux, inspect <code>ss -ltnp</code>; on macOS, <code>lsof -nP -iTCP -sTCP:LISTEN</code>; in Windows PowerShell, <code>Get-NetTCPConnection -State Listen</code>. A listening port alone can't tell you whether it's safe to delete data.</p>
+              <pre><code>pytest integration/test_collection_batch.py::test_error_reset</code></pre>
+            </div>
+            <aside><h3>Before using Docker</h3>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L71-L84">integration instructions</a> require Compose with <code>include</code> support. Use Bash, for example under WSL on Windows. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/ci/start_weaviate.sh#L5-L14">start script</a> stops existing stacks and removes <code>weaviate-data</code>. Don't run it to check whether a server is up.</aside>
+          </div>
+        </section>
+
+        <section id="check-the-types">
+          <h2>Check the types</h2>
+          <p><strong>Does the editor agree with the implementation?</strong> Search the stub files separately. Compare the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.pyi#L22-L35">sync</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/async_.pyi#L22-L35">async</a> signatures with <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L1079-L1083"><code>PROPERTIES</code></a>. Both allow a sequence. An editor could accept the tuple even when the builder lost it.</p>
+          <pre><code>git grep -l -F 'def fetch_objects(' -- '*.pyi'</code></pre>
+          <p>For a local check, use a Pyright CLI already on your path. Match <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/.github/workflows/main.yaml#L62-L81">CI's Pyright 1.1.399</a> and use a root <code>.venv</code> with the development requirements, as expected by <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/pyrightconfig.json#L2-L14"><code>pyrightconfig.json</code></a>.</p>
+          <pre><code>pyright --version
+pyright weaviate/collections/grpc/query.py
+pyright weaviate</code></pre>
+          <p>The file check gives quick feedback. The directory check can find incompatible calls elsewhere in the package. Report the Python version you checked. CI also checks <code>integration</code> and <code>integration_embedded</code> separately across Python 3.11 through 3.15. A single local run doesn't cover that matrix.</p>
+        </section>
+
+        <section id="prepare-a-review">
+          <h2>Prepare a review</h2>
+          <p><strong>See what the reviewer will see.</strong> On a feature branch with an up-to-date local <code>main</code>, compare committed work since the branches diverged. Then check for work that won't appear in that comparison.</p>
+          <pre><code>git diff --stat main...HEAD
+git diff --check main...HEAD
+git diff main...HEAD
+git status --short
+git diff HEAD</code></pre>
+          <p><code>--check</code> flags whitespace errors and conflict markers. <code>git diff HEAD</code> shows staged and unstaged changes to tracked files together. Look for <code>??</code> in the status output: a new regression test can pass on your machine and still be missing from the pull request.</p>
+          <p>To practise on the book's <a href="https://github.com/weaviate/weaviate-python-client/commit/8c540052039a4966aabc537fbe9b06d289076013">merge commit</a>, compare it with its first parent, the previous tip of <code>main</code>. Then use the development tools in a writable copy at that revision. Like <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/.github/workflows/main.yaml#L46-L52">CI</a>, ask Ruff to show formatting changes without applying them.</p>
+          <pre><code>git diff '8c540052^1' 8c540052
+ruff check weaviate/collections/grpc/query.py
+ruff format --diff weaviate/collections/grpc/query.py
+flake8 weaviate/collections/grpc/query.py</code></pre>
+          <p>Repeat the three tool commands for <code>test/collection/test_return_properties.py</code>. Now suppose a reviewer asks whether the new tests would catch someone removing the string exception from the sequence check.</p>
+          <details><summary>What would you put in the review?</summary>
+            <p>"The tests pass lists and tuples at the top level. Could we also pass <code>return_properties="title"</code> and assert that <code>non_ref_properties</code> contains just <code>"title"</code>? Without the string guard, <code>set("title")</code> would request individual letters." That's a case you can try with the offline builder above, without arranging a server or guessing the order of a set.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../patterns/"><span>← Appendix C</span>A pattern catalogue</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
