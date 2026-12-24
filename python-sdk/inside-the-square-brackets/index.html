@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside the square brackets | After the Quickstart</title>
+  <meta name="description" content="How does a type checker know that an article&#x27;s title is a string? Follow one word through a collection, a query and a list of objects.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 7</span> Production Python</div>
+        <h1>Inside the <em>square brackets</em></h1>
+        <p>How does a type checker know that an article's title is a string? Follow one word through a collection, a query and a list of objects.</p>
+        <div class="meta"><a href="../#part-2">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Two square brackets form the jaws of a vise holding three matching sample tubes.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#title" aria-current="location">Who told it?</a></li>
+          <li><a href="#first">The first item</a></li>
+          <li><a href="#page">Keep it for later</a></li>
+          <li><a href="#substitute">Follow the positions</a></li>
+          <li><a href="#tenant">A second collection</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="title">
+          <h2>Who told it?</h2>
+          <p>Suppose you're writing a little index of articles. You want to put each title in capitals. You get as far as the dot after <code>title</code> and your editor offers <code>upper</code>. That's a pretty good suggestion. Where did it get the idea that the value under that key is a string?</p>
+          <p>Here's a way to ask the question without depending on which editor you use. Save this as <code>index_probe.py</code> in an environment with the Weaviate client and mypy, a Python type checker. We'll use Python 3.13 and mypy 2.4.1 for the experiments.</p>
+          <pre><code><b>from</b> typing <b>import</b> TypedDict, reveal_type
+<b>from</b> weaviate <b>import</b> WeaviateClient
+
+<b>class</b> Article(TypedDict):
+    title: str
+
+<b>def</b> inspect(client: WeaviateClient) -&gt; None:
+    articles = client.collections.use(
+        <s>"Article"</s>, data_model_properties=Article
+    )
+    result = articles.query.fetch_objects(limit=1)
+    obj = result.objects[0]
+    reveal_type(obj.properties[<s>"title"</s>])</code></pre>
+          <div class="pair">
+            <div>
+              <p>Run <code>python -m mypy index_probe.py</code>. Among the messages you'll find:</p>
+              <pre><code>note: Revealed type is "str"</code></pre>
+              <p>We never called <code>inspect</code>. We didn't even make a client. Mypy read the code and worked out a type for that expression. That's what <em>static</em> means here: we can do the analysis without running the query.</p>
+            </div>
+            <aside><h3>Mind the index</h3>We've picked object zero to give mypy an expression to inspect. A limit of one doesn't promise a result. In the index writer, loop over <code>result.objects</code> so an empty page works too.</aside>
+          </div>
+          <p>We've written <code>Article</code> twice. In quotes it's the name of a collection. Without quotes it's a class describing a dictionary with a key called <code>title</code> whose value should be a string. That's enough about <code>TypedDict</code> for now. Let's find out which spelling matters to mypy.</p>
+          <figure class="lab">
+            <details open><summary>Change the name</summary><pre><code>articles = client.collections.use(
+    <s>"Draft"</s>, data_model_properties=Article
+)
+
+# title: str</code></pre><p>Even a completely different collection name leaves the answer alone. We haven't given mypy a reason to doubt our description of a draft.</p></details>
+            <details><summary>Change the model</summary><pre><code><b>class</b> Draft(TypedDict):
+    title: int
+
+articles = client.collections.use(
+    <s>"Article"</s>, data_model_properties=Draft
+)
+
+# title: int</code></pre><p>Put the name back. Give the checker a deliberately dubious model instead. It follows us all the way to <code>int</code>. Now <code>upper()</code> would be a mistake according to our own annotations.</p></details>
+            <details><summary>Omit the model</summary><pre><code>articles = client.collections.use(<s>"Article"</s>)
+
+# title: None | str | bool | int | float | ...</code></pre><p>Without the class, the answer gets much longer. The vertical bars mean "or". A string is still a possibility, but so are numbers, dates and even nested data.</p></details>
+            <figcaption>Three edits to the same probe. Comments show mypy's answer for the final lookup, shortened for the last case. Define <code>Draft</code> alongside <code>Article</code>.</figcaption>
+          </figure>
+          <p>So the information comes from the class. The mystery is how it survives the next three lines. There's no mention of <code>Article</code> anywhere in the SDK code that handles the query.</p>
+        </section>
+
+        <section id="first">
+          <h2>The first item</h2>
+          <p>Start with the smallest step in that journey, the <code>[0]</code>. Suppose we put it in a function. For a nonempty list of titles this is easy to annotate:</p>
+          <pre><code><b>def</b> first(items: list[str]) -&gt; str:
+    <b>return</b> items[0]</code></pre>
+          <p>There are two kinds of square brackets here. In the body, pick an item from this particular list. In the annotation, describe the kind of items a list holds. A list is a <strong>generic</strong> type: we can fill in the brackets with <code>str</code>, <code>int</code> or even the type of a Weaviate object.</p>
+          <p>The body already works for a list of page numbers. The annotations rule it out. We could use <code>Any</code> for both the element and the answer, but then mypy would let us call <code>first([10, 20]).upper()</code>. The fact we want to express is that the answer has the <em>same type as an element of the input list</em>.</p>
+          <pre><code><b>from</b> typing <b>import</b> TypeVar
+
+T = TypeVar(<s>"T"</s>)
+
+<b>def</b> first(items: list[T]) -&gt; T:
+    <b>return</b> items[0]
+
+reveal_type(first([<s>"News"</s>, <s>"Reviews"</s>]))  # str
+reveal_type(first([10, 20]))           # int</code></pre>
+          <p><code>TypeVar</code> gives us a name for a type we haven't picked yet. Read the signature twice. For the first call, substitute <code>str</code> wherever you see <code>T</code>. For the second, substitute <code>int</code>. The two occurrences of <code>T</code> in one signature go together, but the first call doesn't commit the second call to strings.</p>
+          <p>Try replacing <code>result.objects[0]</code> in the probe with <code>first(result.objects)</code>. Mypy still reports <code>str</code> at the end. We didn't have to teach <code>first</code> anything about articles.</p>
+        </section>
+
+        <section id="page">
+          <h2>Keep it for later</h2>
+          <p>Our SDK problem has one more wrinkle. We supply the class to <code>use</code> now and get the objects from a different method later. How do we describe that relationship across calls?</p>
+          <p>Here's a small class of our own, using the same <code>T</code>. This time we'll give it a list when we construct it, then ask for the first item whenever we like.</p>
+          <pre><code><b>from</b> typing <b>import</b> Generic
+
+<b>class</b> Page(Generic[T]):
+    <b>def</b> __init__(self, items: list[T]) -&gt; None:
+        self.items = items
+
+    <b>def</b> first(self) -&gt; T:
+        <b>return</b> self.items[0]
+
+titles = Page([<s>"News"</s>, <s>"Reviews"</s>])
+reveal_type(titles.first())  # str</code></pre>
+          <p><code>Generic[T]</code> makes <code>T</code> a parameter of the class. Now we can write <code>Page[str]</code> just as we wrote <code>list[str]</code>. Mypy works out that <code>titles</code> is a <code>Page[str]</code> from the constructor argument. That's where the <code>str</code> in the answer comes from, even though <code>first()</code> takes no list this time.</p>
+          <p>The SDK needs two parameters. An article might have properties of its own, like a title, and references to other objects, like its authors. We can describe those independently. Here's the relevant part of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.pyi#L114-L120">signature of <code>use</code></a>, condensed:</p>
+          <pre><code><b>def</b> use(
+    self, name: str,
+    data_model_properties: Optional[
+        Type[Properties]
+    ] = None,
+    data_model_references: Optional[
+        Type[References]
+    ] = None,
+) -&gt; Collection[Properties, References]: ...</code></pre>
+          <div class="pair">
+            <div>
+              <p>Read from the inside out. <code>Properties</code> plays the part of <code>T</code>. <code>Type[Properties]</code> asks for the class itself, so pass <code>Article</code>, not <code>{"title": "News"}</code>. <code>Optional</code> allows <code>None</code>. The <code>= None</code> lets us leave the argument out.</p>
+              <p>Put <code>Article</code> in the first position. We didn't specify a model for references, so the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L125-L132">default for <code>References</code></a> gives us <code>None</code>. Our answer is <code>Collection[Article, None]</code>.</p>
+            </div>
+            <aside><h3>Two defaults</h3>The argument defaults to the value <code>None</code> even for properties. But the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L59-L86">type variable's default</a> is <code>WeaviateProperties</code>, a mapping from strings to possible field values. That's the long answer in our experiment.</aside>
+          </div>
+        </section>
+
+        <section id="substitute">
+          <h2>Follow the positions</h2>
+          <p>Open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L81-L88">declaration of <code>Properties</code></a>. Our little <code>T</code> could stand for an integer as easily as a dictionary. The SDK adds <code>bound=Mapping[str, Any]</code>. That's an upper bound: whichever type we substitute must support the mapping interface with string keys. <code>Article</code> qualifies. A bare integer doesn't.</p>
+          <p>Add a <code>reveal_type</code> after each assignment in the probe. Here's the trail, with module paths removed and the dictionary description shortened to its name:</p>
+          <pre><code>articles         Collection[Article, None]
+articles.query   _QueryCollection[Article, None]
+result           QueryReturn[Article, None]
+result.objects   list[Object[Article, None]]
+obj              Object[Article, None]
+obj.properties   Article</code></pre>
+          <p>To check this against the source, start at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L38-L45"><code>Collection</code></a>. It uses <code>Generic[Properties, References]</code>. Scroll down to the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L138">annotation on <code>self.query</code></a> and you'll see those two names again, in order.</p>
+          <p>Then the spelling changes. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/query.py#L53-L66">query class</a> calls its first parameter <code>TProperties</code> and passes it to the first position of <code>_FetchObjectsQuery</code>. Follow the position, not the letter. It's still our <code>Article</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.pyi#L18-L35">signature that fits our call</a> returns <code>QueryReturn[Properties, References]</code>.</p>
+          <p>Here's the last stretch, condensed from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L299-L304"><code>QueryReturn</code></a> and the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L120-L132">object classes</a>. Try making the substitutions yourself.</p>
+          <pre><code><b>class</b> QueryReturn(Generic[P, R]):
+    objects: List[Object[P, R]]
+
+<b>class</b> _Object(Generic[P, R, M]):
+    metadata: M
+    properties: P
+    references: R
+
+<b>class</b> Object(Generic[P, R], _Object[P, R, MetadataReturn]):
+    ...</code></pre>
+          <p><code>List</code> is the older typing spelling of <code>list</code>. Index it once and we're down to an <code>Object</code>. That class fixes its metadata type but leaves <code>P</code> and <code>R</code> up to us. Read the inherited field <code>properties: P</code> as <code>properties: Article</code>. Now the only line we need to consult is our own <code>title: str</code>.</p>
+        </section>
+
+        <section id="tenant">
+          <h2>A second collection</h2>
+          <p>Imagine the index now serves several newsrooms. In a multi-tenant collection, <code>articles.with_tenant("west")</code> gives us a new collection handle for one newsroom. A contributor suggests shortening its return annotation to just <code>Collection</code>. After all, it still constructs a collection. Would you take the change?</p>
+          <details>
+            <summary>Read the return line twice</summary>
+            <p>I'd keep <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L157-L176"><code>Collection[Properties, References]</code></a>. The bare name would let the type parameters fall back to their defaults. We'd lose the reason mypy could tell us the title was a string. With the existing signature, the same probe on <code>articles.with_tenant("west")</code> still ends in <code>str</code>.</p>
+            <p>Now read the constructor call in that method. It also passes <code>properties=self.__properties</code> and <code>references=self.__references</code>. Those are actual Python values. Preserving the annotation alone wouldn't pass them to the new handle.</p>
+          </details>
+          <p>We've followed the call where <code>fetch_objects</code> keeps both types. But look one line below its return annotation. There's another definition of <code>fetch_objects</code>. What would we have to change in our call to get a different answer?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../functions-that-write-functions/"><span>← Chapter 6</span>Functions that write functions</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
