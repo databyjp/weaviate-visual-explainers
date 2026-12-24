@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>An illustrated map of the Python client | After the Quickstart</title>
+  <meta name="description" content="Pick a symptom. Follow one call to the place you can inspect it, then stop before you need a database.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Appendix A</span> After the Quickstart</div>
+        <h1 class="compact">An illustrated map <em>of the Python client</em></h1>
+        <p>Pick a symptom. Follow one call to the place you can inspect it, then stop before you need a database.</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>4 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/map.svg" width="240" height="160" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#overview" aria-current="location">Orient yourself</a></li>
+          <li><a href="#connect">Connect</a></li>
+          <li><a href="#handle">Choose a collection</a></li>
+          <li><a href="#request">Build a request</a></li>
+          <li><a href="#return">Read the reply</a></li>
+          <li><a href="#write">Write in batches</a></li>
+          <li><a href="#evidence">Find a test</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="overview">
+          <h2>Orient yourself</h2>
+          <p>Imagine a report that says, "My connection works, but I can't get the title back." The shortest route through the repository depends on which piece we can see. Is <code>title</code> missing from the request? From the reply? Or just from the dictionary we handed to the caller?</p>
+          <figure class="atlas">
+            <a href="#connect"><img src="../a-client-is-born/plate.svg" alt="" width="140" height="103"><strong>Connect</strong><code>connect_to_<wbr>local()</code></a>
+            <a href="#handle"><img src="../the-missing-collection/plate.svg" alt="" width="140" height="103"><strong>Choose a collection</strong><code>collections.<wbr>use()</code></a>
+            <a href="#request"><img src="../one-query/plate.svg" alt="" width="140" height="103"><strong>Build a request</strong><code>query.<wbr>fetch_objects()</code></a>
+            <a href="#return"><img src="../speaking-two-languages/plate.svg" alt="" width="140" height="103"><strong>Read the reply</strong><code>result.<wbr>objects</code></a>
+            <a href="#write"><img src="../build-a-batcher/plate.svg" alt="" width="140" height="103"><strong>Write in batches</strong><code>batch.<wbr>add_object()</code></a>
+            <a href="#evidence"><img src="../what-are-we-testing/plate.svg" alt="" width="140" height="103"><strong>Find a test</strong><code>test/</code></a>
+            <figcaption>Six starting points. The first four follow a synchronous read. The fifth takes a different route out of the same collection. The last one works from either direction.</figcaption>
+          </figure>
+          <p>All paths below start in <code>weaviate/</code> unless they're tests. Some directories have both a <code>sync.py</code> and an <code>executor.py</code>. Try the first to see the class your code uses. Look in the second for work it can share with its async counterpart.</p>
+        </section>
+
+        <section id="connect">
+          <h2>Connect</h2>
+          <pre><code><b>import</b> weaviate
+client = weaviate.connect_to_local()</code></pre>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L52-L62">The package</a> gives the function a public name. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L174-L182"><code>connect/helpers.py</code></a> sets the defaults. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L130-L166">constructor in <code>client.py</code></a> passes a connection to each of the client's namespaces. Come back to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L405"><code>__connect</code></a> for what happens if opening it fails.</p>
+          <p><strong>Stop here:</strong> If the version looks wrong, inspect the metadata response in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L961-L974"><code>ConnectionSync.connect</code></a>. That string helps the client decide which requests it will build. It isn't the version of the package you installed.</p>
+          <p><a href="../a-client-is-born/#metadata">Chapter 2: Getting to metadata</a></p>
+        </section>
+
+        <section id="handle">
+          <h2>Choose a collection</h2>
+          <pre><code>articles = client.collections.use(<s>"Article"</s>)</code></pre>
+          <p>The plural matters. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.py#L12-L29"><code>collections/collections/</code></a> is where we choose one of many collections. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L92-L142"><code>collections/collection/</code></a> builds the things we can do with <em>one</em> collection. Both sides have a <code>sync.py</code>.</p>
+          <p><strong>Stop here:</strong> In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L96"><code>_use</code></a>, compare the incoming name with the one passed to <code>Collection</code>. Look at the connection argument too. We can construct this handle without asking the server whether the collection exists.</p>
+          <p><a href="../the-missing-collection/#two-handles">Chapter 3: Two handles, one name</a></p>
+        </section>
+
+        <section id="request">
+          <h2>Build a request</h2>
+          <pre><code>result = articles.query.fetch_objects(
+    limit=1, return_properties=[<s>"title"</s>]
+)</code></pre>
+          <p>Start at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L140"><code>self.query</code></a>. Find <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/query.py#L53-L66"><code>_QueryCollection</code></a> and follow the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16">fetch mixin</a> to its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L172-L203">executor</a>. In that function read the last few lines first. The local function <code>resp</code> can wait until the return trip.</p>
+          <p><strong>Stop here:</strong> At <code>executor.execute</code>, inspect <code>request.properties.non_ref_properties</code>. If the title is missing, step back through <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L724-L787">property selection</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L581-L620">the argument parser</a>. If it's present, you've ruled out a whole family of mistakes.</p>
+          <p><a href="../disappearing-properties/#one-comma">Chapter 24: Reproduce a missing property</a></p>
+        </section>
+
+        <section id="return">
+          <h2>Read the reply</h2>
+          <pre><code><b>for</b> article <b>in</b> result.objects:
+    print(article.properties[<s>"title"</s>])</code></pre>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1034-L1048"><code>grpc_search</code></a> is a good place to compare what we sent with what came back. For a successful call, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99">shared executor</a> passes the reply to the callback we skipped. For an offline replay, substitute the reply at the stub, as in <a href="../one-query/#play-the-server">Chapter 4</a>.</p>
+          <p><strong>Stop here:</strong> In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484"><code>_result_to_query_return</code></a>, inspect <code>res.results</code> before the comprehension runs. If there is an object with a text value there, follow that object into <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L339-L362">the conversion to Python</a>. A perfectly good title with an unexpected key is a different clue from an empty result set.</p>
+        </section>
+
+        <section id="write">
+          <h2>Write in batches</h2>
+          <pre><code><b>with</b> articles.batch.fixed_size(100) <b>as</b> batch:
+    batch.add_object({<s>"title"</s>: <s>"Night trains"</s>})
+failures = articles.batch.failed_objects</code></pre>
+          <p>This example writes data. Follow it on paper first. Take the branch at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L99-L108"><code>self.batch</code></a> instead of <code>self.query</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L263-L276">fixed-size factory</a> returns a manager. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L518-L528"><code>__enter__</code></a> hands us the active batch.</p>
+          <p><strong>Stop here:</strong> There are two timelines in <code>collections/batch/base.py</code>. Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L819-L849">the caller adding an object</a> or <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L429-L481">the scheduler dispatching it</a>. To find a missing error, start at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L754-L756">the worker's list</a> and follow it through <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L385-L402">shutdown</a>.</p>
+          <p><a href="../one-error-zero-failures/#trace">Chapter 22: Follow the two lists</a></p>
+        </section>
+
+        <section id="evidence">
+          <h2>Find a test</h2>
+          <p>Finish with a choice of witnesses. If we lost the title, which test should we read first?</p>
+          <figure class="lab">
+            <details open><summary>Bad request</summary><p>Start with <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L20-L37">the list and tuple cases</a>. They can catch the mistake before a real server is involved. They can't establish what the server will return.</p></details>
+            <details><summary>No reply</summary><p>For a reproducible timeout, look at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_timeouts.py#L14-L51">the mock tests</a> and the delays in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L91-L105">their fixture</a>. Check which operation actually waits for that reply before copying the setup.</p></details>
+            <details><summary>Write failed</summary><p>If the article might never have been stored, look at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L212-L240">a real import with rejected objects</a>. Now the definition of the collection matters as much as the Python input.</p></details>
+            <figcaption>The same report can start three different investigations. Choose the cheapest test that can distinguish the outcomes you care about.</figcaption>
+          </figure>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../the-next-codebase/"><span>← Epilogue</span>The next unfamiliar codebase</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
