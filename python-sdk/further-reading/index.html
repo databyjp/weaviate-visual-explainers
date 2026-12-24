@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Further reading | After the Quickstart</title>
+  <meta name="description" content="Keep a question from the client open while you read. Here are the books and primary sources I&#x27;d put beside it.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Appendix E</span> After the Quickstart</div>
+        <h1 class="short">Further <em>reading</em></h1>
+        <p>Keep a question from the client open while you read. Here are the books and primary sources I'd put beside it.</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>4 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/book.svg" width="560" height="440" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#a-design-choice" aria-current="location">A design choice</a></li>
+          <li><a href="#python-itself">Python itself</a></li>
+          <li><a href="#between-machines">Between machines</a></li>
+          <li><a href="#on-the-desk">On the desk</a></li>
+          <li><a href="#edition">Source and credits</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="a-design-choice">
+          <h2>A design choice</h2>
+          <p><strong>How would we have built this if we'd been there at the beginning?</strong> Harry Percival and Bob Gregory's <a href="https://www.cosmicpython.com/book/preface.html"><em>Architecture Patterns with Python</em></a> is a wonderful companion for exactly that reason. The authors start with a business problem and develop a system in front of you. Here we've been doing the archaeology.</p>
+          <p>Read <a href="https://www.cosmicpython.com/book/chapter_06_uow.html">the chapter on the Unit of Work pattern</a> beside <a href="../one-error-zero-failures/#handoff">our batch context manager</a>. Both give the caller a block of Python. Draw a line at the point where you can still decide not to write anything. If the two lines land in different places, what would be misleading about giving both objects a method called <code>commit()</code>?</p>
+          <p>For a second comparison, take <a href="https://www.cosmicpython.com/book/chapter_02_repository.html">the Repository pattern</a> into <a href="../the-missing-collection/">Chapter 3</a>. Which decisions about persistence could an application hide behind its own repository? Which would defeat the point of a database client if the SDK tried to hide them from everyone?</p>
+        </section>
+
+        <section id="python-itself">
+          <h2>Python itself</h2>
+          <p><strong>Where did Python find that method?</strong> Start with the <a href="https://docs.python.org/3.13/howto/descriptor.html">Descriptor Guide</a> by Raymond Hettinger. Read the examples on functions and methods with the <a href="../the-empty-class/#one-name-two-jobs">empty query class</a> open beside them. Predict what you'll get if you read the same name from the class and from an instance. Then try it with a property.</p>
+          <p><strong>Who catches the exception?</strong> The <a href="https://docs.python.org/3.13/reference/compound_stmts.html#the-with-statement">language reference for <code>with</code></a> gives an order of operations. Put a pencil mark next to the first point after which <code>__exit__</code> is guaranteed a turn. Now read <a href="../the-machinery-of-with/#before-entry">the failed entry example</a>. A common sketch using <code>try</code> and <code>finally</code> puts the mark in the wrong place.</p>
+          <p><strong>Why does the editor disagree with the interpreter?</strong> The <a href="https://typing.python.org/en/latest/spec/overload.html">typing specification for overloads</a> tells you how a checker should evaluate calls. Python's <a href="https://docs.python.org/3.13/library/typing.html#typing.overload"><code>typing.overload</code> documentation</a> tells you what's left at runtime. Take a call from <a href="../seven-definitions/">Chapter 8</a> and work out which question each document can answer.</p>
+        </section>
+
+        <section id="between-machines">
+          <h2>Between machines</h2>
+          <p><strong>Can the receiver tell whether I supplied a value?</strong> The Protocol Buffers guide to <a href="https://protobuf.dev/programming-guides/field_presence/">field presence</a> distinguishes an explicit value from a default. Check the rules for repeated fields before you look at the client's handling of <a href="../speaking-two-languages/#where-tags-went">an empty list of tags</a>. A useful next exercise is to draw two different Python inputs that could produce the same message.</p>
+          <p><strong>How long did the caller agree to wait?</strong> Put the <a href="https://www.python-httpx.org/advanced/timeouts/">HTTPX timeout guide</a> beside <a href="https://grpc.io/docs/guides/deadlines/">gRPC's guide to deadlines</a>. Mark the event that starts each clock and the event that stops it. In <a href="../when-requests-fail/#read-or-write">Chapter 17</a> a write can fail with a read timeout. Try explaining that sentence to someone who hasn't seen the exception.</p>
+          <p><strong>Is a worker finished when the queue is empty?</strong> Look at <a href="https://docs.python.org/3.13/library/queue.html#queue.Queue.join"><code>Queue.join()</code></a>, then at <a href="https://docs.python.org/3.13/library/concurrent.futures.html#concurrent.futures.Executor.shutdown"><code>Executor.shutdown()</code></a>. List what has to happen for each to return in its waiting mode. Now try to put those events in order on <a href="../stopping/#closed-pool">the import that never got a worker</a>.</p>
+        </section>
+
+        <section id="on-the-desk">
+          <h2>On the desk</h2>
+          <p><strong>What belongs in the regression test?</strong> The <a href="https://docs.pytest.org/en/stable/how-to/parametrize.html">pytest guide to parametrization</a> is particularly useful after <a href="../disappearing-properties/#red-for-a-reason">the tuple fix</a>. Try adding one input that looks different but exercises the same branch, then one that would catch a different implementation mistake. Which would you keep?</p>
+          <p><strong>Which code did I install?</strong> Start with the Python Packaging User Guide on <a href="https://packaging.python.org/en/latest/discussions/distribution-package-vs-import-package/">distribution packages and import packages</a>. It brings us back to the very first line of Chapter 1. You can install one name and import another, and the version on the distribution doesn't tell you which local file won Python's search for the import.</p>
+        </section>
+
+        <section id="edition">
+          <h2>Source and credits</h2>
+          <p>This is an independent guide to the <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">Weaviate Python client at <code>8c540052</code></a>. The source links identify the files, tests and changes behind the examples. Where an earlier implementation matters, the chapter links to that revision separately. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L1-L44">contribution guide</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/RELEASING.md#L1-L30">release guide</a> are good places to compare the book's account with the project's own instructions.</p>
+          <p>Python client source excerpts and adaptations are credited to Weaviate B.V. and the project's contributors. See the <a href="../sdk-license.txt">client's copyright notice, licence conditions and disclaimer</a>. The drawings and worked examples are illustrations for this book. Proposed changes and review opinions are teaching exercises, not statements on behalf of the maintainers.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../maintainers-cookbook/"><span>← Appendix D</span>A maintainer's cookbook</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

@@ -66,7 +66,7 @@
     <div id="contents" class="directory">
       <div class="opening">
         <h2>Table of contents</h2>
-        <p>Start with <a href="where-does-this-line-go/">Chapter 1</a>, or follow a failed import in <a href="one-error-zero-failures/">Chapter 22</a>. Chapters without links are forthcoming.</p>
+        <p>Read in order, or pick a question. You can follow every chapter in your browser, without a running database.</p>
       </div>
       <div class="front-matter">
         <p><span class="label">Preface</span> <a href="from-user-to-maintainer/">From user to maintainer</a></p>
@@ -178,7 +178,7 @@
           <li><a href="syntax-guide/">The Python syntax field guide</a></li>
           <li><a href="patterns/">A pattern catalogue</a></li>
           <li><a href="maintainers-cookbook/">A maintainer's cookbook</a></li>
-          <li>Further reading</li>
+          <li><a href="further-reading/">Further reading</a></li>
         </ol>
       </div>
     </div>
@@ -186,29 +186,53 @@
     <div id="concepts" class="directory">
       <div class="opening">
         <h2>By concept</h2>
-        <p>Jump straight to an explanation in a published chapter.</p>
+        <p>Find the example that explains a particular piece of Python, the client's design or a maintenance decision.</p>
       </div>
       <div class="lookup">
         <div>
           <h3>Python</h3>
-          <a href="one-error-zero-failures/#with">Context managers and <code>as</code></a>
+          <a href="where-does-this-line-go/#quoted-name">Imports and <code>__all__</code></a>
+          <a href="the-empty-class/#who-has-it">Method resolution order</a>
+          <a href="functions-that-write-functions/#save-the-function">Decorators and closures</a>
+          <a href="inside-the-square-brackets/#substitute">Generics and type variables</a>
+          <a href="seven-definitions/#seven">Overloads</a>
+          <a href="what-your-editor-knows/#cast"><code>TypedDict</code> and <code>cast</code></a>
+          <a href="beyond-dictionaries/#banana">Pydantic validation</a>
+          <a href="the-machinery-of-with/#same-client">Context managers</a>
+          <a href="underscores/#a-longer-name">Name mangling</a>
           <a href="one-error-zero-failures/#default-factory">Dataclasses and <code>default_factory</code></a>
-          <a href="one-error-zero-failures/#handoff">Computed values with <code>@property</code></a>
           <a href="one-error-zero-failures/#trace">Object identity and assignment</a>
+          <a href="syntax-guide/">Python syntax field guide</a>
         </div>
         <div>
           <h3>Architecture</h3>
-          <a href="one-error-zero-failures/#queue">Queues and backpressure</a>
-          <a href="one-error-zero-failures/#with">Factory methods</a>
+          <a href="a-client-is-born/#who-closes">Resource ownership</a>
+          <a href="the-missing-collection/#two-handles">Collection handles</a>
+          <a href="why-not-the-constructor/#one-host">Connection factories</a>
+          <a href="a-natural-api/#next-dot">Fluent interfaces</a>
+          <a href="whose-job-is-it-to-check/#skip-what">Validation boundaries</a>
+          <a href="two-clients/#awaitable">Synchronous and async calls</a>
+          <a href="speaking-two-languages/#six-bytes">Protocol Buffers</a>
+          <a href="when-requests-fail/#count-attempts">Retries and timeouts</a>
+          <a href="producer-and-consumer/#waiting-for-room">Queues and backpressure</a>
+          <a href="batch-size/#a-slow-vectorizer">Dynamic batching</a>
           <a href="one-error-zero-failures/#shared-state">Locks and shared state</a>
-          <a href="one-error-zero-failures/#server-error">Errors as data</a>
+          <a href="patterns/">Pattern catalogue</a>
         </div>
         <div>
-          <h3>Testing</h3>
-          <a href="one-error-zero-failures/#four-spaces">Reading assertions</a>
-          <a href="one-error-zero-failures/#indentation">Reproducing a failure</a>
-          <a href="one-error-zero-failures/#review">Testing across imports</a>
-          <a href="one-error-zero-failures/#review-the-diff">Regression tests</a>
+          <h3>Testing and maintenance</h3>
+          <a href="one-query/#play-the-server">Simulating a gRPC reply</a>
+          <a href="reading-unfamiliar-code/#the-fork">Tracing an argument</a>
+          <a href="why-is-my-import-slow/#price-a-reply">Latency and throughput</a>
+          <a href="build-a-batcher/#a-broken-file">Interrupted imports</a>
+          <a href="one-error-zero-failures/#review-the-diff">Testing a proposed change</a>
+          <a href="stopping/#closed-pool">Shutdown failures</a>
+          <a href="what-are-we-testing/#scripted-reply">Mocks and integration tests</a>
+          <a href="disappearing-properties/#red-for-a-reason">Regression tests</a>
+          <a href="yesterdays-api/#warning">Deprecation warnings</a>
+          <a href="one-client-many-servers/#branch">Version checks</a>
+          <a href="from-issue-to-release/#the-wheel">Packaging a wheel</a>
+          <a href="maintainers-cookbook/">Maintainer's cookbook</a>
         </div>
       </div>
     </div>
@@ -219,10 +243,16 @@
         <p>Start with a task and work through a real example from the client.</p>
       </div>
       <div class="tasks">
-        <a href="one-error-zero-failures/#four-spaces">Investigate a bug<small>Reproduce an empty import report by moving one line of Python.</small></a>
-        <a href="one-error-zero-failures/#with">Read unfamiliar code<small>Follow a factory's return value to the class that handles fixed-size batching.</small></a>
-        <a href="one-error-zero-failures/#review-the-diff">Review a change<small>Would you replace a fresh list with a call to <code>clear()</code>?</small></a>
+        <a href="client-map/">Find your way around<small>Pick a symptom and follow the illustrated map to a useful breakpoint.</small></a>
+        <a href="where-does-this-line-go/#same-function">Find the implementation<small>Ask Python which file your program actually imported.</small></a>
+        <a href="functions-that-write-functions/#the-third-argument">Check a decorator<small>Why didn't the class acquire a wrapper? Read the default argument.</small></a>
+        <a href="when-requests-fail/#lost-reply">Investigate a timeout<small>Reproduce the same exception with and without a successful write.</small></a>
+        <a href="why-is-my-import-slow/#same-method">Design a benchmark<small>Change the batch size without also changing the transport.</small></a>
         <a href="one-error-zero-failures/#report">Report a failed import<small>Decide when to check the error count and when to read the list.</small></a>
+        <a href="disappearing-properties/#read-both-versions">Reproduce a regression<small>Run two revisions of a property selector on the same tuple.</small></a>
+        <a href="yesterdays-api/#three-fixes">Retire an argument<small>Compare three fixes for a tenant setting with two names.</small></a>
+        <a href="would-you-approve/">Review a pull request<small>Decide whether a changed exception is a fix or a broken promise.</small></a>
+        <a href="from-issue-to-release/#the-tag">Find the release<small>Check whether a tagged version contains a fix missing from its changelog.</small></a>
       </div>
     </div>
   </main>
