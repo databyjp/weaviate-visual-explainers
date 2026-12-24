@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>A parcel tied with green twine, with a shipping tag and a checked airmail stamp</title>
+  <defs>
+    <pattern id="ground" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(66)">
+      <path d="M0 0v4" stroke-width="1.4"/>
+    </pattern>
+    <pattern id="shade" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(31)">
+      <path d="M0 0v5" stroke-width="1.65"/>
+    </pattern>
+    <pattern id="grain" width="5.5" height="5.5" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".95" fill="#162f2c" stroke="none"/>
+    </pattern>
+    <pattern id="airmail" width="32" height="8" patternUnits="userSpaceOnUse">
+      <path d="M1 8 7 0h10l-6 8Z" fill="#d84525" stroke="none"/>
+      <path d="M17 8 23 0h9l-6 8Z" fill="#286659" stroke="none"/>
+    </pattern>
+    <path id="bands" d="M355 90 209 181v162M143 102l278 67v162"/>
+    <path id="bow" d="M277 130C262 76 202 18 165 55c-40 41 43 65 112 75Zm8-2C304 57 356-3 387 33c38 44-62 75-102 95Z"/>
+    <path id="tails" d="M282 133c-71-1-100 37-157 2m159-1c46-4 67-31 109-13q23 10 49 0"/>
+    <g id="twine"><use href="#bow"/><use href="#tails"/></g>
+    <path id="cord" d="M280 131C235 144 178 153 151 166q-12 9-23 52m140-89q-50 7-124 35-16 6-16 54"/>
+    <path id="tag" d="M-20-19 1-40h119v80H1l-21-21Z"/>
+    <path id="waves" d="M0 0c18 8 34-11 55-1"/>
+  </defs>
+  <path d="M16 324 184 219l334 71-181 112Z" fill="url(#ground)" stroke="none" opacity=".65"/>
+  <path d="m70 311 278 67 146-91-111 85-41 14Z" fill="#183d38" stroke="none" opacity=".65"/>
+
+  <path d="M70 147 216 56l278 67-146 91Z" fill="#f9dfaa"/>
+  <path d="M70 147 216 56l47 11-143 92Zm231 55 139-92 54 13-146 91Z" fill="url(#grain)" stroke="none" opacity=".36"/>
+  <path d="M79 147 217 61l268 64M88 150l259 60 129-80" stroke="#fff5d5" stroke-width="2"/>
+  <path d="M94 133 225 60m22 132 17-9m-8 12 39-25m44 38 37-27m68-67 33 10-27 13M104 143l11-7m260 24 10-7m-37 25 14-9" stroke-width="1.3" opacity=".7"/>
+
+  <g transform="matrix(1 -.623 0 1 348 214)">
+    <path d="M0 0h146v164H0Z" fill="#d19f5b"/>
+    <path d="M0 0h146v164H0Z" fill="url(#shade)" stroke="none" opacity=".82"/>
+    <path d="M0 0h146L91 92H51Z" fill="#e6bd7b"/>
+    <path d="M0 0h146L91 92H51Z" fill="url(#grain)" opacity=".58" stroke="none"/>
+    <path d="M0 164 51 73h44l51 91Z" fill="#e1b06a"/>
+    <path d="M0 164 51 73h44l51 91Z" fill="url(#shade)" stroke="none" opacity=".5"/>
+    <path d="M4 159 54 77h38l45 80M9 5h128" stroke="#ffe5aa" stroke-width="2"/>
+    <path d="M4 21 40 88m102-71-35 68M5 151l25-49m110 52-13-27m-6-9-15-27M19 158h104" stroke-width="1.4"/>
+    <path d="M40 65h66l-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4H40l3-4-3-4 3-4-3-4 3-4-3-4 3-4Z" fill="#f8dea2" stroke-width="1.6"/>
+    <path d="M46 73h55m-54 5h51M47 91h53" stroke-width="1.1"/>
+  </g>
+  <g transform="matrix(1 .241 0 1 70 147)">
+    <path d="M0 0h278v164H0Z" fill="#ecc584"/>
+    <path d="M1 118q104 32 276 18v27H1Z" fill="url(#grain)" stroke="none" opacity=".58"/>
+    <path d="M5 5h268M4 9v142" stroke="#fff0c7" stroke-width="2.3"/>
+    <path d="M3 160h270l-10-9m12 8-2-48m-3 24-2 13m-257 8 18-2m-23-3 8-11m-2-131 21 3M8 21V10l10 7m198 136 33 1m-144-2h35m13 0h13" stroke-width="1.5"/>
+    <path d="M5 157 1 121l21 39Zm243 6 29-14v14Z" fill="url(#shade)" stroke="none"/>
+    <g transform="translate(194 16)">
+      <rect x="-1" y="3" width="74" height="80" fill="#9f713e" stroke="none"/>
+      <rect width="72" height="79" fill="#fff7da" stroke="#fff7da" stroke-width="5" stroke-dasharray="1 7"/>
+      <path d="M5 5h62v69H5Z" fill="#205f54" stroke-width="1.8"/>
+      <path d="M9 9h54v61H9Z" stroke="#a0cbb0" stroke-width="1.4"/>
+      <circle cx="36" cy="37" r="21" fill="#e7b862" stroke-width="1.5"/>
+      <path d="M11 49h22M10 54h32m-21 5h35m-8-36h14M13 26h12m21 23h15" stroke="#fff3ca" stroke-width="1.4"/>
+      <g transform="translate(36 37) rotate(-39)">
+        <path d="M-24-2v-8h4l5 6 11-1-7-17h6L7-5h10q10 0 11 5-1 5-11 5H7L-5 22h-6l7-17-11-1-5 6h-4Z" fill="#fff8dc" stroke-width="2"/>
+        <path d="M-11 0h27" stroke-width="1.2"/>
+      </g>
+      <path d="M15 65h42" stroke="#f3cf87" stroke-width="3" stroke-dasharray="1 5"/>
+    </g>
+    <g stroke="#bb3c22" transform="translate(196 98) rotate(-9)">
+      <circle r="28" stroke-width="3.5"/>
+      <circle r="22" stroke-width="1.8"/>
+      <path d="m-12 0 8 9L13-10" stroke-width="6"/>
+      <use href="#waves" x="21" y="-3"/><use href="#waves" x="21" y="5"/><use href="#waves" x="21" y="13"/>
+    </g>
+  </g>
+
+  <use href="#bands" transform="translate(-4 3)" stroke="#8c643e" stroke-width="13" opacity=".7"/>
+  <use href="#bands" stroke-width="13"/>
+  <use href="#bands" stroke="#367865" stroke-width="8.5"/>
+  <use href="#bands" stroke="#9ec5a6" stroke-width="5" stroke-dasharray="1.5 7"/>
+  <path d="M143 100 415 166m-63-77-143 89m-3 10v144m212-157v152" stroke="#bfe0b9" stroke-width="1.6"/>
+  <path d="M277 142C208 100 151 94 144 115c-7 22 92 33 133 27Zm5 3c79-74 161-43 115-20q-39 20-115 20Z" stroke="url(#shade)" stroke-width="15" opacity=".75"/>
+  <use href="#tails" transform="translate(-3 5)" stroke="#825e38" stroke-width="12" opacity=".6"/>
+  <use href="#bow" stroke-width="16"/><use href="#tails" stroke-width="15"/>
+  <use href="#twine" stroke="#327363" stroke-width="10.5"/>
+  <use href="#twine" stroke="#9ec5a6" stroke-width="6.5" stroke-dasharray="2 8"/>
+  <use href="#bow" transform="translate(-1 -3)" stroke="#d0e4bc" stroke-width="1.9" stroke-dasharray="57 12 15 23"/>
+  <path d="m122 131-6-5m5 9-8-2m332-12 10-1m-11-2 8-4" stroke-width="2"/>
+  <g transform="translate(128 218) rotate(25)">
+    <use href="#tag" x="-3" y="7" fill="url(#shade)" stroke="none"/>
+    <use href="#tag" fill="#fff8de"/>
+    <path d="M2-37h115v8H2Zm0 66h115v8H2Z" fill="url(#airmail)" stroke="none"/>
+    <path d="M17-25v50m95-49v48" stroke-width="1.5"/>
+    <circle r="11" fill="#e0ac56" stroke-width="2"/><circle r="5" fill="#183d38" stroke-width="1.6"/>
+    <g stroke="#1c4f46">
+      <path d="M26-15h29m7 0h16" stroke-width="5"/>
+      <path d="M26-3h65M26 7h42m6 0h24M26 17h31" stroke-width="2.8"/>
+    </g>
+  </g>
+  <use href="#cord" stroke-width="5.2"/>
+  <use href="#cord" stroke="#f08c50" stroke-width="2.5"/>
+  <g transform="translate(281 131) rotate(-19)">
+    <rect x="-19" y="-13" width="38" height="26" rx="10" fill="#1c5449"/>
+    <path d="M-9-12Q6-20 13-10L7 13Q-8 18-14 7Z" fill="#6ba58e"/>
+    <path d="M-9 10-3-14M-2 13 5-13M5 10l5-18" stroke-width="1.8"/>
+    <path d="M-8-8Q0-13 9-9" stroke="#d4e7bd" stroke-width="2.4"/>
+  </g>
+
+  <path d="M29 176l25 6m-40 9 39 10m-23 12 15 4m438-128 21-20m-6 37 35-11m-24 30 20 2" stroke="#c44326" stroke-width="3.6"/>
+</svg>
