@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What exactly are we testing? | After the Quickstart</title>
+  <meta name="description" content="Two objects went in. One deletion succeeded. How many objects are left? Before you answer, take a look at the test.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 23</span> Maintenance</div>
+        <h1>What exactly are <em>we testing?</em></h1>
+        <p>Two objects went in. One deletion succeeded. How many objects are left? Before you answer, take a look at the test.</p>
+        <div class="meta"><a href="../#part-5">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="An analog meter tests a circuit with a break between the probes">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#one-success" aria-current="location">One success</a></li>
+          <li><a href="#outgoing-filter">The outgoing filter</a></li>
+          <li><a href="#scripted-reply">A scripted reply</a></li>
+          <li><a href="#missing-limit">Two kinds of zero</a></li>
+          <li><a href="#surviving-object">Who survived?</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="one-success">
+          <h2>One success</h2>
+          <p>Suppose you're reviewing a change to <code>delete_many()</code>. The author has run a test that inserts two objects, asks Weaviate to delete the first one by ID, and checks the reply. Here's the middle of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch_delete.py#L88-L108">the actual test</a>, with the call spread over three lines:</p>
+          <pre><code>ret = collection.data.delete_many(
+    where=Filter.by_id().equal(uuid1), dry_run=dry_run
+)
+
+<b>assert</b> ret.failed == 0
+<b>assert</b> ret.matches == 1
+<b>assert</b> ret.successful == 1
+<b>assert</b> ret.objects <b>is</b> None</code></pre>
+          <p>Now look at the line <em>above</em> the test function:</p>
+          <pre><code><b>@pytest.mark.parametrize</b>(<s>"dry_run"</s>, [True, False])</code></pre>
+          <p>Pytest runs the test twice. In one run the caller wants a preview. In the other, the caller wants to delete an object. All four assertions are identical. In fact, if we accidentally made every deletion a real one, we'd expect all four to keep passing.</p>
+          <p>That's a nasty bug to miss. And the usual advice to test against a real database wouldn't save us here. This test <em>already does</em>. We need to read a little further to see what protects the preview.</p>
+          <p>Let's take the operation apart first. We'll look at three places the SDK's tests stop to inspect it: a filter on its way out, a reply on its way back, and the collection after the call. Only the small Python experiments here need running. Leave your database alone.</p>
+        </section>
+
+        <section id="outgoing-filter">
+          <h2>The outgoing filter</h2>
+          <p>We can get a useful answer about a delete without even creating a client. Instead of filtering by ID, try matching a text property, as the SDK's mock test does. With this edition's client installed, run:</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> Filter
+<b>from</b> weaviate.collections.filters <b>import</b> _FilterToGRPC
+
+where = Filter.by_property(<s>"name"</s>).equal(<s>"x"</s>)
+msg = _FilterToGRPC.convert(where)
+print(msg.value_text)  # x
+<b>assert</b> msg.value_text == <s>"x"</s></code></pre>
+          <p>We've stopped at a real protocol buffer message, the Python representation of the filter that will travel over gRPC. How do we know this experiment tells us anything about deletes? Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L643-L651"><code>where</code> into <code>batch_delete</code></a>. It arrives under the name <code>filters</code>. Here's the relevant part of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch_delete.py#L66-L78">request constructor</a>, condensed:</p>
+          <pre><code>request = batch_delete_pb2.BatchDeleteRequest(
+    collection=name,
+    dry_run=dry_run,
+    filters=_FilterToGRPC.convert(filters),
+    # other fields omitted
+)</code></pre>
+          <div class="pair">
+            <div>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_filter.py#L246-L250">unit test for string values</a> exercises that same conversion with a property called <code>"test"</code>. Pytest supplies <code>"test"</code> and <code>""</code> in separate runs. The assertion reads:</p>
+              <pre><code><b>assert</b> _FilterToGRPC.convert(filter_).value_text == value</code></pre>
+            </div>
+            <aside><h3>What's the unit?</h3>Several real Python objects cooperate here. The test treats building and converting a filter as one operation. It doesn't need to replace each class with a mock to qualify as a unit test.</aside>
+          </div>
+          <p>Try a small act of sabotage. Keep expecting <code>"x"</code> but change the input to <code>"y"</code>. Our message now says <code>"y"</code>, so the check fails. Good. Now suppose the converter is perfect, but someone forgets to include <code>filters</code> in the delete request. Nothing in this test would notice. Would the test that actually sends the request fare any better?</p>
+        </section>
+
+        <section id="scripted-reply">
+          <h2>A scripted reply</h2>
+          <p>Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_batch_delete.py#L45-L83"><code>test_delete_many_limit_sync</code></a>. It calls <code>weaviate.connect_to_local()</code> and uses a collection called <code>"Test"</code>. The first case expects six matches, five successes and no failures. Where are the six inserts?</p>
+          <p>There aren't any. To see what's waiting at the other end of that connection, start with the function parameters. Here's a shortened signature:</p>
+          <pre><code><b>def</b> test_delete_many_limit_sync(
+    weaviate_mock, start_grpc_server,
+    matches, successful, limit, verbose,
+):</code></pre>
+          <p>The last four names come from rows of data above the function, just like <code>dry_run</code>. The first two name <strong>fixtures</strong>. Pytest looks up functions with those names, runs the setup and supplies the resulting values to our test. Look in <code>conftest.py</code> beside the test file for fixtures shared by tests in that directory.</p>
+          <div class="pair">
+            <div>
+              <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L50-L63"><code>weaviate_mock</code></a> asks for another fixture, <code>ready_mock</code>, and adds HTTP responses for paths including <code>/v1/meta</code>. You won't find a call to <code>weaviate_mock</code> in the test body. By the time the client asks for server metadata, the fixture has already arranged an answer.</p>
+              <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/conftest.py#L110-L132"><code>start_grpc_server</code></a> starts a real gRPC server. Here's its lifecycle, with setup omitted:</p>
+              <pre><code>server.start()
+<b>yield</b> server
+server.stop(0)</code></pre>
+            </div>
+            <aside><h3>Why yield?</h3>Python pauses the fixture at <code>yield</code>. Pytest gives the test the server, then resumes the fixture for cleanup, even if an assertion failed. A plain <code>return</code> would leave no way back to that last line.</aside>
+          </div>
+          <p>The test registers a service on that server. Here is <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_batch_delete.py#L14-L42">its entire delete handler</a>, minus the annotations:</p>
+          <pre><code><b>def</b> BatchDelete(self, request, context):
+    <b>return</b> self._reply</code></pre>
+          <p>There's our answer. Change the filter from <code>"x"</code> to <code>"y"</code>, and as long as the request still reaches this handler, back come the same six matches. The handler never reads <code>request</code>. We could make it check the filter. That would tell us which filter arrived, but we'd still be supplying the count ourselves.</p>
+        </section>
+
+        <section id="missing-limit">
+          <h2>Two kinds of zero</h2>
+          <p>Now try going the other way. What if the client reads a reply incorrectly? In that first case, the reply includes a deletion cap of five. The sixth match isn't a failed deletion. It's evidence that one call wasn't enough. The client exposes that cap as <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L347-L366"><code>DeleteManyReturn.limit</code></a>. When the server doesn't report a limit, the client should give us <code>None</code>. Would this do?</p>
+          <pre><code>limit = res.limit <b>or</b> None</code></pre>
+          <p>Take the mock test's three distinct limit inputs and build just that part of each reply. No connection needed. Use these two lines once, then try the panels below:</p>
+          <pre><code><b>from</b> weaviate.proto.v1 <b>import</b> batch_delete_pb2
+Reply = batch_delete_pb2.BatchDeleteReply</code></pre>
+          <figure class="lab">
+            <details open><summary>Send 5</summary><pre><code>res = Reply(limit=5)
+print(res.limit, res.HasField(<s>"limit"</s>))  # 5 True
+print(res.limit <b>or</b> None)                 # 5</code></pre><p>Five is truthy. Python returns the left operand of <code>or</code> without looking at the right one. So far the shortcut works.</p></details>
+            <details><summary>Omit the field</summary><pre><code>res = Reply()
+print(res.limit, res.HasField(<s>"limit"</s>))  # 0 False
+print(res.limit <b>or</b> None)                 # None</code></pre><p>Reading the absent integer gives us its default, zero. The shortcut gives the right answer, but only because zero is false in a Boolean expression.</p></details>
+            <details><summary>Send 0</summary><pre><code>res = Reply(limit=0)
+print(res.limit, res.HasField(<s>"limit"</s>))  # 0 True
+print(res.limit <b>or</b> None)                 # None</code></pre><p>The server supplied a value and we've thrown it away. <code>HasField</code> can still distinguish this message from the previous one. The integer alone can't.</p></details>
+            <figcaption>Offline replay with the SDK's generated reply class. The mock test supplies the other reply fields too. These are test inputs, not observations of a running server.</figcaption>
+          </figure>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch_delete.py#L37-L64">reply handler</a> asks about presence directly:</p>
+          <pre><code>limit = res.limit <b>if</b> res.HasField(<s>"limit"</s>) <b>else</b> None</code></pre>
+          <p>There's even a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/proto_test/test_proto.py#L45-L51">separate test</a> that checks the two <code>HasField</code> answers. Why keep it if the mock test checks <code>ret.limit</code>? The SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/__init__.py#L32-L45">selects generated code</a> according to the installed Python packages. One set of generated classes once lacked the field altogether. The <a href="https://github.com/weaviate/weaviate-python-client/commit/b61c60f8a0df7da0d1d5dc149f446f4214f2dbee">fix added that small test</a>. It can run under different dependency combinations without starting either test server.</p>
+          <p>Conversely, the generated class could pass both checks while the SDK used our faulty shortcut. That's where the mock earns its keep. It lets us feed the client both kinds of zero and check the result a caller gets, without finding a Weaviate installation that produces each reply on demand.</p>
+        </section>
+
+        <section id="surviving-object">
+          <h2>Who survived?</h2>
+          <p>What does a real Weaviate server actually send? The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch_delete.py#L157-L178">integration test for the return value</a> inserts one object, deletes it by name and checks for <code>None</code> before server version 1.39.7 and a positive limit from that version on. Notice that neither expectation would catch the lost zero.</p>
+          <p>Back to the preview. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/conftest.py#L151-L199">integration fixture</a> yields a function, <code>_factory</code>. That's why the test can call <code>collection_factory(...)</code>. Each call creates a collection in Weaviate and records its name for cleanup. Use a disposable test server for this suite: the factory deletes the generated name before creation and again during teardown.</p>
+          <p>Now we have something our scripted service lacked: two stored objects we can look up independently of the delete reply. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch_delete.py#L101-L108">rest of the test</a> checks the collection length and fetches by ID. Here's the same decision with a local name for the lookup:</p>
+          <pre><code>fetch = collection.query.fetch_object_by_id
+<b>if</b> dry_run:
+    <b>assert</b> len(collection) == 2
+    <b>assert</b> fetch(uuid=uuid1) <b>is not</b> None
+<b>else</b>:
+    <b>assert</b> len(collection) == 1
+    <b>assert</b> fetch(uuid=uuid1) <b>is</b> None
+
+<b>assert</b> fetch(uuid=uuid2) <b>is not</b> None</code></pre>
+          <p>Now <code>successful == 1</code> makes sense in both runs. In a preview it's the number that <em>would</em> be deleted. In a real deletion it's the number that were.</p>
+          <p>One last review decision. A contributor wants to save a round trip by deleting that final assertion. The test already counts the objects and checks the target. Would you agree?</p>
+          <details>
+            <summary>Read the review</summary>
+            <p>I'd keep it. If we assume the only possible change is the removal of one of those two objects, the arithmetic works. But we're testing a delete, and the promise we care about is that the other object remains retrievable under its original ID. A count can't tell us that. Even a broken lookup that always returned <code>None</code> would look correct for the deleted object in the real-delete run. The second lookup checks a known survivor in that same run.</p>
+            <p>If the proposed change were confined to converting a Python filter into a message, I'd start with the small offline test instead. We can inspect exactly what the client intends to send. Sometimes the bug is already visible there, before a server gets a vote.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../stopping/"><span>← Interlude IV</span>The surprisingly difficult business of stopping</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
