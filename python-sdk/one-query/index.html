@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One query, there and back again | After the Quickstart</title>
+  <meta name="description" content="Ask for one article. Give the client two. How many make it back to Python?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 4</span> Finding your way</div>
+        <h1 class="compact">One query, <em>there and back again</em></h1>
+        <p>Ask for one article. Give the client two. How many make it back to Python?</p>
+        <div class="meta"><a href="../#part-1">Table of contents</a><span>9 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Two pneumatic capsules race around a bend, carrying one sealed request out and a stack of records back.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#who-counts" aria-current="location">Who stops at one?</a></li>
+          <li><a href="#find-the-method">Find the method</a></li>
+          <li><a href="#build-the-message">Build the message</a></li>
+          <li><a href="#call-search">Call Search</a></li>
+          <li><a href="#play-the-server">Play the server</a></li>
+          <li><a href="#back-to-python">Back to Python</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="who-counts">
+          <h2>Who stops at one?</h2>
+          <p>Here's a small puzzle from the client's integration tests. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L631-L640"><code>test_fetch_objects_limit</code></a>, the test inserts five objects, each with a text property called <code>Name</code>. It runs once with a limit of one and once with a limit of five. Here's the assertion, split over two lines:</p>
+          <pre><code>result = collection.query.fetch_objects(limit=limit)
+<b>assert</b> len(result.objects) == limit</code></pre>
+          <p>Suppose the first run gives us one object. Did Weaviate send one, or did the Python client receive all five and keep the first? If each object contained the full text of an article, that distinction would matter a great deal to someone trying to display a single headline.</p>
+          <p>Let's give our own query two instructions we can follow through the code. With a connected synchronous client and an <code>Article</code> collection containing a text property called <code>title</code>, we'd write:</p>
+          <pre><code>articles = client.collections.use(<s>"Article"</s>)
+result = articles.query.fetch_objects(
+    limit=1, return_properties=[<s>"title"</s>]
+)
+<b>for</b> obj <b>in</b> result.objects:
+    print(obj.properties[<s>"title"</s>])</code></pre>
+          <p>We want to see the number <code>1</code> and the word <code>title</code> just before the request leaves Python. Even if we find both, the client could still trim the reply as a precaution. To settle that question we'll need a rather uncooperative server. We'll play the part ourselves, offline.</p>
+        </section>
+
+        <section id="find-the-method">
+          <h2>Find the method</h2>
+          <p>Start with the object immediately to the left of <code>.fetch_objects</code>. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L139"><code>collection/sync.py</code></a>, the collection constructor assigns a <code>_QueryCollection</code> to <code>self.query</code>. Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/query.py#L53-L66"><code>collections/query.py</code></a> and the entire body of that class is <code>pass</code>.</p>
+          <p>We could start opening the files for every class named above that <code>pass</code>. There's a quicker way to get our bearings. Ask Python which function it found. For this and the rest of the experiments, start a fresh interpreter with the SDK installed. We won't call <code>connect()</code>.</p>
+          <pre><code><b>from</b> weaviate <b>import</b> WeaviateClient
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+
+params = ConnectionParams.from_url(
+    <s>"http://localhost:8080"</s>, grpc_port=50051
+)
+client = WeaviateClient(connection_params=params)
+articles = client.collections.use(<s>"Article"</s>)
+fetch = articles.query.fetch_objects
+print(fetch.__func__.__qualname__)
+print(fetch.__func__.__code__.co_firstlineno)</code></pre>
+          <div class="pair">
+            <div>
+              <pre><code>_FetchObjectsQueryExecutor.fetch_objects
+134</code></pre>
+              <p>Leaving off the parentheses gives us the method itself. It's already attached to <code>articles.query</code>. Its <code>__func__</code> is the underlying function. We can ask for its name and the first line of its code, or use <code>co_filename</code> to find the file on disk.</p>
+            </div>
+            <aside><h3>Check the name</h3>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16">synchronous query class</a> has a decorator. A wrapper can copy a function's name. In this revision, <code>fetch.__func__</code> really <em>is</em> the function on <code>_FetchObjectsQueryExecutor</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L150-L158">decorator's loop</a> skips it.</aside>
+          </div>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L134-L170"><code>queries/fetch_objects/query/executor.py</code></a>, go straight to line 134. Several earlier definitions end in <code>...</code>. This one has instructions Python can run. Read the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L172-L203">bottom of the method</a> first. Here's a condensed view:</p>
+          <pre><code><b>def</b> resp(res):
+    ...
+
+request = self._query.get(
+    limit=limit,
+    ...
+)
+<b>return</b> executor.execute(
+    response_callback=resp,
+    method=self._connection.grpc_search,
+    request=request,
+)</code></pre>
+          <p>That little function <code>resp</code> at the top is the last part we'll need. Defining it doesn't run its body. Leave a bookmark there and follow <code>request</code>.</p>
+        </section>
+
+        <section id="build-the-message">
+          <h2>Build the message</h2>
+          <div class="pair">
+            <div>
+              <p>Look closely at the two spellings of <code>query</code>. We called a method on <code>articles.query</code>. Inside that method, <code>self._query</code> has an extra underscore. It's a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L80-L97">property in <code>queries/base_executor.py</code></a>. Reading it constructs a <code>_QueryGRPC</code> with the collection name and the connection's idea of the server version.</p>
+              <p>Despite its name, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L120-L158"><code>_QueryGRPC.get</code></a> doesn't fetch anything. It calls <code>__create_request</code>. Look for the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L522-L543"><code>SearchRequest</code> constructor</a> in <code>collections/grpc/query.py</code>. Here are three of its arguments:</p>
+            </div>
+            <aside><h3>Why build it now?</h3>We just made a handle before connecting. An <a href="https://github.com/weaviate/weaviate-python-client/commit/bfcbab063822e14fb7c936a5ef49c506ad578760">earlier implementation</a> kept a builder made at that point, with version <code>0.0.0</code>. Even after connecting, it could reject a search option the server supported. Reading the version when building the request avoids that stale value.</aside>
+          </div>
+          <pre><code>collection=self._name,
+limit=limit,
+properties=self._translate_properties_from_python_to_grpc(
+    return_properties_parsed, return_references_parsed
+),</code></pre>
+          <p>There's the one. The title takes a longer route. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L581-L602">first parser</a> passes our list through. The builder <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L724-L742">turns it into a set and puts the strings in <code>non_ref_properties</code></a>. A text field belongs there because its value lives on the article itself, rather than referring to another object.</p>
+          <p>The result is a <strong>Protocol Buffers message</strong>, a Python object with fields defined by a schema shared with the server. Here are the relevant fields of our actual request in protobuf's text format:</p>
+          <pre><code>collection: <s>"Article"</s>
+properties {
+  non_ref_properties: <s>"title"</s>
+}
+metadata {
+  uuid: true
+}
+limit: 1</code></pre>
+          <p>Notice the UUID. Asking for just the title narrows the article properties. The SDK still <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L125-L137">asks for the object's identity</a> separately. And so far all we've done is fill in fields. Where does this message actually go?</p>
+        </section>
+
+        <section id="call-search">
+          <h2>Call Search</h2>
+          <p>Go back to <code>executor.execute</code>. The argument <code>method=self._connection.grpc_search</code> has no parentheses either. We're handing over a method to call, along with the request to give it. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99"><code>connect/executor.py</code></a>, the two lines to follow on a successful synchronous call are:</p>
+          <pre><code>call = method(*args, **kwargs)
+...
+resp_call = response_callback(call)</code></pre>
+          <p>The double star unpacks a dictionary into named arguments. Here, <code>kwargs</code> holds <code>{"request": request}</code>. Substitute the two functions we passed in and the order becomes much easier to see:</p>
+          <pre><code>reply = self._connection.grpc_search(request=request)
+<b>return</b> resp(reply)</code></pre>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1034-L1052"><code>connect/v4.py</code></a>, <code>ConnectionSync.grpc_search</code> gives <code>self.grpc_stub.Search</code>, our request, headers and a timeout to a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/retry.py#L41-L61">retry helper</a>. On the first attempt that helper simply calls the function it was given. So the remote operation is called <code>Search</code>, even though we're fetching objects without a search term.</p>
+          <p>The <strong>stub</strong> is the Python end of the remote service. The SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/__init__.py#L32-L47">selects generated code</a> to suit the installed versions of protobuf and gRPC. Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/v6300/v1/weaviate_pb2_grpc.py#L32-L45">the stub constructor in the version used here</a>. It connects <code>Search</code> to <code>/weaviate.v1.Weaviate/Search</code>. The gRPC channel gets functions for turning a <code>SearchRequest</code> into bytes and the reply bytes into a <code>SearchReply</code>. That's why you won't find a call to <code>json.dumps</code> in our query method.</p>
+          <p>On success, <code>grpc_search</code> returns that reply. If the call raises instead, execution never reaches <code>response_callback(call)</code>. A failed request and a successful reply containing zero articles take different paths.</p>
+        </section>
+
+        <section id="play-the-server">
+          <h2>Play the server</h2>
+          <p>We can now choose exactly where to intervene. Replacing <code>fetch_objects</code> would cut out the very code we want to investigate. Let's substitute a stub instead. First make a real protobuf reply with one invented article. Continue in the disconnected interpreter from above.</p>
+          <pre><code><b>from</b> unittest.mock <b>import</b> patch
+<b>from</b> weaviate.proto.v1 <b>import</b> search_get_pb2 <b>as</b> pb
+
+reply = pb.SearchReply()
+
+<b>def</b> add_title(title):
+    row = reply.results.add()
+    n = len(reply.results)
+    row.metadata.id_as_bytes = n.to_bytes(16, <s>"big"</s>)
+    row.properties.target_collection = <s>"Article"</s>
+    fields = row.properties.non_ref_props.fields
+    fields[<s>"title"</s>].text_value = title
+
+add_title(<s>"Night trains"</s>)</code></pre>
+          <p>Each call appends a result and gives it a distinct 16-byte ID. The title goes in a field that says what kind of value it contains. Now put a small stand-in where the connection normally looks up its stub:</p>
+          <pre><code><b>class</b> Replay:
+    <b>def</b> Search(self, request, **kwargs):
+        print(request.collection, request.limit)
+        print(list(request.properties.non_ref_properties))
+        <b>return</b> reply
+
+connection = type(client._connection)
+
+<b>def</b> run():
+    <b>with</b> patch.object(connection, <s>"grpc_stub"</s>, Replay()):
+        result = articles.query.fetch_objects(
+            limit=1, return_properties=[<s>"title"</s>]
+        )
+    print([obj.properties <b>for</b> obj <b>in</b> result.objects])</code></pre>
+          <p>Use a scratch interpreter because the patch affects every connection of that class inside the block. It temporarily replaces the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L384-L388">property that normally checks whether we're connected</a>. We exercise the SDK through <code>grpc_search</code>, but no bytes leave Python. Our <code>Search</code> prints the request fields and deliberately ignores them when choosing what to send back.</p>
+          <p>Predict the last line of output if we add a second title without changing the limit.</p>
+          <figure class="lab">
+            <details open><summary>One result</summary>
+              <pre><code>run()
+
+Article 1
+['title']
+[{'title': 'Night trains'}]</code></pre>
+              <p>One requested, one supplied, one returned. Both our theories still fit.</p>
+            </details>
+            <details><summary>Two results</summary>
+              <pre><code>add_title(<s>"Day trains"</s>)
+run()
+
+Article 1
+['title']
+[{'title': 'Night trains'}, {'title': 'Day trains'}]</code></pre>
+              <p>The outgoing limit is still one. Both titles reach the caller. If the SDK had sliced the results to <code>[:limit]</code>, we'd have lost the day train.</p>
+            </details>
+            <details><summary>No results</summary>
+              <pre><code>reply.Clear()
+run()
+
+Article 1
+['title']
+[]</code></pre>
+              <p>The same request, this time with a valid empty reply. There's no first object to index. Our original loop would print nothing.</p>
+            </details>
+            <figcaption>Offline replay. Each panel starts with the original one-article setup. Only the synthetic reply changes. The two-result case deliberately violates the requested limit.</figcaption>
+          </figure>
+          <p>We can close the disconnected client now with <code>client.close()</code>. The experiment tells us what the SDK does with a surprising reply. It says nothing about whether a real Weaviate server would send one.</p>
+        </section>
+
+        <section id="back-to-python">
+          <h2>Back to Python</h2>
+          <p>Time to open our bookmark. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L172-L187"><code>resp</code> function</a> can still see the arguments of <code>fetch_objects</code> because it was defined inside it. It uses the original property selection, among other options, to tell <code>_result_to_query_return</code> how to read the reply. Look at the loop in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484"><code>queries/base_executor.py</code></a>, reformatted here:</p>
+          <pre><code>objects=[
+    self.__result_to_query_object(
+        obj.properties, obj.metadata, options
+    )
+    <b>for</b> obj <b>in</b> res.results
+],</code></pre>
+          <p>One output object for every entry in <code>res.results</code>. There's no limit in that loop. For each article the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L339-L362">object constructor</a> gets its properties from <code>props.non_ref_props</code>. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L309-L316">dictionary comprehension</a> keeps the key <code>title</code> and passes its value to a decoder. Here's the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L269-L278">branch our title takes</a>:</p>
+          <pre><code><b>if</b> value.HasField(<s>"text_value"</s>):
+    <b>return</b> str(value.text_value)</code></pre>
+          <p>That's how <code>"Night trains"</code> gets into <code>obj.properties["title"]</code>. The list of objects goes into a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L299-L305"><code>QueryReturn</code></a>. That's the value we assigned to <code>result</code> in the opening example.</p>
+          <p>One last decision. Someone proposes replacing the opening integration test with our faster offline replay. For each limit, they'd supply a reply with exactly that many objects and keep the original length assertion. What mistake could now slip through?</p>
+          <details>
+            <summary>Try deleting one argument</summary>
+            <p>Suppose a change drops <code>limit=limit</code> from the call to <code>self._query.get</code>. Our stand-in would still return the right number of objects. We chose that number ourselves. The length assertion would pass even if the request never carried the limit.</p>
+            <p>For an offline test of the client's job, I'd check <code>request.limit</code> inside <code>Search</code> against the value the caller supplied. I'd keep the integration test for the question it answers: given five stored objects, how many does the caller actually get back from a real query?</p>
+          </details>
+          <p>We took a shortcut past a class whose entire body was <code>pass</code>. Now that we know which function Python found, we can go back and work out how it found it.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../the-missing-collection/"><span>← Chapter 3</span>The collection that doesn't exist</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
