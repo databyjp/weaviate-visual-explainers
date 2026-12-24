@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Python syntax field guide | After the Quickstart</title>
+  <meta name="description" content="Why does Python read the middle of a line first? Find the punctuation that stopped you and try the smallest example that makes it matter.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Appendix B</span> After the Quickstart</div>
+        <h1 class="compact">The Python syntax <em>field guide</em></h1>
+        <p>Why does Python read the middle of a line first? Find the punctuation that stopped you and try the smallest example that makes it matter.</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>6 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/mechanism.svg" width="240" height="160" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#keyword-only" aria-current="location">* in a signature</a></li>
+          <li><a href="#keyword-unpacking">** and {k: v for ...}</a></li>
+          <li><a href="#assignment-expression">:= and if ... else</a></li>
+          <li><a href="#cast">cast(list, value)</a></li>
+          <li><a href="#generator-expression">all(x for x in ...)</a></li>
+          <li><a href="#index-and-slice">[-1], [1:] and !r</a></li>
+          <li><a href="#lambda">lambda res: None</a></li>
+          <li><a href="#exception-chaining">raise ... from</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="keyword-only">
+          <h2>* in a signature</h2>
+          <p><strong>After a bare star, use names.</strong> You can try the calls in this guide with the book's SDK installed and no running server. Start with a setting for a single vector search:</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> VectorIndexParams
+
+VectorIndexParams.hnsw(ef=64)  # OK
+VectorIndexParams.hnsw(64)     # TypeError</code></pre>
+          <p>Both calls supply an integer. Only one gets far enough for the SDK to inspect it. Here's the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L309-L325">signature of <code>hnsw</code></a> without annotations:</p>
+          <pre><code><b>def</b> hnsw(*, ef=None, filter_strategy=None):</code></pre>
+          <p>The star takes up no argument slot. It tells Python that every parameter to its right is keyword-only. The defaults tell you something independent: you can omit either setting. Try <code>hnsw()</code>. It succeeds.</p>
+          <p>To tell a misplaced argument from a misspelled one, find the star, then look for the name. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L319-L331">constructor test</a> gets a <code>TypeError</code> for <code>hnsw(search_probe=1)</code> too. That call uses a keyword, but <code>search_probe</code> belongs to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L327-L337"><code>hfresh</code></a>. Removing the star would admit the positional call and still leave the wrong keyword broken.</p>
+        </section>
+
+        <section id="keyword-unpacking">
+          <h2>** and {k: v for ...}</h2>
+          <p><strong>Build the dictionary first, then read it as a call.</strong> The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L636-L644">metadata parser</a> accepts a sequence of names where it needs a set of switches. Here's its one-line conversion split in two:</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> MetadataQuery
+
+return_metadata = [<s>"distance"</s>, <s>"score"</s>, <s>"score"</s>]
+flags = {str(prop): True <b>for</b> prop <b>in</b> return_metadata}
+ret_md = MetadataQuery(**flags)</code></pre>
+          <p>The colon separates the key expression from the value expression. Run both for each <code>prop</code>. By the time the constructor sees anything, the two occurrences of <code>"score"</code> occupy one dictionary entry. The last line means <code>MetadataQuery(distance=True, score=True)</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L77-L87">other switches</a> keep their defaults.</p>
+          <div class="pair">
+            <div>
+              <p>What if you want to turn scoring off? Compare these two ways of combining the same inputs:</p>
+              <pre><code>MetadataQuery(**{**flags, <s>"score"</s>: False})
+MetadataQuery(**flags, score=False)</code></pre>
+              <p>In a dictionary, the later value wins. In a call, providing the same keyword twice raises <code>TypeError</code>. Decide whether a collision means an override or a mistake before choosing the shorter spelling.</p>
+            </div>
+            <aside><h3>In a definition</h3>The direction reverses. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L54-L67"><code>def __init__(self, **data)</code></a>, Python gathers keyword arguments into a dictionary. The call to <code>super</code> spreads them out again after a few edits.</aside>
+          </div>
+        </section>
+
+        <section id="assignment-expression">
+          <h2>:= and if ... else</h2>
+          <p><strong>Start at the condition.</strong> In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L64-L67">batch constructor</a>, the first use of <code>u</code> appears to come before its assignment. Here is the expression with line breaks added:</p>
+          <pre><code>data[<s>"uuid"</s>] = (
+    get_valid_uuid(u)
+    <b>if</b> (u := data.get(<s>"uuid"</s>)) <b>is not</b> None
+    <b>else</b> uuid_package.uuid4()
+)</code></pre>
+          <p>The middle line runs first. The assignment expression, nicknamed the walrus, gives the lookup result a name and yields that same result for the comparison. Only the selected branch runs. Here's the equivalent using statements:</p>
+          <pre><code>u = data.get(<s>"uuid"</s>)
+<b>if</b> u <b>is not</b> None:
+    data[<s>"uuid"</s>] = get_valid_uuid(u)
+<b>else</b>:
+    data[<s>"uuid"</s>] = uuid_package.uuid4()</code></pre>
+          <p>Keep the parentheses around the assignment when you want the lookup result. In <code>if u := data.get("uuid") is not None:</code>, the comparison binds more tightly and <code>u</code> gets a Boolean.</p>
+          <p>And keep the comparison. With <code>uuid=""</code>, the SDK attempts <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L274-L289">UUID validation</a> and raises <code>ValueError</code>. A shorter <code>if u:</code> would silently assign a new identity to an object whose supplied ID was invalid.</p>
+        </section>
+
+        <section id="cast">
+          <h2>cast(list, value)</h2>
+          <p><strong>Look for the operation that changes the value.</strong> It isn't <code>typing.cast</code>. Look at two adjacent arguments in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L69-L78"><code>BatchObject._to_internal</code></a>:</p>
+          <pre><code>vector=cast(list, self.vector),
+uuid=str(self.uuid),</code></pre>
+          <p>The second argument really does supply a string. The first asks a type checker to treat the vector as a list. Try this inspection of the internal object with one named vector:</p>
+          <pre><code><b>from</b> weaviate.collections.classes.batch <b>import</b> BatchObject
+
+obj = BatchObject(
+    collection=<s>"Article"</s>, index=0,
+    vector={<s>"title"</s>: [0.1, 0.2]},
+)
+row = obj._to_internal()
+<b>assert</b> row.vector <b>is</b> obj.vector
+<b>assert</b> isinstance(row.vector, dict)
+<b>assert</b> isinstance(row.uuid, str)</code></pre>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L54-L62">earlier vector conversion</a> handles each named vector separately. Replacing the cast with <code>list(self.vector)</code> here would give us <code>["title"]</code>. Iterating a dictionary yields its keys. We'd lose every coordinate while producing exactly the runtime type we thought we wanted.</p>
+        </section>
+
+        <section id="generator-expression">
+          <h2>all(x for x in ...)</h2>
+          <p><strong>Ask what one iteration produces.</strong> The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/tokenization/executor.py#L159-L180">tokenization code</a> checks that a stopword preset contains only strings. Try the element check on its own:</p>
+          <pre><code><b>def</b> strings(words):
+    <b>return</b> all(isinstance(w, str) <b>for</b> w <b>in</b> words)
+
+strings([<s>"hello"</s>, 123])  # False
+strings(<s>"hello"</s>)         # True
+strings([])              # True</code></pre>
+          <p>The generator expression supplies one Boolean at a time. <code>all</code> stops at the first false result. With a list comprehension inside <code>all</code>, Python would finish every check before looking at the first result. With no items, there's no false result, so <code>all</code> succeeds. Its counterpart <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/config/executor.py#L72-L83"><code>any</code></a> stops at the first true result and fails on empty input.</p>
+          <p>That middle example explains a seemingly redundant guard. Iterating <code>"hello"</code> gives five strings. The SDK checks the container before checking the elements. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_tokenize.py#L393-L423">malformed preset cases</a> distinguish a string in place of a list from a number inside a list. They need different corrections.</p>
+        </section>
+
+        <section id="index-and-slice">
+          <h2>[-1], [1:] and !r</h2>
+          <p><strong>An index picks one item. A slice takes a range.</strong> A <a href="https://github.com/weaviate/weaviate-python-client/commit/811d53e138d117ae882b4e4b8c43f59d0e2746f1">namespace fix</a> has a useful example of both. Take this input from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_collection_selectors.py#L14-L27">backup, restore and export test</a>. Here's the successful path through <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L432-L458">two helpers</a>, combined:</p>
+          <pre><code>parts = <s>"ns2:newsFeed"</s>.split(<s>":"</s>)
+name = parts[-1]
+parts[-1] = name[0].capitalize() + name[1:]
+<b>assert</b> <s>":"</s>.join(parts) == <s>"ns2:NewsFeed"</s></code></pre>
+          <p>Counting from the right picks the collection name whether or not there's a namespace. Starting the slice at index one keeps everything after the first character, including the capital F. Try <code>name.capitalize()</code> instead. You'll get <code>Newsfeed</code>.</p>
+          <p>For a selector ending in a colon, <code>parts[-1]</code> is an empty string. Slicing it would give another empty string, but indexing its first character would fail. The selector helper <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_collection_selectors.py#L53-L65">rejects empty parts</a> before capitalization. In its error message, <code>f"{selector!r}"</code> asks for <code>repr(selector)</code>. Even an entirely empty input leaves something visible: <code>''</code>.</p>
+        </section>
+
+        <section id="lambda">
+          <h2>lambda res: None</h2>
+          <p><strong>Supply the function, not its result.</strong> The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L179-L186">collection deletion helper</a> passes these two arguments to the executor:</p>
+          <pre><code>response_callback=<b>lambda</b> res: None,
+method=self._connection.delete,</code></pre>
+          <p>Neither line performs a deletion. The second retrieves a method bound to this connection, ready to call once the executor supplies the path and other arguments. The first creates a function on the spot. Give it a name and the colon becomes familiar:</p>
+          <pre><code><b>def</b> discard_response(res):
+    <b>return</b> None</code></pre>
+          <p>Why bother with a function if the result is always <code>None</code>? Find the parentheses in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L80-L99"><code>response_callback(call)</code></a>. The executor expects something it can call with the result of the method. Supplying <code>None</code> itself would produce a <code>TypeError</code> <em>after</em> the operation had run. A named function is handy if you need a breakpoint there or want to inspect the response before discarding it.</p>
+        </section>
+
+        <section id="exception-chaining">
+          <h2>raise ... from</h2>
+          <p><strong>Read the last exception first.</strong> Then look for a cause. Two functions in the same file make different choices about showing you the previous failure. Run these calls separately to compare tracebacks:</p>
+          <pre><code><b>from</b> weaviate.util <b>import</b> get_valid_uuid, _get_vector_v4
+
+get_valid_uuid(<s>"bad"</s>)
+_get_vector_v4(<s>"bad"</s>)</code></pre>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L280-L289"><code>get_valid_uuid</code></a>, <code>raise ValueError(...) from None</code> suppresses the underlying parser error in the normal traceback. The caller sees one explanation covering both plain IDs and IDs extracted from URLs. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_util.py#L208-L224">invalid URL tests</a> check that message.</p>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L325-L337"><code>_get_vector_v4</code></a>, <code>raise WeaviateInvalidInputError(...) from e</code> names the caught <code>TypeError</code> as the direct cause. Its message lists supported vector types. That's useful information to keep. Catch the outer SDK exception to handle the failure; catching the cause alone won't intercept the replacement just because it appears first in the traceback.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../client-map/"><span>← Appendix A</span>An illustrated map of the Python client</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
