@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>From user to maintainer | After the Quickstart</title>
+  <meta name="description" content="A quickstart ends just as one of the most interesting things you can do with a library begins.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Preface</span> After the Quickstart</div>
+        <h1 class="short">From user to <em>maintainer</em></h1>
+        <p>A quickstart ends just as one of the most interesting things you can do with a library begins.</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>4 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/book.svg" width="560" height="440" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#other-side" aria-current="location">The other side</a></li>
+          <li><a href="#coming-in-late">Coming in late</a></li>
+          <li><a href="#a-small-bet">A small bet</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="other-side">
+          <h2>The other side</h2>
+          <p>Here's a small promotion you can give yourself. Find a question you've answered a dozen times about a library you use. This time, imagine you're the person who has to decide whether the answer should change.</p>
+          <p>Take this one: "Do I need to close the client?"</p>
+          <pre><code><b>import</b> weaviate
+
+client = weaviate.connect_to_local()</code></pre>
+          <p>Yes. You might point the questioner at <code>client.close()</code>. Better still, show them a way to write their program so they don't have to remember:</p>
+          <pre><code><b>with</b> weaviate.connect_to_local() <b>as</b> client:
+    print(client.is_ready())</code></pre>
+          <p>That's a good answer. Now someone on your team asks if you could tidy up the connection code. They're reading <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L168-L173">these six lines</a>:</p>
+          <pre><code><b>def</b> __enter__(self) -&gt; <s>"WeaviateClient"</s>:
+    executor.result(self.connect())
+    <b>return</b> self
+
+<b>def</b> __exit__(self, exc_type, exc_value, traceback):
+    executor.result(self.close())</code></pre>
+          <p>I've left the annotations off the last signature. Even so, there's a bit of a mystery. Doesn't <code>connect_to_local()</code> <em>already</em> connect? Why would we do it again when we enter the block? Could we delete that line?</p>
+          <p>A minute ago we were qualified to teach someone how to use this code. Now we're not sure whether we can remove one statement from it.</p>
+          <div class="pair">
+            <div><p>Here's the enjoyable part. Everything we'd learned about using the client still counts. We've already got an example to try. What we need is the example we <em>didn't</em> use in our quickstart. Someone can construct a <code>WeaviateClient</code> directly, with connection parameters, and take it into a <code>with</code> block without ever calling the helper.</p></div>
+            <aside><h3>Another caller</h3>Compare the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L131-L170">constructor</a> with the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236">last lines of the helper</a>. Which one hands its work to <code>__connect</code>?</aside>
+          </div>
+          <p>We've barely opened the repository and we've found a reason not to make an edit. We've also found the beginning of a test for anyone who wants to make it anyway.</p>
+        </section>
+
+        <section id="coming-in-late">
+          <h2>Coming in late</h2>
+          <p>Some of my favourite programming books start with an empty directory. You write the most obvious thing that works. By the time the authors introduce a new abstraction you've often been hoping for it for several pages. You know exactly what would go wrong without it. You were there.</p>
+          <p>Most of the time we arrive late. The abstraction is there when we check out the repository. Somewhere in its history is a simple implementation, a test that used to fail, a second way to talk to the database, or a promise made to someone who has long since stopped following the release notes. Sometimes the original reason has gone away. The code looks much the same either way.</p>
+          <p>In this book we'll come in late on purpose. Our subject is the Weaviate Python client, the library that stands between a Python program and a database that can search by similarity. You won't need to know how vector search works. For much of the book we'll be quite happy if the database gives us back the title of an article.</p>
+          <p>We'll spend an unreasonable amount of time on a class with just one word in its body. We'll write a small batch importer so we can feel the pressure to do more than one thing at a time. We'll read a real fix for a query that behaved differently when someone replaced square brackets with parentheses.</p>
+          <p>If you've been writing Python for a while and sometimes have to stop and count the brackets in a type annotation, you're in the right place. We'll learn the syntax as we need it. And when we find something elaborate, we'll give the simple version a fair hearing.</p>
+        </section>
+
+        <section id="a-small-bet">
+          <h2>A small bet</h2>
+          <p>Keep one question in reserve as you read: <em>What would I have to see to change my mind?</em></p>
+          <p>For the proposed deletion above, I'd want to know whether that second caller gets a working connection. If I suspected the quickstart was opening two connections, I'd want a different observation. Counting calls to a Python method wouldn't settle it. I'd need to see what the second call did with the first connection.</p>
+          <p>That distinction will do more for us than a tour of every file in the repository. It gives us a reason to pick the next file.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="next" href="../reading-the-code/"><span>Introduction →</span>How to read this book and its code</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

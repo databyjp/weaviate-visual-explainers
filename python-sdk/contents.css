@@ -43,10 +43,11 @@
 .part li:last-child { padding-bottom: 0; }
 .directory small { display: block; margin-top: .42em; color: var(--quiet); font: 420 max(.73em, .91rem)/1.5 var(--sans); letter-spacing: normal; }
 .directory small code { font-size: .95em; }
-.part .published a { display: block; font-weight: bold; text-underline-offset: .2em; text-decoration: none; }
+.part .published a { display: block; text-underline-offset: .2em; text-decoration: none; }
 .part .published a:hover { text-decoration: underline; }
-.part .published::marker { color: var(--green); font-weight: bold; }
-.published strong { display: inline-block; margin-top: .6rem; font: 650 .88rem/1.4 var(--sans); letter-spacing: normal; }
+.part .published::marker { color: var(--green); font-weight: 650; }
+.part .published a::before { content: '→'; float: right; margin: .32em 0 0 .6em; font: 1rem var(--sans); }
+.part a small { text-wrap: pretty; }
 .interlude { margin: 1.25rem 0 0 2.25rem; padding: 1.25rem 0 0 .7rem; font-style: italic; }
 .appendices .part-title h3 { margin-top: 0; }
 .appendices li { font-size: 1em; padding-block: .55em; }

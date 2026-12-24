@@ -90,6 +90,17 @@ h1 em { color: var(--accent); letter-spacing: -.04em; }
 .cover-art { display: block; width: 100%; height: auto; transform: rotate(-3deg); }
 .dark .cover-art { filter: drop-shadow(0 0 1px #fdf5dd); }
 
+.leaf .cover-copy { container-type: inline-size; }
+.leaf h1 { font-size: clamp(2.15rem, 14cqi, 5.6rem); line-height: 1.01; text-wrap: balance; }
+.leaf h1.compact { font-size: clamp(2rem, 11.8cqi, 4.5rem); }
+.leaf h1.short { font-size: clamp(2.45rem, 16cqi, 6rem); }
+.leaf h1 em { display: block; }
+.leaf h1 code { font: inherit; }
+.leaf .eyebrow { flex-wrap: wrap; row-gap: .35rem; }
+.leaf .cover-art { transform: none; }
+.leaf .meta { flex-wrap: wrap; gap: .45rem .88rem; }
+.leaf .cover-copy p code { padding: 0; background: none; }
+
 /* Chapter rail, text measure and marginalia */
 .layout { display: grid; grid-template-columns: minmax(10rem, 16%) minmax(0, 1fr); gap: var(--gap); margin-top: clamp(2.8rem, 4.6vw, 4.25rem); }
 .contents { position: sticky; top: 3rem; align-self: start; padding-top: .55rem; }
@@ -138,6 +149,28 @@ details p:last-child { margin-bottom: 1.25em; }
 footer { border-top: 1px solid var(--rule); gap: 1.25rem; padding-block: 2rem; color: var(--quiet); font: .8rem/1.65 var(--sans); }
 footer strong { font: bold 1.05rem var(--serif); color: var(--ink); margin-right: .8rem; }
 footer a + a { margin-left: 1rem; }
+.contents a, section :is(h2, summary, blockquote), .lab-choices button { overflow-wrap: anywhere; }
+article p, details { overflow-wrap: break-word; }
+.turn-page { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--rule); padding-block: 1.8rem; }
+.turn-page a { font: 1.35rem/1.25 var(--serif); text-decoration: none; max-width: 46%; text-wrap: balance; }
+.turn-page a[rel=next] { margin-left: auto; text-align: right; }
+.turn-page span { display: block; margin-bottom: .4rem; color: var(--quiet); font: 580 .79rem/1.4 var(--sans); }
+.turn-page a:hover { text-decoration: underline; }
+
+/* Side-by-side alternatives occupy the same place on the page. */
+.lab-choices { display: flex; flex-wrap: wrap; gap: .35rem; background: #142f2c; color: #e2eee5; padding: .65rem; border-radius: .7rem .7rem 0 0; }
+.lab-choices button { flex: 1 0 auto; max-width: 100%; border-radius: .32rem; font: 580 .88rem/1.4 var(--sans); padding: .63rem .7rem; }
+.lab-choices button:hover { background: #2b4945; }
+.lab-choices button[aria-pressed=true] { background: #faf7ee; color: #153c33; }
+.lab-choices button:focus-visible { outline-color: #ffc183; outline-offset: 0; }
+.lab-choices ~ details { margin: 0; border: 1px solid var(--rule); border-top: none; padding: 1.25rem; border-radius: 0 0 .7rem .7rem; }
+.lab-choices ~ details > summary { display: none; }
+.lab-choices ~ details > :nth-child(2) { margin-top: 0; }
+.lab-choices ~ details > :last-child { margin-bottom: 0; }
+.lab-choices ~ details > p { font-size: .94em; }
+.lab-choices ~ details pre { margin-inline: 0; }
+.lab pre { line-height: 1.6; }
+.lab figcaption { text-wrap: pretty; }
 
 /* Listings */
 code { font: .8em/1.4 var(--mono); }
@@ -304,6 +337,11 @@ figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; 
   .pointer > span, .list > span { font-size: .56rem; letter-spacing: .04em; }
   .pointer > code, .list code { overflow-wrap: anywhere; font-size: .77rem; }
   .trace-caption { font-size: .9rem; padding: .9rem 1rem; min-height: 9.3rem; }
+  .lab-choices ~ details { padding: .9rem; }
+  .lab-choices button { font-size: .81rem; padding-inline: .47rem; }
+  .turn-page { display: grid; }
+  .turn-page a { font-size: 1.2rem; max-width: none; }
+  .turn-page a[rel=next] { margin-left: 0; text-align: left; }
   footer { display: grid; gap: .8rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -314,7 +352,9 @@ figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; 
 }
 @media print {
   :root, :root.dark { --ink: black; --text: black; --paper: white; --panel: #eee; --green: #164f46; --accent: #a53525; --quiet: #444; --body: 12pt; --sample: 9pt; }
-  .tools, .contents, .progress, .trace-buttons { display: none; }
+  .tools, .contents, .progress, .trace-buttons, .turn-page, .lab-choices { display: none; }
+  .lab-choices ~ details, .lab-choices ~ details > summary { display: block; }
+  details::details-content { display: block; content-visibility: visible; }
   .wrap { width: auto; }
   .layout, .pair { display: block; }
   .cover { grid-template-columns: 1.4fr 1fr; }

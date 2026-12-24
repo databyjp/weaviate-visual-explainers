@@ -15,6 +15,32 @@ for (const [id, setting] of [['theme', 'dark'], ['size', 'large']]) {
   });
 }
 
+// Without JavaScript each comparison is still readable as a set of disclosures.
+for (const figure of document.querySelectorAll('.lab')) {
+  const choices = document.createElement('div');
+  choices.className = 'lab-choices';
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-label', 'Compare outcomes');
+  const panels = Array.from(figure.querySelectorAll(':scope > details'));
+  for (const panel of panels) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = panel.querySelector('summary').textContent;
+    button.addEventListener('click', () => select(panel));
+    choices.append(button);
+  }
+  function select(selected) {
+    panels.forEach((panel, index) => {
+      panel.open = panel === selected;
+      panel.hidden = panel !== selected;
+      choices.children[index].setAttribute('aria-pressed', String(panel === selected));
+    });
+  }
+  select(panels.find(panel => panel.open) || panels[0]);
+  figure.prepend(choices);
+  figure.setAttribute('aria-live', 'polite');
+}
+
 const navigation = Array.from(document.querySelectorAll('nav a[href^="#"]'), link => ({
   link, target: document.getElementById(link.hash.slice(1)),
 }));

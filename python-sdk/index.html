@@ -48,9 +48,9 @@
         <div class="eyebrow"><span>Production Python</span> An illustrated guide</div>
         <h1>After the<br><em>Quickstart</em></h1>
         <p>You know how to use a Python library. What does it take to maintain one? Let's open up the Weaviate client and find out.</p>
-        <a class="sample" href="one-error-zero-failures/">
-          <span>Read chapter 22 <b aria-hidden="true">→</b></span>
-          <em>One error. Zero failures?</em>
+        <a class="sample" href="from-user-to-maintainer/">
+          <span>Start reading <b aria-hidden="true">→</b></span>
+          <em>From user to maintainer</em>
         </a>
       </div>
       <img class="cover-art" src="art/book.svg" width="560" height="440" alt="A book taken apart to reveal a pair of gears and a circuit diagram between the pages.">
@@ -66,11 +66,11 @@
     <div id="contents" class="directory">
       <div class="opening">
         <h2>Table of contents</h2>
-        <p>Start with <a href="one-error-zero-failures/">Chapter 22</a>. You can read it on its own, without a running database. The other chapters are planned.</p>
+        <p>Start with <a href="where-does-this-line-go/">Chapter 1</a>, or follow a failed import in <a href="one-error-zero-failures/">Chapter 22</a>. Chapters without links are forthcoming.</p>
       </div>
       <div class="front-matter">
-        <p><span class="label">Preface</span> From user to maintainer</p>
-        <p><span class="label">Introduction</span> How to read this book and its code</p>
+        <p><span class="label">Preface</span> <a href="from-user-to-maintainer/">From user to maintainer</a></p>
+        <p><span class="label">Introduction</span> <a href="reading-the-code/">How to read this book and its code</a></p>
       </div>
 
       <div class="part" id="part-1">
@@ -82,7 +82,7 @@
         </div>
         <div>
           <ol>
-            <li><span>Where does this line of code go?<small>Trace <code>weaviate.connect_to_local()</code> from the package to the file that defines it.</small></span></li>
+            <li class="published"><a href="where-does-this-line-go/">Where does this line of code go?<small>Trace <code>weaviate.connect_to_local()</code> from the package to the file that defines it.</small></a></li>
             <li><span>A client is born<small>Find out when the client connects and who has to close it.</small></span></li>
             <li><span>The collection that doesn't exist<small>Why can <code>collections.use()</code> succeed even if you misspell the name?</small></span></li>
             <li><span>One query, there and back again<small>Follow <code>fetch_objects()</code> from a Python call to a gRPC request and back.</small></span></li>
@@ -145,7 +145,7 @@
             <li><span>Let's build a batcher<small>Start with a list and a loop. What happens to the last half-full batch?</small></span></li>
             <li><span>The producer and the consumer<small>Use a queue and a worker thread, then make the producer outrun the worker.</small></span></li>
             <li><span>How big should a batch be?<small>Compare a fixed limit with letting the client or the server set the pace.</small></span></li>
-            <li class="published"><a href="one-error-zero-failures/">One error. Zero failures?<small>Why is the list of failed objects still empty after <code>batch.flush()</code>?</small><strong>Read · 9 min →</strong></a></li>
+            <li class="published"><a href="one-error-zero-failures/">One error. Zero failures?<small>Why is the list of failed objects still empty after <code>batch.flush()</code>?</small></a></li>
           </ol>
           <p class="interlude"><span class="label">Interlude</span> The surprisingly difficult business of stopping</p>
         </div>

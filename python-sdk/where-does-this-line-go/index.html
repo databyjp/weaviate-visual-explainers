@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Where does this line of code go? | After the Quickstart</title>
+  <meta name="description" content="Open the file Python loads when you import Weaviate. The name of the function we&#x27;re about to call appears twice. Neither line defines it.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 1</span> Finding your way</div>
+        <h1>Where does this <em>line of code go?</em></h1>
+        <p>Open the file Python loads when you import Weaviate. The name of the function we're about to call appears twice. Neither line defines it.</p>
+        <div class="meta"><a href="../#part-1">Table of contents</a><span>7 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A brass magnifier follows a red thread to a line of code in a stack of folders.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#missing-function" aria-current="location">The missing function</a></li>
+          <li><a href="#two-files">Two files named alike</a></li>
+          <li><a href="#same-function">How many functions?</a></li>
+          <li><a href="#quoted-name">The name in quotes</a></li>
+          <li><a href="#keep-the-import">An unused import?</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="missing-function">
+          <h2>The missing function</h2>
+          <p>Suppose you're helping someone run a quickstart. They've started Weaviate on port 8081 and they want to know which port the Python client will try if they leave it out.</p>
+          <pre><code><b>import</b> weaviate
+
+client = weaviate.connect_to_local()</code></pre>
+          <p>You might remember the number. Let's find the line of Python you'd send them so they can check for themselves.</p>
+          <div class="pair">
+            <div>
+              <p>First, take off the parentheses. In a Python session with <code>weaviate-client</code> installed, try this:</p>
+              <pre><code><b>import</b> weaviate
+
+local = weaviate.connect_to_local
+print(weaviate.__file__)</code></pre>
+            </div>
+            <aside><h3>Read along</h3>You won't need a database. You can also follow the source links without installing anything. They point to the same revision of the client throughout the book, <code>8c540052</code>.</aside>
+          </div>
+          <p>With the parentheses we ask Python to call the function and give us its result. Without them we get the function itself. We've saved it under a shorter name, <code>local</code>, so we can ask it a few questions before we let it anywhere near a server.</p>
+          <p>The path printed by <code>__file__</code> ends in <code>weaviate/__init__.py</code>. Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L1-L62">that file</a> and search for <code>def connect_to_local</code>. Nothing. Now drop the <code>def</code>. Here are both matches, in order:</p>
+          <pre><code>    connect_to_local,
+
+    <s>"connect_to_local"</s>,</code></pre>
+          <p>One has quotes. One doesn't. Which of those lines makes our quickstart work?</p>
+        </section>
+
+        <section id="two-files">
+          <h2>Two files named alike</h2>
+          <p>Back up a few lines from the first match. There's a left parenthesis up there. It belongs to an import statement that extends over eleven lines. Here it is with the other eight names left out:</p>
+          <pre><code><b>from</b> .connect.helpers <b>import</b> (
+    connect_to_local,
+)</code></pre>
+          <p>You can read that as <code>from weaviate.connect.helpers import connect_to_local</code>. The leading dot means "start in this package". To see why that's <code>weaviate</code>, take a look at the few files we'll need from the repository:</p>
+          <pre><code>weaviate/
+    __init__.py
+    connect/
+        __init__.py
+        helpers.py</code></pre>
+          <p>A <strong>module</strong> gives Python a place to keep names. A file like <code>helpers.py</code> supplies the code for one module. A <strong>package</strong> is a module that can contain other modules. Here we have two packages, one inside the other, each with its own <code>__init__.py</code>. Python runs that file when it first loads the package. The import we're reading lives in the outer one.</p>
+          <p>Now follow the dots. Start in <code>weaviate/</code>, go into <code>connect/</code>, open <code>helpers.py</code>. Search for <code>def connect_to_local</code> again. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L174-L182">Line 174</a> begins:</p>
+          <pre><code><b>def</b> connect_to_local(
+    host: str = <s>"localhost"</s>,
+    port: int = 8080,
+    grpc_port: int = 50051,</code></pre>
+          <p>There's our answer, and a second port we hadn't bargained for. Read <code>port: int = 8080</code> as "the parameter is called <code>port</code>, we expect an integer, and if you leave it out we'll use 8080". The <code>: int</code> describes the expected type. It's the <code>=</code> that gives us the default.</p>
+          <p>Before sending a reply, scroll past the examples to the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236">body of the function</a>. Look for the two places it says <code>port=</code>. The right-hand sides tell us which number goes where. I've split the lines to make them easier to compare:</p>
+          <pre><code>http=ProtocolParams(
+    host=host, port=port, secure=<b>False</b>
+),
+grpc=ProtocolParams(
+    host=host, port=grpc_port, secure=<b>False</b>
+),</code></pre>
+          <p>If it's the HTTP port they've changed, suggest <code>weaviate.connect_to_local(port=8081)</code>. That still leaves gRPC, the other way this client talks to Weaviate, on 50051. We can give a much better answer now than we could with just the number.</p>
+        </section>
+
+        <section id="same-function">
+          <h2>How many functions?</h2>
+          <p>There's a quicker way to get to line 174. If your editor has a Go to Definition command, try it on <code>connect_to_local</code> in the quickstart. If it stops at the import, try again on the name there. Or let Python tell you where to look. We still have that function handy:</p>
+          <div class="pair">
+            <div>
+              <pre><code><b>import</b> inspect
+
+print(local.__module__)
+print(inspect.getsourcelines(local)[1])</code></pre>
+              <pre><code>weaviate.connect.helpers
+174</code></pre>
+            </div>
+            <aside><h3>Why <code>[1]</code>?</h3>Python's <code>inspect</code> module can read the source for us. <code>getsourcelines</code> returns a pair: the lines of text and the starting line number. Python counts from zero, so <code>[1]</code> picks the number.</aside>
+          </div>
+          <p>If you get a different line number, try <code>print(inspect.getsourcefile(local))</code>. It's easy to have an editor open on a fresh checkout and a Python session reading last month's installation from <code>site-packages</code>. Ask the session that's giving you trouble.</p>
+          <p>We know where <code>local</code> came from. But what did that import in <code>__init__.py</code> do? Did we get a copy of the function? Does the package give us a little function that calls another one in <code>helpers.py</code>? Either could give us exactly the same result when we call it.</p>
+          <p>Let's make a prediction. If there's a second function, even one that forwards every argument perfectly, this should print <code>False</code>:</p>
+          <pre><code><b>from</b> weaviate.connect <b>import</b> helpers
+
+print(local <b>is</b> helpers.connect_to_local)</code></pre>
+          <details>
+            <summary>Compare the two functions</summary>
+            <p>It prints <code>True</code>. The <code>is</code> operator asks whether two expressions give us the very same object. We have three names for one function: <code>helpers.connect_to_local</code>, <code>weaviate.connect_to_local</code> and our own <code>local</code>. None of those steps called it.</p>
+          </details>
+          <p>The package did much the same thing we did when we wrote <code>local = weaviate.connect_to_local</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L52-L62">import statement</a> gave an existing function a name in another module. Providing that name for other people to use is called a <strong>re-export</strong>.</p>
+          <p>Notice which name we skipped. Try <code>weaviate.connect.connect_to_local</code> and you'll get an <code>AttributeError</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/__init__.py#L1-L10">inner package</a> imports a few classes, but it doesn't give the function a name of its own. A directory on the way to a file doesn't automatically get all the names in that file.</p>
+        </section>
+
+        <section id="quoted-name">
+          <h2>The name in quotes</h2>
+          <p>So what was the second match doing? The string <code>"connect_to_local"</code> appears in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L73-L100">a list called <code>__all__</code></a>. It's tempting to read this as a list of everything we can get from <code>weaviate</code>. Here's a way to test that idea.</p>
+          <p>Just above our first match, the package <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L27-L34">imports <code>os</code></a>, part of Python's standard library. There's no <code>"os"</code> in <code>__all__</code>. Try bringing both names into a fresh script. Will Python let us get at <code>os</code> if we ask for it by name?</p>
+          <figure class="lab">
+            <details open><summary>Use the dot</summary>
+              <pre><code><b>import</b> weaviate
+
+print(weaviate.connect_to_local.__name__)
+print(weaviate.os.__name__)</code></pre>
+              <pre><code>connect_to_local
+os</code></pre>
+              <p>Both attributes exist. We asked each object for its name so we could see what we got without calling anything in either library.</p>
+            </details>
+            <details><summary>Ask by name</summary>
+              <pre><code><b>from</b> weaviate <b>import</b> connect_to_local, os
+
+print(connect_to_local.__name__)
+print(os.__name__)</code></pre>
+              <pre><code>connect_to_local
+os</code></pre>
+              <p>Both imports work. We can now use the names directly in our script. Python didn't insist that the package list them in <code>__all__</code>.</p>
+            </details>
+            <details><summary>Use a star</summary>
+              <pre><code><b>from</b> weaviate <b>import</b> *
+
+print(connect_to_local.__name__)
+print(<s>"os"</s> <b>in</b> globals())</code></pre>
+              <pre><code>connect_to_local
+False</code></pre>
+              <p>Now Python uses <code>__all__</code> to choose the names for us. <code>globals()</code> gives us the names in our script. The function made it in. The module <code>os</code> didn't.</p>
+            </details>
+            <figcaption>Three imports, replayed with a fresh set of names each time. Run them separately or the second script will leave <code>os</code> around for the third.</figcaption>
+          </figure>
+          <p>That list controls the star import. It also gives us a useful clue about what the authors mean to offer callers. You could write <code>from weaviate import os</code> today. The day someone tidies up <code>__init__.py</code> and moves the code that needs <code>os</code> into another file, your script could break. I'd write <code>import os</code>.</p>
+        </section>
+
+        <section id="keep-the-import">
+          <h2>An unused import?</h2>
+          <p>Imagine reviewing a change to <code>weaviate/__init__.py</code>. Someone points out that nothing in this file ever calls <code>connect_to_local</code>. They propose deleting the unquoted name from the import, leaving the quoted one in <code>__all__</code>. They've checked that this still works:</p>
+          <pre><code><b>from</b> weaviate.connect.helpers <b>import</b> connect_to_local</code></pre>
+          <p>Would you approve? What's the smallest check you'd ask them to run instead, without starting Weaviate?</p>
+          <details>
+            <summary>Try the caller's spelling</summary>
+            <pre><code><b>import</b> weaviate
+
+<b>assert</b> callable(weaviate.connect_to_local)</code></pre>
+            <p>I'd keep the import. Without it, looking up the attribute raises <code>AttributeError</code> before <code>callable</code> gets a turn. A string in a list can't fetch the function for us. The proposed check went straight to the file that defines the function, without checking whether the package still exposes it.</p>
+            <p>The opposite edit, deleting only the string, would pass this check but change what a star import brings in. When the client <a href="https://github.com/weaviate/weaviate-python-client/commit/ad92247e6e46c5a810f614c07e3c63681abc24ee">added <code>use_async_with_local</code></a>, the change to <code>__init__.py</code> put the new name in both places.</p>
+          </details>
+          <p>For an example to publish, I'd stick with <code>weaviate.connect_to_local</code>. It's the spelling the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_export.py#L36-L42">client's own export tests</a> use. It also leaves the maintainers free to move the function out of <code>helpers.py</code> without asking everyone to edit their quickstarts.</p>
+          <p>Now put the parentheses back, at least on paper. The first word after <code>return</code> in the function we found is <code>__connect</code>. Inside its parentheses sits a call to <code>WeaviateClient</code>. Which of those two calls needs a running database?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../reading-the-code/"><span>← Introduction</span>How to read this book and its code</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
