@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 412" fill="none" stroke="#162f2c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+  <title>A blank enamel casing lifts to reveal three interlocking gears and a crank.</title>
+  <defs>
+    <pattern id="ground" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(66)">
+      <path d="M0 0V4" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M0 0V5" stroke-width="2"/>
+    </pattern>
+    <pattern id="stipple" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".95" stroke="none" fill="#162f2c"/>
+    </pattern>
+    <g id="screw" stroke-width="1.8">
+      <circle r="5.6" fill="#f6d596"/><path d="m-3 2.5 6-5"/>
+    </g>
+    <g id="bearing">
+      <circle r="19" fill="#286659"/>
+      <circle r="16" cx="-3" cy="2" fill="#fff0c7"/>
+      <path d="M-16 4a13 13 0 0 0 23 6" stroke-width="1.4"/>
+      <path d="m-14 2 5-9H1l5 9-5 9H-9Z" fill="#e4ae58"/>
+      <circle cx="-4" cy="2" r="4" fill="#183c37"/>
+    </g>
+    <path id="wheel" d="M61-7 73-5 73 5 61 7 59 16 69 23 65 33 53 30 48 38 55 48 48 55 38 48 30 53 33 65 23 69 16 59 7 61 5 73-5 73-7 61-16 59-23 69-33 65-30 53-38 48-48 55-55 48-48 38-53 30-65 33-69 23-59 16-61 7-73 5-73-5-61-7-59-16-69-23-65-33-53-30-48-38-55-48-48-55-38-48-30-53-33-65-23-69-16-59-7-61-5-73 5-73 7-61 16-59 23-69 33-65 30-53 38-48 48-55 55-48 48-38 53-30 65-33 69-23 59-16Z"/>
+    <path id="idler" d="M31-7 44-5 44 5 31 7 28 15 37 24 30 32 19 25 12 29 13 42 2 44-1 32-10 30-17 40-27 35-21 24-27 17-39 20-43 10-32 4-32-4-43-10-39-20-27-17-21-24-27-35-17-40-10-30-1-32 2-44 13-42 12-29 19-25 30-32 37-24 28-15Z"/>
+    <path id="pinion" d="M52-7 65-5 65 5 52 7 50 16 61 23 56 33 44 29 38 36 44 47 36 54 27 45 19 49 20 62 9 64 5 53-5 53-9 64-20 62-19 49-27 45-36 54-44 47-38 36-44 29-56 33-61 23-50 16-52 7-65 5-65-5-52-7-50-16-61-23-56-33-44-29-38-36-44-47-36-54-27-45-19-49-20-62-9-64-5-53 5-53 9-64 20-62 19-49 27-45 36-54 44-47 38-36 44-29 56-33 61-23 50-16Z"/>
+    <g id="spokes">
+      <path d="M-18-44Q0-51 18-44L6-22H-6Z" fill="#193e38"/>
+      <path d="M-15-42q11-4 23-2L-3-24H-5Z" fill="#417767" stroke="none"/>
+      <path d="M-19-46q19-8 38 0" stroke="#fff4cc" stroke-width="1.7"/>
+    </g>
+    <g id="bore">
+      <circle cy="-30" r="8.8" fill="#1c413a"/>
+      <path d="M4-36q10 9-3 13 5-5 3-13" fill="#8cb69f" stroke="none"/>
+    </g>
+    <g id="stud">
+      <path d="M0 0v-84l4-4h5l3 4V0Z" fill="#edc37a"/>
+      <path d="M9-83V0M0-79h12m-12 4h12M0-7h12" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <path d="M15 352 136 278l391 51-128 76Z" stroke="none" fill="url(#ground)" opacity=".62"/>
+  <g transform="matrix(1 .13 0 1 51 52)">
+    <path d="M12 274h47v12l-10 9H12Zm285 0h46v12l-11 9h-35Zm87-61h39v12l-10 9h-29Z" fill="#183c37"/>
+    <path d="M-6 267 76 199h361v19l-82 68H-6Z" fill="#629d86"/>
+    <path d="M355 267 437 199v19l-82 68Z" fill="#21594f"/>
+    <path d="M-6 267 76 199h361l-82 68Z" fill="#b4cfb4"/>
+    <path d="M-2 271h355l80-66" stroke="#ffefbf" stroke-width="1.7"/>
+    <path d="M3 281h345m13-6 72-60" stroke-width="1.4"/>
+    <path d="M5 263 78 204h349l-73 59Z" fill="url(#hatch)" stroke="none"/>
+    <path d="M25 244V140q0-26 26-26h285q27 0 27 26v104l-13 11H13Z" fill="#1f564d"/>
+    <path d="M25 244V140q0-26 26-26h285q27 0 27 26v104l-13 11H13Z" fill="url(#hatch)" stroke="none"/>
+    <path d="M350 255V145q0-22-21-22H49M164 147h92m-88 9h83m-73 9h58" stroke="#8abb9e" stroke-width="1.6"/>
+    <path d="M352 255V138l58-48v117Z" fill="#347669"/>
+    <path d="M359 245V140l44-36v100Z" fill="url(#hatch)"/>
+    <path d="M383 133v63" stroke="#f8d289" stroke-width="9"/>
+    <path d="m369 200 29-24v13l-29 24Z" fill="#dfae60"/>
+    <use href="#stud" x="7" y="245"/><use href="#stud" x="340" y="245"/>
+    <g transform="translate(88 193)">
+      <use href="#wheel" transform="translate(9 -7) rotate(9)" fill="#96592d"/>
+      <use href="#wheel" transform="translate(5 -4) rotate(9)" fill="#be793b" stroke-width="1.3"/>
+      <use href="#wheel" transform="rotate(9)" fill="#ecb95f"/>
+      <circle r="55" stroke-width="1.7"/>
+      <path d="M-56-11A57 57 0 0 1 7-57m9 2 10 4" stroke="#fff3c7"/>
+      <path d="M-53 7a54 54 0 0 0 106 0L42 28Q0 59-42 28Z" stroke="none" fill="url(#stipple)"/>
+      <use href="#spokes"/><use href="#spokes" transform="rotate(60)"/><use href="#spokes" transform="rotate(120)"/>
+      <use href="#spokes" transform="rotate(180)"/><use href="#spokes" transform="rotate(240)"/><use href="#spokes" transform="rotate(300)"/>
+      <circle r="23" fill="#b8753d"/><use href="#bearing"/>
+    </g>
+    <g transform="translate(285 180)">
+      <use href="#pinion" transform="translate(9 -7) rotate(155)" fill="#1e5147"/>
+      <use href="#pinion" transform="translate(5 -4) rotate(155)" fill="#3e7d69" stroke-width="1.5"/>
+      <use href="#pinion" transform="rotate(155)" fill="#92c3a8"/>
+      <circle r="47"/><circle r="43" stroke-width="1.3"/>
+      <path d="M-41-18A45 45 0 0 1 27-36" stroke="#fff9e7"/>
+      <path d="M-44 7a45 45 0 0 0 88 0Q-4 36-44 7Z" stroke="none" fill="url(#hatch)"/>
+      <use href="#bore"/><use href="#bore" transform="rotate(60)"/><use href="#bore" transform="rotate(120)"/>
+      <use href="#bore" transform="rotate(180)"/><use href="#bore" transform="rotate(240)"/><use href="#bore" transform="rotate(300)"/>
+      <use href="#bearing"/>
+    </g>
+    <g transform="translate(192 210)">
+      <use href="#idler" transform="translate(8 -6) rotate(9)" fill="#8e402a"/>
+      <use href="#idler" transform="translate(4 -3) rotate(9)" fill="#b4482c"/>
+      <use href="#idler" transform="rotate(9)" fill="#db5030"/>
+      <circle r="26"/><path d="M-22-6A23 23 0 0 1 12-20" stroke="#ffc49c"/>
+      <use href="#bearing" transform="scale(.86)"/>
+    </g>
+    <path d="M8 262v-20h20v11h148v-8h30v8h125v-11h19v20Z" fill="#6ba58e"/>
+    <path d="M32 257h139m40 0h115" stroke="#dce7bf" stroke-width="1.7"/>
+    <use href="#screw" x="18" y="252"/><use href="#screw" x="191" y="254"/><use href="#screw" x="340" y="252"/>
+    <path d="M-10 166V97m363 42V92m49 19V55" stroke-dasharray="5 7" stroke-width="1.7"/>
+    <path d="M2 85V67Q2 24 35 6l75-62q15-8 35-8h216q63 0 63 62v28l-76 63Z" fill="#b6d7b7"/>
+    <path d="M277 0l77-64h7q63 0 63 62v28l-76 63H236Z" fill="#387c69"/>
+    <path d="M291 0l75-64q58 2 58 62v28l-76 63Z" fill="url(#hatch)" stroke="none"/>
+    <path d="m326 14 77-63m-58 83 74-61m-72 90 77-63" stroke-width="1.6"/>
+    <path d="M361 54 415 9m-54 33 51-42m-52 30 48-40" stroke="#173832" stroke-width="5"/>
+    <path d="M361 57 415 12m-54 33 51-42m-52 30 48-40" stroke="#98c7a6" stroke-width="1.5"/>
+    <path d="M2 85V64Q2 0 67 0h217q64 0 64 64v21Z" fill="#6ba58e"/>
+    <path d="M3 55Q113 85 251 60q84-17 86-37 11 16 11 41v21H3Z" fill="url(#stipple)" opacity=".55" stroke="none"/>
+    <path d="M8 52Q15 6 68 6h210q25 0 38 10M42-2l67-55q14-5 34-3h131" stroke="#fff7d7" stroke-width="3"/>
+    <path d="M82-10h182m-170-9h182m-136-31h171m-160-8h165" stroke-width="1.3"/>
+    <rect x="87" y="19" width="179" height="49" rx="13" fill="#286659"/>
+    <rect x="84" y="16" width="179" height="49" rx="13" fill="#edc37a"/>
+    <rect x="102" y="22" width="143" height="37" rx="6" fill="#fff8de" stroke-width="1.6"/>
+    <use href="#screw" x="94" y="40"/><use href="#screw" x="253" y="40"/>
+    <path d="M-4 82h358l76-63v13l-76 63H-4Z" fill="#286659"/>
+    <path d="M354 82v13l76-63V19Z" fill="url(#hatch)"/>
+    <path d="M1 85h350l73-60" stroke="#c5dbb8" stroke-width="1.8"/>
+    <path d="M281 167q16 0 16 13l-6 66q-2 11-13 12-12 0-13-13l-2-63q-1-15 18-15Z" fill="#a56c37" transform="rotate(-66 281 180)"/>
+    <path d="M281 167q16 0 16 13l-6 66q-2 11-13 12-12 0-13-13l-2-63q-1-15 18-15Z" fill="#f3c871" transform="translate(-5 4) rotate(-66 281 180)"/>
+    <path d="m294 184 37 20" stroke="#fff6dc" stroke-width="2.7"/>
+    <use href="#screw" x="276" y="184"/>
+    <path d="m332 204 30-25 17 15-33 27q-13 8-17-3t3-14Z" fill="#205448"/>
+    <path d="M355 178q2-16 18-15l74-2q31 2 30 22t-26 22l-80-9q-19-2-16-18Z" fill="#ce4427"/>
+    <path d="M357 184q62 11 117 1-3 21-26 18l-75-8q-15-3-16-11Z" fill="url(#hatch)" stroke="none"/>
+    <path d="M379 169h68m6 0 7 2" stroke="#ffce98" stroke-width="3.5"/>
+    <path d="M373 163q-14 16-3 32m9-32q-13 16-3 33" stroke-width="1.6"/>
+  </g>
+  <path d="M57 72 36 52m42 8L68 29m-26 65-23-6m471 47 14-25m0 43 29-15" stroke="#cb4227" stroke-width="3.3"/>
+</svg>

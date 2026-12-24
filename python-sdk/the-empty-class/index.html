@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The class that does nothing | After the Quickstart</title>
+  <meta name="description" content="We go looking for the body of fetch_objects() and find two classes that say pass. Python can tell us exactly where to put the breakpoint.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 5</span> Production Python</div>
+        <h1>The class that <em>does nothing</em></h1>
+        <p>We go looking for the body of fetch_objects() and find two classes that say pass. Python can tell us exactly where to put the breakpoint.</p>
+        <div class="meta"><a href="../#part-2">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A blank enamel casing lifts to reveal three interlocking gears and a crank.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#two-passes" aria-current="location">Two passes</a></li>
+          <li><a href="#who-has-it">Who has it?</a></li>
+          <li><a href="#whose-query">Whose query?</a></li>
+          <li><a href="#one-name-two-jobs">One name, two jobs</a></li>
+          <li><a href="#another-fetch">One more fetch</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="two-passes">
+          <h2>Two passes</h2>
+          <p>Suppose a reader of your quickstart asks what happens if they set <code>limit=0</code>. You'd like to see what the client does with that zero before you answer. Where would you put a breakpoint?</p>
+          <pre><code>articles.query.fetch_objects(limit=0)</code></pre>
+          <p>There's a promising file called <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16"><code>fetch_objects/query/sync.py</code></a>. After the imports, this is the whole file, with one long line folded:</p>
+          <pre><code>@executor.wrap(<s>"sync"</s>)
+<b>class</b> _FetchObjectsQuery(
+    Generic[Properties, References],
+    _FetchObjectsQueryExecutor[
+        ConnectionSync, Properties, References
+    ],
+):
+    <b>pass</b></code></pre>
+          <p>Perhaps we're too far down the directory tree. Let's go back to the object on the left of the dot. We can do this much of the investigation with the client installed and no database. Run these snippets in one Python session.</p>
+          <div class="pair">
+            <div>
+              <pre><code><b>from</b> weaviate <b>import</b> WeaviateClient
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+
+params = ConnectionParams.from_url(
+    <s>"http://localhost:8080"</s>, grpc_port=50051
+)
+client = WeaviateClient(params)
+articles = client.collections.use(<s>"Article"</s>)
+q = articles.query
+print(type(q).__name__)
+# _QueryCollection</code></pre>
+            </div>
+            <aside><h3>No connection</h3>We're deliberately using the constructor without calling <code>connect()</code>. Leave off the parentheses after <code>fetch_objects</code> when inspecting it. We want to see the method, not send a query.</aside>
+          </div>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L139">collection constructor</a> builds that object. Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/query.py#L53-L66"><code>_QueryCollection</code></a> and you'll find a much longer class declaration. It lists ten kinds of query, including our friend <code>_FetchObjectsQuery</code>. Once again, the entire body is <code>pass</code>.</p>
+          <p>Don't confuse this with putting <code>pass</code> <em>inside a method</em>. If someone had written <code>def fetch_objects(self, **kwargs): pass</code>, we'd have found a perfectly callable method that returns <code>None</code>. It would even take our <code>limit</code> argument. Here we haven't found a method definition at all.</p>
+          <p>There's a tempting explanation for the first class. Perhaps that <code>@executor.wrap</code> line adds a method after Python has finished reading the body. The second class has no such line. Let's ask both classes the same two questions.</p>
+        </section>
+
+        <section id="who-has-it">
+          <h2>Who has it?</h2>
+          <pre><code><b>from</b> weaviate.collections.queries.fetch_objects <b>import</b> (
+    _FetchObjectsQuery,
+)
+
+name = <s>"fetch_objects"</s>
+<b>for</b> cls <b>in</b> (type(q), _FetchObjectsQuery):
+    print(hasattr(cls, name), name <b>in</b> vars(cls))
+# True False
+# True False</code></pre>
+          <p><code>hasattr</code> asks whether Python can look up the name on the class. <code>vars(cls)</code> gives us a view of the names stored on that class itself. Both classes can supply the method. Neither has an entry for it, even after the decorator has run.</p>
+          <p>The word <code>pass</code> does exactly nothing. Python needs a statement in the indented block, and this one satisfies it. The useful part of the declaration is above the colon. Inside the parentheses are the <strong>base classes</strong> from which this class inherits. Leave the type information in square brackets to one side for now. We want the order in which Python searches the classes for a name.</p>
+          <p>Try printing <code>type(q).__mro__</code>. That's the <strong>method resolution order</strong>, or MRO. On this checkout our one query object has 24 classes in its search order, counting its own class and <code>object</code>. Here's how to get a much shorter printout without guessing which classes to omit:</p>
+          <pre><code><b>def</b> definitions(cls, name):
+    <b>for</b> i, base <b>in</b> enumerate(cls.__mro__):
+        <b>if</b> name <b>in</b> vars(base):
+            print(i, base.__name__)
+
+definitions(type(q), <s>"fetch_objects"</s>)
+# 8 _FetchObjectsQueryExecutor
+
+definitions(type(q), <s>"__init__"</s>)
+# 21 _BaseExecutor
+# 23 object</code></pre>
+          <p>Those are positions starting at zero. For these methods, the first definition in the order wins. If we'd used <code>hasattr</code> inside the loop, we'd have printed several matches, starting at position zero. Even the class with <code>pass</code> can see the methods it inherits.</p>
+          <div class="pair">
+            <div>
+              <p>It's worth looking at the unfiltered order once. The first query branch takes us through <code>_BM25Query</code> and <code>_BM25QueryExecutor</code>. Its shared ancestor, <code>_BaseExecutor</code>, doesn't come next. We get all the other query branches first.</p>
+              <p>Python works out one order for the class, respecting the order of the bases and the precedence already established by their own MROs. The query executors all have to come before their shared base. That base appears just once, at position 21.</p>
+            </div>
+            <aside><h3>A search shortcut</h3>Our loop finds class definitions. It's not a complete replacement for Python's attribute lookup. Try <code>definitions(type(q), "_name")</code>. There's no output, yet <code>q._name</code> works. That value lives in <code>vars(q)</code>, on the instance.</aside>
+          </div>
+          <p>For our breakpoint, open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L134-L151">the implementation</a> in <code>_FetchObjectsQueryExecutor</code>. Scroll past the signatures ending in <code>...</code> to the definition with a body. At <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203">line 189</a>, we can inspect <code>limit</code> just before the call to <code>self._query.get</code>. This method passes the value along unchanged. Its docstring says zero asks for the server's default limit. Watching the Python argument alone couldn't establish what the server does with it.</p>
+        </section>
+
+        <section id="whose-query">
+          <h2>Whose query?</h2>
+          <p>Here's a stranger question. If the function lives all the way up on the executor, how does it know we want articles? There's no collection name in the call.</p>
+          <pre><code>books = client.collections.use(<s>"Book"</s>)
+a = articles.query.fetch_objects
+b = books.query.fetch_objects
+
+print(a.__func__ <b>is</b> b.__func__)  # True
+print(a.__self__ <b>is</b> b.__self__)  # False
+print(a.__self__ <b>is</b> q)           # True</code></pre>
+          <p>Reading the function through an instance gives us a <strong>bound method</strong>. We've saved two of them. Each pairs a function, <code>__func__</code>, with the object that will go into its first parameter, <code>__self__</code>. The <code>is</code> operator checks whether two names refer to the very same object. We have one function and two different receivers.</p>
+          <p>For this method, calling <code>a(limit=0)</code> has the same effect as calling <code>a.__func__(q, limit=0)</code>. That first argument is the whole <code>_QueryCollection</code> instance. Python didn't make a smaller <code>_FetchObjectsQueryExecutor</code> instance when it found the function there.</p>
+          <p>We can follow that distinction right into a request without sending it. Here's a small experiment using the same private request builder the method uses, leaving the other options at their defaults:</p>
+          <pre><code><b>for</b> method <b>in</b> (a, b):
+    request = method.__self__._query.get(limit=0)
+    print(request.collection, request.limit)
+# Article 0
+# Book 0</code></pre>
+          <p>Now the second result from our MRO search earns its keep. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L70-L97"><code>_BaseExecutor.__init__</code></a> saved the collection name on each instance. Reading the <code>_query</code> property builds a helper with that name. The helper <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L528-L535">puts it on the request</a>. We found the code at position 8 and the state it needs was set up at position 21.</p>
+        </section>
+
+        <section id="one-name-two-jobs">
+          <h2>One name, two jobs</h2>
+          <p>There's another <code>fetch_objects</code> hiding in the same collection. Try <code>articles.generate.fetch_objects</code>. This one accepts <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/generate/executor.py#L170-L191"><code>single_prompt</code></a>, a prompt to use for each retrieved object. The ordinary query doesn't.</p>
+          <p>Suppose we wanted to save readers a dot. Could we inherit from both classes and let Python choose the right method when it sees a prompt? Let's try it on two throwaway classes. Use the same session as before.</p>
+          <pre><code><b>from</b> inspect <b>import</b> signature
+
+Q = type(articles.query)
+G = type(articles.generate)
+
+<b>def</b> check(cls):
+    definitions(cls, <s>"fetch_objects"</s>)
+    params = signature(cls.fetch_objects).parameters
+    print(<s>"single_prompt"</s> <b>in</b> params)</code></pre>
+          <figure class="lab">
+            <details open><summary>Separate</summary><pre><code>check(Q)
+# 8 _FetchObjectsQueryExecutor
+# False
+check(G)
+# 4 _FetchObjectsGenerateExecutor
+# True</code></pre><p>Two receivers, two independent searches. Each finds just one definition.</p></details>
+            <details><summary>Query first</summary><pre><code><b>class</b> Combined(Q, G):
+    <b>pass</b>
+
+check(Combined)
+# 9 _FetchObjectsQueryExecutor
+# 26 _FetchObjectsGenerateExecutor
+# False</code></pre><p>Both definitions are present. The first wins. Passing <code>single_prompt</code> to that method would get us a <code>TypeError</code>, not a second search.</p></details>
+            <details><summary>Generate first</summary><pre><code><b>class</b> Swapped(G, Q):
+    <b>pass</b>
+
+check(Swapped)
+# 5 _FetchObjectsGenerateExecutor
+# 28 _FetchObjectsQueryExecutor
+# True</code></pre><p>Now we can pass a prompt. But even a caller who supplies only <code>limit</code> gets the generation method. The order changed for everyone.</p></details>
+            <figcaption>Replay of Python lookup on two real SDK classes and two hypothetical combinations. We inspect the selected signature without calling either method.</figcaption>
+          </figure>
+          <p>Python has already chosen the method by the time it checks the arguments. That's why the experiment works without a single prompt or a running model. The SDK's separate <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L116-L139"><code>generate</code> and <code>query</code> attributes</a> let the caller make the choice explicitly.</p>
+        </section>
+
+        <section id="another-fetch">
+          <h2>One more fetch</h2>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/commit/1eb532318cdeab3b1f35d93ba5a43ebe4803f74e">the change that added <code>fetch_objects_by_ids</code></a>, the author added a base class to each of the sync and async query classes. Neither needed a forwarding method. You can see those two entries side by side in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/query.py#L37-L66">today's source</a>.</p>
+          <p>Imagine reviewing that change. A colleague suggests checking that the new name is available and that the old one still works:</p>
+          <pre><code><b>assert</b> hasattr(q, <s>"fetch_objects_by_ids"</s>)
+<b>assert</b> hasattr(q, <s>"fetch_objects"</s>)</code></pre>
+          <p>Suppose the new base also supplied a method accidentally named <code>fetch_objects</code>. Would either assertion fail? What would you check instead?</p>
+          <details>
+            <summary>Read the review</summary>
+            <p>Both assertions would pass. The new branch comes first, so its extra method could quietly replace the old one for callers. Here's what the search actually finds on this checkout:</p>
+            <pre><code>definitions(type(q), <s>"fetch_objects_by_ids"</s>)
+# 6 _FetchObjectsByIDsQueryExecutor
+definitions(type(q), <s>"fetch_objects"</s>)
+# 8 _FetchObjectsQueryExecutor</code></pre>
+            <p>I'd use that search during review, but I wouldn't put positions 6 and 8 in a regression test. Adding an unrelated base could move both. I'd want a call with no IDs that still returns the requested number of objects. The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L631-L640"><code>test_fetch_objects_limit</code></a> inserts five objects and checks limits of one and five. A replacement that required IDs would fail that test.</p>
+          </details>
+          <p>Finish the session with <code>client.close()</code>. There's still one line above our first <code>pass</code> to account for. If <code>@executor.wrap("sync")</code> runs, why didn't it leave a function in the class dictionary?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../reading-unfamiliar-code/"><span>← Interlude I</span>How to read code you don't understand yet</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
