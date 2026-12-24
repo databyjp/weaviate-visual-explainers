@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The producer and the consumer | After the Quickstart</title>
+  <meta name="description" content="One batch is on the wire. One more fits in the queue. How far can we read into the file before we have to wait?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 20</span> Batching</div>
+        <h1>The producer <em>and the consumer</em></h1>
+        <p>One batch is on the wire. One more fits in the queue. How far can we read into the file before we have to wait?</p>
+        <div class="meta"><a href="../#part-4">Table of contents</a><span>9 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Parcels crowd a hopper as one slides down the chute">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#one-ahead" aria-current="location">One batch ahead</a></li>
+          <li><a href="#hold-the-reply">Hold the reply</a></li>
+          <li><a href="#count-the-slots">Count the slots</a></li>
+          <li><a href="#missing-c">Where did C go?</a></li>
+          <li><a href="#waiting-for-room">Waiting for room</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="one-ahead">
+          <h2>One batch ahead</h2>
+          <p>Five articles, titled A through E. We send them two at a time. The server has our first two articles and is taking its time replying. Can we start preparing C and D?</p>
+          <p>Here's a small version of the batcher we built last time. Give it a positive batch size and a function to call for each group of rows. Try following the loop with your finger. Where do you get stuck if <code>send</code> waits for a reply?</p>
+          <pre><code><b>def</b> send_batches(rows, size, send):
+    group = []
+    <b>for</b> row <b>in</b> rows:
+        group.append(row)
+        <b>if</b> len(group) == size:
+            send(group)
+            group = []
+    <b>if</b> group:
+        send(group)</code></pre>
+          <p>We're still inside the first call to <code>send(group)</code>. The loop hasn't even asked <code>rows</code> for C. If the next row needs reading from disk and parsing, we're saving that work for the moment the server is ready for more.</p>
+          <p>We could prepare <em>all</em> the groups up front. That would let us start the second request as soon as the first finished. But now the server sits idle until we've read the whole file, and the file has to fit in memory.</p>
+          <p>Let's try to get just one batch ahead. We'll keep the function exactly as it is and pass it a different <code>send</code>. This one leaves a group in a queue for someone else to send. Our loop is the <strong>producer</strong>. A second thread, the <strong>consumer</strong>, takes groups from the queue in the order they arrived.</p>
+          <p>Here's a prediction to make before we try it. With room for just one group in the queue, will we get as far as <em>reading E</em> before the first reply?</p>
+        </section>
+
+        <section id="hold-the-reply">
+          <h2>Hold the reply</h2>
+          <p>Put the function above and the next two blocks in one Python file. We'll use the standard library and the titles alone for our rows. No database required. Rather than hoping we catch the worker on a slow day, we'll decide when it gets its first reply.</p>
+          <div class="pair">
+            <div>
+              <pre><code><b>from</b> queue <b>import</b> Full, Queue
+<b>from</b> threading <b>import</b> Event, Thread
+
+pending = Queue(maxsize=1)
+started = Event()
+reply = Event()
+sent = []
+
+<b>def</b> consume():
+    <b>while</b> True:
+        job = pending.get()
+        <b>if</b> job <b>is</b> None:
+            <b>return</b>
+        started.set()
+        reply.wait()
+        sent.append(job)</code></pre>
+            </div>
+            <aside><h3>Python · Event</h3>Think of a flag, initially down. <code>wait()</code> waits for it to go up. <code>set()</code> raises it and leaves it up. Even if the other thread reaches <code>wait()</code> late, it won't miss the signal.</aside>
+          </div>
+          <p><code>get()</code> waits if the queue is empty. Once it returns, the worker owns a job and the slot is free. The worker tells us it has started, then waits for permission to finish. Nothing gets into <code>sent</code> until we give that permission.</p>
+          <p>Normally we'd use <code>pending.put(job)</code> and let Python wait for a free slot. We'd have a problem doing that here: the very thread that needs to let the worker finish could be stuck waiting for it. So we'll try the handoff without waiting first.</p>
+          <pre><code><b>def</b> enqueue(group):
+    job = tuple(group)
+    <b>try</b>:
+        pending.put_nowait(job)
+    <b>except</b> Full:
+        print(<s>"no room for"</s>, job)
+        reply.set()
+        pending.put(job)
+    started.wait()
+
+worker = Thread(target=consume)
+worker.start()
+send_batches(<s>"ABCDE"</s>, 2, enqueue)
+reply.set()
+pending.put(None)
+worker.join()
+print(sent)</code></pre>
+          <p>Read <code>target=consume</code> carefully. We pass a function to <code>Thread</code>. Writing <code>consume()</code> there would call it on our own thread, which would sit at <code>get()</code> forever. It's <code>worker.start()</code> that arranges for a second thread to run the function.</p>
+          <p>The first <code>enqueue</code> waits until the worker has taken A and B. After that, <code>started</code> stays set. If we run out of room, we release the worker and retry the <em>same job</em> with an ordinary blocking <code>put</code>. If we never run out, the second <code>reply.set()</code> takes care of it. We put <code>None</code> behind the last job as an end marker and wait for the worker to finish with <code>join()</code>.</p>
+          <p>This worker has one easy assignment: append to a list. Don't substitute a fallible network call just yet. If the worker dies, our producer could wait for a slot that nobody will free.</p>
+        </section>
+
+        <section id="count-the-slots">
+          <h2>Count the slots</h2>
+          <p>Run the file, then change just <code>maxsize</code>. For each run, picture the instant the producer tries to hand over E. Which titles are in the queue?</p>
+          <figure class="lab">
+            <details open><summary>maxsize=1</summary>
+              <pre><code>no room for ('E',)
+[('A', 'B'), ('C', 'D'), ('E',)]</code></pre>
+              <p>The worker holds A and B. C and D occupy the only slot. We had to read E to discover that we couldn't put it anywhere. The comma in <code>('E',)</code> marks a one-element tuple.</p>
+            </details>
+            <details><summary>maxsize=2</summary>
+              <pre><code>[('A', 'B'), ('C', 'D'), ('E',)]</code></pre>
+              <p>C and D occupy one slot. E takes the other. The producer finishes the whole file before it has to release the worker. Try <code>"ABCDEFG"</code> instead: now G won't fit.</p>
+            </details>
+            <details><summary>maxsize=0</summary>
+              <pre><code>[('A', 'B'), ('C', 'D'), ('E',)]</code></pre>
+              <p>Same output as two slots, for a different reason. Zero means <em>unbounded</em> for Python's <code>Queue</code>. Even with seven titles we won't see <code>Full</code>. Every group after the first can pile up behind the waiting worker.</p>
+            </details>
+            <figcaption>Output from the two-thread example. The events fix the order of the first pickup and reply, without relying on the speed of either thread.</figcaption>
+          </figure>
+          <p>So we did read E. When we say "one batch ahead", we have to say where we're counting. There's one batch in the queue, one with the worker and a third in the producer's hands. A limit on queued batches isn't a limit on bytes, either. Replace five titles with five scanned books and the count stays the same.</p>
+          <p>In an ordinary importer the reply arrives independently. A full queue makes <code>put</code> wait, which stops the loop asking the file for another row. That's <strong>backpressure</strong>. A larger queue can keep the worker busy through a brief pause in reading. If reading stays faster than sending, a larger queue just postpones the wait.</p>
+          <p>Notice what we managed with <em>one</em> worker. Reading and sending can overlap, even though no two sends overlap. That's concurrency. We don't need two CPU cores executing Python at the same instant to make progress while a socket waits.</p>
+        </section>
+
+        <section id="missing-c">
+          <h2>Where did C go?</h2>
+          <p>Open the synchronous client's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L69-L89"><code>BatchRequest</code></a>. For fixed-size imports, the storage behind the object queue is an ordinary list. The client needs an operation our toy queue didn't have: take up to a given number of individual objects at once.</p>
+          <p>Suppose there are two objects waiting and we have room for both. Here's the tempting part of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L177-L196"><code>ObjectsBatchRequest</code></a> to copy into a batcher of our own. I've left out the lock. Can you make it lose an object with just one call to <code>append</code>?</p>
+          <pre><code>ret = copy(self._items)
+self._items.clear()</code></pre>
+          <details><summary>Put the producer between the lines</summary>
+            <pre><code>                            ret       waiting
+consumer copies the list    A B       A B
+producer appends C          A B       A B C
+consumer clears the list    A B       empty</code></pre>
+            <p>C is neither in the outgoing group nor waiting for the next one. Both threads did exactly what we asked. Whether we lose C depends on when the producer runs. That's a <strong>race condition</strong>.</p>
+          </details>
+          <p>In the actual client, <code>add</code> and <code>pop_items</code> acquire the same lock. Here's the synchronous path with annotations removed:</p>
+          <pre><code><b>def</b> add(self, item):
+    <b>with</b> self._lock:
+        self._items.append(item)
+
+<b>def</b> pop_items(self, pop_amount):
+    <b>with</b> self._lock:
+        <b>return</b> self.__pop_items(pop_amount)</code></pre>
+          <p>Only one thread can hold that lock at a time. The helper makes the decision about how many objects fit, copies the group and updates the list before <code>with</code> releases the lock. To a producer using <code>add</code>, the whole operation is atomic. C can arrive before it or after it, never halfway through.</p>
+          <p>The lock doesn't protect the contents of each article. Just like our <code>tuple(group)</code>, a shallow copy gives us a separate container with the same elements. If the elements were dictionaries, editing one after handing it over could change what the worker sees.</p>
+        </section>
+
+        <section id="waiting-for-room">
+          <h2>Waiting for room</h2>
+          <p>Let's give the same five articles to a synchronous <code>Article</code> collection called <code>col</code>. Here's the call we'd make with a connected client:</p>
+          <pre><code><b>with</b> col.batch.fixed_size(2) <b>as</b> batch:
+    <b>for</b> title <b>in</b> <s>"ABCDE"</s>:
+        batch.add_object({<s>"title"</s>: title})</code></pre>
+          <p>Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L60-L74"><code>batch.add_object</code></a> into <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L836-L849"><code>_add_object</code></a>. In our toy, a full queue kept E out. In the client, pay attention to which side of the loop the addition is on. Here are the fixed-size steps with shorter names and a positive size:</p>
+          <pre><code>objects.add(batch_object)
+<b>while</b> len(objects) &gt;= size * 2:
+    check_bg_threads_alive()
+    time.sleep(0.01)
+<b>return</b> batch_object.uuid</code></pre>
+          <div class="pair">
+            <div>
+              <p>With a size of two, suppose the scheduler hasn't taken anything yet. The call for D puts D <em>in</em> the list, sees four objects and pauses. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L429-L479">background scheduler</a> takes A and B and submits them to a pool of workers. On its next check our producer sees just C and D and can return D's UUID. D needn't have gone anywhere.</p>
+            </div>
+            <aside><h3>Why twice?</h3>A <a href="https://github.com/weaviate/weaviate-python-client/commit/5001539ff43ff7e7a0db281d1d751e54001bfb98">one-line change</a> brought the multiplier down from ten. For size two, that moves the pause from twenty queued objects to four. It doesn't make the network any faster.</aside>
+          </div>
+          <p>That's a threshold the producer checks, not a capacity enforced by the list. A worker can even <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L696-L707">put objects back at the front</a> for another attempt. And unlike our one worker, the pool can have <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L263-L276">two requests awaiting replies by default</a>. Nothing requires the first request to finish first.</p>
+          <p>One last review. A contributor wants to be extra careful about races. What if we hold the queue lock from the append until the queue is short enough to return? Assume we can read the length directly without taking the lock again.</p>
+          <details><summary>Try it with D</summary>
+            <p>I'd reject the change. D brings the count to four. The producer waits for the scheduler to take two objects. The scheduler waits for the producer to release the lock. Sleeping for ten milliseconds doesn't release a lock. We've built a deadlock.</p>
+            <p>Keep the lock around the list update and let it go before waiting. If we want to spend less time waiting, we can try changing how many objects the scheduler takes at once. To choose that number, we'll need to know what's keeping the workers busy.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../build-a-batcher/"><span>← Chapter 19</span>Let's build a batcher</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
