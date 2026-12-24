@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two clients, one implementation | After the Quickstart</title>
+  <meta name="description" content="One caller gets a boolean. The other has to await it. Ask Python whether they&#x27;re calling the same function and it says yes.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 15</span> Library design</div>
+        <h1 class="compact">Two clients, <em>one implementation</em></h1>
+        <p>One caller gets a boolean. The other has to await it. Ask Python whether they're calling the same function and it says yes.</p>
+        <div class="meta"><a href="../#part-3">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="Two railway tracks converge at a switch below a red and white semaphore">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#same-function" aria-current="location">Spot the difference</a></li>
+          <li><a href="#one-question">A question for HTTP</a></li>
+          <li><a href="#awaitable">A result for later</a></li>
+          <li><a href="#tick">When does a tick fit?</a></li>
+          <li><a href="#two-callbacks">Two callbacks</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="same-function">
+          <h2>Spot the difference</h2>
+          <p>Suppose you have two connected clients. You want to check whether <code>Article</code> exists. In a script that uses the synchronous client, you'd write:</p>
+          <pre><code>found = client.collections.exists(<s>"Article"</s>)</code></pre>
+          <p>In an <code>async def</code> function using the asynchronous client, you'd write:</p>
+          <pre><code>found = <b>await</b> async_client.collections.exists(<s>"Article"</s>)</code></pre>
+          <p>Now take the second line apart. On which line would you put a breakpoint to catch a bad collection name?</p>
+          <pre><code>answer = async_client.collections.exists(<s>""</s>)
+found = <b>await</b> answer</code></pre>
+          <p>If you've used <code>async def</code> before, you might pick the second. Calling a function defined that way produces a <strong>coroutine object</strong>. The function body hasn't run yet. You can see <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/async_.pyi#L120-L124"><code>async def exists</code></a> right there in the client's type stub.</p>
+          <div class="pair">
+            <div>
+              <p>Here's an experiment you can run in a script with this edition of the SDK installed. We won't need either connection. Ask the two classes that supply <code>client.collections</code> for their functions:</p>
+              <pre><code><b>import</b> inspect
+<b>from</b> weaviate.collections.collections <b>import</b> (
+    _Collections, _CollectionsAsync,
+)
+
+fn = _CollectionsAsync.exists
+print(fn <b>is</b> _Collections.exists)       # True
+print(inspect.iscoroutinefunction(fn))  # False</code></pre>
+            </div>
+            <aside><h3>Why the classes?</h3>Looking up <code>exists</code> on an instance binds the function to that instance. We want to compare the functions themselves, without two different clients attached.</aside>
+          </div>
+          <p>The stub tells your editor how to call the method. At runtime, both classes inherit the same ordinary <code>def</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L150-L159">class decorator's skip condition</a> uses the function itself as the fallback value, which is truthy. It hasn't installed an async wrapper for this method.</p>
+          <p>So pick the <em>first</em> line. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L370-L390">shared <code>exists</code></a> checks the name straight away and raises <code>WeaviateInvalidInputError</code> for the empty string. We never assign anything to <code>answer</code>. For a good name, though, we still have to explain where the thing we <code>await</code> comes from.</p>
+        </section>
+
+        <section id="one-question">
+          <h2>A question for HTTP</h2>
+          <p>Give <code>exists</code> the name <code>"article"</code>. It capitalizes the first letter and builds the path <code>"/schema/Article"</code>. Here's the rest of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L384-L398">method</a>, condensed to show the two functions it hands to <code>execute</code>. I've left out the error message and expected status codes for a moment.</p>
+          <pre><code><b>def</b> resp(res: Response) -&gt; bool:
+    <b>return</b> res.status_code == 200
+
+<b>return</b> executor.execute(
+    response_callback=resp,
+    method=self._connection.get,
+    path=path,
+)</code></pre>
+          <p>Neither function has parentheses after its name. We're giving <code>execute</code> two jobs: call <code>get</code> with the path, then call <code>resp</code> with the response. That second function is a <strong>callback</strong>. Here it's just a way of saying what to do when we have a reply, without deciding how long we'll wait for one.</p>
+          <p>Let's stand in for the connection. Add this to the script. Our substitute prints the path and calls whatever function we give it to supply an HTTP response. For now, the collection is missing.</p>
+          <pre><code><b>from</b> httpx <b>import</b> Response
+
+<b>class</b> Reply:
+    <b>def</b> __init__(self, send):
+        self.send = send
+
+    <b>def</b> get(self, *, path, **options):
+        print(<s>"get"</s>, path)
+        <b>return</b> self.send()
+
+<b>def</b> now():
+    print(<s>"send"</s>)
+    <b>return</b> Response(404)
+
+sync = _Collections(Reply(now))
+print(<s>"result"</s>, sync.exists(<s>"article"</s>))</code></pre>
+          <pre><code>get /schema/Article
+send
+result False</code></pre>
+          <p>The connection supplied a response, but our caller got a boolean. That's <code>resp</code> at work. With a real synchronous connection, if the server took a second to respond, the calling thread would spend that time inside the call. The next statement in our script would have to wait.</p>
+        </section>
+
+        <section id="awaitable">
+          <h2>A result for later</h2>
+          <p>Now swap out <code>now</code> for a function that takes a break before returning exactly the same response:</p>
+          <pre><code><b>import</b> asyncio
+
+<b>async def</b> later():
+    print(<s>"send"</s>)
+    <b>await</b> asyncio.sleep(0)
+    <b>return</b> Response(404)</code></pre>
+          <p>Our <code>get</code> is still an ordinary function. It prints the path, calls <code>later()</code> and returns the resulting coroutine object. That object has no <code>status_code</code>. We can't call <code>resp</code> on it.</p>
+          <p>Here's the decision inside <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99"><code>executor.execute</code></a>. This is the success path, shortened for our synchronous response callback:</p>
+          <pre><code>call = method(*args, **kwargs)
+<b>if</b> isinstance(call, Awaitable):
+    <b>async def</b> _execute():
+        res = <b>await</b> call
+        <b>return</b> response_callback(res)
+
+    <b>return</b> _execute()
+
+<b>return</b> response_callback(call)</code></pre>
+          <p>An <strong>awaitable</strong> is an object you can use with <code>await</code> to get a result. A coroutine object is one kind. Look closely at the two different coroutine objects in this example. The first, <code>call</code>, will produce an HTTP response. The second, <code>_execute()</code>, will produce a boolean. It's the second one that <code>exists</code> hands us.</p>
+          <p>Now the return annotation on <code>exists</code> reads almost like a trace. The SDK defines <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L29-L34"><code>Result</code></a> as <code>Union[T, Awaitable[T]]</code>. For <code>executor.Result[bool]</code>, substitute <code>bool</code> for <code>T</code>: either a boolean or an awaitable that produces one.</p>
+          <p>How does <code>_execute</code> know which call to await? It was defined inside <code>execute</code> and keeps access to the local names <code>call</code> and <code>response_callback</code>, even after <code>execute</code> returns. Python calls this a <strong>closure</strong>. There's no need to stash a pending request on the collection, where the next search might overwrite it.</p>
+          <details>
+            <summary>Can the callback itself be async?</summary>
+            <p>On the awaitable path, yes. The full code checks the callback's return value and awaits it too if necessary. On the immediate path it asserts that the callback didn't return an awaitable. Our ordinary <code>resp</code> works on both paths.</p>
+            <p>Notice the two <code>try</code> blocks in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L78-L99">the original</a>. The outer one can catch an exception raised while calling <code>get</code>. By the time a coroutine fails during <code>await</code>, we've left that block. The inner one gives the exception callback a chance to handle that failure too. By default it <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L33-L38">raises the exception again</a>.</p>
+          </details>
+        </section>
+
+        <section id="tick">
+          <h2>When does a tick fit?</h2>
+          <p>We have a way to postpone work. Who actually runs it? Add this last function to the script:</p>
+          <pre><code><b>async def</b> probe(send):
+    api = _CollectionsAsync(Reply(send))
+    answer = api.exists(<s>"article"</s>)
+    print(<s>"awaitable?"</s>, inspect.isawaitable(answer))
+    loop = asyncio.get_running_loop()
+    loop.call_soon(print, <s>"tick"</s>)
+    print(<s>"result"</s>, <b>await</b> answer)</code></pre>
+          <div class="pair">
+            <div>
+              <p>In a standalone script, <code>asyncio.run(probe(later))</code> creates an <strong>event loop</strong> and runs <code>probe</code> as a <strong>task</strong>. A task keeps track of a coroutine's progress so the loop can resume it when it's ready. The loop runs one task or callback at a time on its thread.</p>
+              <p>We've asked the loop to run <code>print("tick")</code> at its next opportunity. Which comes first, <code>tick</code> or <code>send</code>? And could the result beat the tick?</p>
+            </div>
+            <aside><h3>In a notebook?</h3>If your environment already runs an asyncio loop and supports top-level <code>await</code>, use <code>await probe(later)</code> there. Don't try to start a second loop with <code>asyncio.run</code> in the same thread.</aside>
+          </div>
+          <figure class="lab">
+            <details open><summary>With sleep(0)</summary><pre><code>asyncio.run(probe(later))
+
+# get /schema/Article
+# awaitable? True
+# send
+# tick
+# result False</code></pre><p>Awaiting <code>answer</code> takes us straight into <code>_execute</code> and on into <code>later</code>, in the same task. It prints <code>send</code>. Then <code>sleep(0)</code> deliberately suspends the task, giving the queued print a turn.</p></details>
+            <details><summary>Without sleep(0)</summary><pre><code><b>async def</b> ready():
+    print(<s>"send"</s>)
+    <b>return</b> Response(404)
+
+asyncio.run(probe(ready))
+
+# get /schema/Article
+# awaitable? True
+# send
+# result False
+# tick</code></pre><p>This coroutine finishes without suspending. The response passes through <code>resp</code> and we print the result before the loop gets to run the queued print. Both <code>await</code> expressions are still there.</p></details>
+            <figcaption>Replay of the two script runs with the SDK's collection methods and a substitute connection. Only the output from each probe is shown.</figcaption>
+          </figure>
+          <p><code>await</code> lets a task suspend. It doesn't force a switch or start another thread. In a real request, the HTTP library might need bytes that haven't arrived. While the task waits, the loop can run other ready work. If there's none, it can wait for I/O or a timer. When the bytes are available, the loop can schedule the waiting task to resume.</p>
+          <p>That's why two consecutive calls written as <code>await first()</code> and <code>await second()</code> still run in order. To overlap independent checks you'd have to schedule both, for instance with <code>asyncio.gather</code>. And if you call the synchronous client from that same loop thread, its blocking wait can keep every other task on the loop waiting too.</p>
+        </section>
+
+        <section id="two-callbacks">
+          <h2>Two callbacks</h2>
+          <p>Our substitute ignored <code>**options</code>. Change its reply to <code>Response(403)</code> and it would tell us the collection doesn't exist. That's a worrying answer to get when the server actually said "forbidden". Does the real client make that mistake?</p>
+          <p>Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L898-L913"><code>get</code></a> to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L731-L756"><code>_send</code></a>. There's another call to <code>executor.execute</code> inside it. This one calls the HTTP client's <code>send</code> method. The SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L230-L242">builds an HTTPX <code>Client</code> or <code>AsyncClient</code></a>, so this is where our two paths get an immediate response or a coroutine.</p>
+          <p>On the way back, the inner callback <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L706-L716">checks the status</a>. The outer one, our <code>resp</code>, converts an accepted reply to a boolean. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L389-L398"><code>exists</code> explicitly accepts 200 and 404</a>. A 403 raises <code>InsufficientPermissionsError</code> before <code>resp</code> can turn it into <code>False</code>.</p>
+          <p>To check this offline, I used HTTPX's <code>MockTransport</code> to supply the replies instead of replacing <code>get</code>. That kept both callbacks in the experiment. Both clients requested <code>GET /v1/schema/Article</code>. Both gave <code>True</code> for 200 and <code>False</code> for 404. For 403, the synchronous call raised the permissions error. The async call handed back a coroutine, and <em>awaiting it</em> raised the error. Compare that with the empty name, which failed before we had anything to await.</p>
+          <p>There was another way to share the work. An <a href="https://github.com/weaviate/weaviate-python-client/blob/5e4b879c7a4d1f81d947339194dd493125944278/weaviate/collections/collections/sync.py#L245-L263">earlier synchronous <code>exists</code></a> ran its async counterpart on <a href="https://github.com/weaviate/weaviate-python-client/blob/5e4b879c7a4d1f81d947339194dd493125944278/weaviate/event_loop.py#L31-L42">a loop in another thread</a> and blocked for the answer. That made the method a one-liner, but even a synchronous script needed the loop and thread. The <a href="https://github.com/weaviate/weaviate-python-client/commit/229b4af655c5f0b47ff00979e0a2f7904e83c781">split into two connections</a> lets this synchronous HTTP call run directly. In exchange, we have to understand those nested callbacks.</p>
+          <p>Here's a proposed shortcut. Can <code>execute</code> pick the right path <em>before</em> calling the method by checking <code>inspect.iscoroutinefunction(method)</code>?</p>
+          <details>
+            <summary>Try it on the outer call</summary>
+            <pre><code>method = Reply(later).get
+print(inspect.iscoroutinefunction(method))  # False</code></pre>
+            <p>I'd reject the shortcut. <code>get</code> is an ordinary function that returns whatever <code>send()</code> gives it. In this case that's a coroutine. The real <code>ConnectionAsync.get</code> is an ordinary function too. If we took the immediate path, we'd ask a coroutine for its <code>status_code</code>.</p>
+            <p>The useful question is the one we asked in <code>probe</code>: <em>is the object I just got back awaitable?</em> That works even when the function that handed it to us started with a plain <code>def</code>.</p>
+          </details>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../whose-job-is-it-to-check/"><span>← Chapter 14</span>Whose job is it to check?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
