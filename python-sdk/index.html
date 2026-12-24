@@ -3,13 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>One error. Zero failures? | After the Quickstart</title>
-  <meta name="description" content="Follow a failed object through the Weaviate Python client's batch importer. An illustrated chapter on queues, context managers and Python object identity.">
-  <link rel="stylesheet" href="chapter.css">
-  <script src="chapter.js" defer></script>
+  <title>After the Quickstart | Inside the Weaviate Python client</title>
+  <meta name="description" content="An illustrated book about reading, understanding and maintaining production Python, told through the source code of the Weaviate client.">
+  <link rel="stylesheet" href="book.css">
+  <link rel="stylesheet" href="contents.css">
+  <script>
+    // The first edition of the sample chapter lived at the book's root.
+    function followChapterBookmark() {
+      const sections = ['#chapter', '#four-spaces', '#indentation', '#queue', '#with', '#handoff', '#trace', '#review'];
+      if (sections.includes(location.hash)) location.replace('one-error-zero-failures/' + location.hash);
+    }
+    window.addEventListener('hashchange', followChapterBookmark);
+    followChapterBookmark();
+  </script>
+  <script src="book.js" defer></script>
 </head>
 <body id="top">
-  <a class="skip" href="#chapter">Skip to chapter</a>
+  <a class="skip" href="#contents">Skip to contents</a>
   <div class="progress" aria-hidden="true"></div>
   <header class="mast wrap">
     <a class="brand" href="#top">
@@ -21,7 +31,7 @@
       After the Quickstart
     </a>
     <div class="tools">
-      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch">SDK source <span aria-hidden="true">↗</span></a>
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
       <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
       <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -35,279 +45,190 @@
   <main class="wrap">
     <div class="cover">
       <div class="cover-copy">
-        <div class="eyebrow"><span>Chapter 22</span> Batching</div>
-        <h1>One error.<br><em>Zero failures?</em></h1>
-        <p>Move one line of Python four spaces to the right and a failed object disappears from your import report. Where did it go?</p>
-        <div class="meta">
-          <span>Weaviate Python client</span><span>9 min read</span>
-        </div>
+        <div class="eyebrow"><span>Production Python</span> An illustrated guide</div>
+        <h1>After the<br><em>Quickstart</em></h1>
+        <p>You know how to use a Python library. What does it take to maintain one? Let's open up the Weaviate client and find out.</p>
+        <a class="sample" href="one-error-zero-failures/">
+          <span>Read chapter 22 <b aria-hidden="true">→</b></span>
+          <em>One error. Zero failures?</em>
+        </a>
       </div>
-      <img class="cover-art" src="trays.svg" width="560" height="412" alt="A slip marked with a red cross sits in the batch tray. The collection tray below it is still empty.">
+      <img class="cover-art" src="art/book.svg" width="560" height="440" alt="A book taken apart to reveal a pair of gears and a circuit diagram between the pages.">
     </div>
 
-    <div class="layout">
-      <nav class="contents" aria-label="In this chapter">
-        <h2 class="label">In this chapter</h2>
-        <ol>
-          <li><a href="#four-spaces" aria-current="location">Four spaces</a></li>
-          <li><a href="#queue">Into the queue</a></li>
-          <li><a href="#with">The word <code>as</code></a></li>
-          <li><a href="#handoff">The handoff</a></li>
-          <li><a href="#review">The next import</a></li>
+    <nav class="browse" aria-label="Browse the book">
+      <a href="#contents" aria-current="location">Contents</a>
+      <a href="#concepts">By concept</a>
+      <a href="#desk">Maintainer's desk</a>
+      <span>5 parts &nbsp;·&nbsp; 28 chapters</span>
+    </nav>
+
+    <div id="contents" class="directory">
+      <div class="opening">
+        <h2>Table of contents</h2>
+        <p>Start with <a href="one-error-zero-failures/">Chapter 22</a>. You can read it on its own, without a running database. The other chapters are planned.</p>
+      </div>
+      <div class="front-matter">
+        <p><span class="label">Preface</span> From user to maintainer</p>
+        <p><span class="label">Introduction</span> How to read this book and its code</p>
+      </div>
+
+      <div class="part" id="part-1">
+        <div class="part-title">
+          <img src="art/map.svg" alt="" width="240" height="160">
+          <div class="eyebrow"><span>Part I</span></div>
+          <h3>Finding your way around</h3>
+          <p>How do you read a codebase you didn't write?</p>
+        </div>
+        <div>
+          <ol>
+            <li><span>Where does this line of code go?<small>Trace <code>weaviate.connect_to_local()</code> from the package to the file that defines it.</small></span></li>
+            <li><span>A client is born<small>Find out when the client connects and who has to close it.</small></span></li>
+            <li><span>The collection that doesn't exist<small>Why can <code>collections.use()</code> succeed even if you misspell the name?</small></span></li>
+            <li><span>One query, there and back again<small>Follow <code>fetch_objects()</code> from a Python call to a gRPC request and back.</small></span></li>
+          </ol>
+          <p class="interlude"><span class="label">Interlude</span> How to read code you don't understand yet</p>
+        </div>
+      </div>
+
+      <div class="part" id="part-2">
+        <div class="part-title">
+          <img src="art/mechanism.svg" alt="" width="240" height="160" loading="lazy">
+          <div class="eyebrow"><span>Part II</span></div>
+          <h3>Reading production Python</h3>
+          <p>Why does this look so different from the Python I write?</p>
+        </div>
+        <div>
+          <ol start="5">
+            <li><span>The class that does nothing<small>Where does a class whose entire body is <code>pass</code> get its methods?</small></span></li>
+            <li><span>Functions that write functions<small>What does the <code>@executor.wrap("sync")</code> decorator change on that class?</small></span></li>
+            <li><span>Inside the square brackets<small>Follow a type variable from a generic collection to the objects in a query result.</small></span></li>
+            <li><span>Seven definitions of the same function<small>How does <code>@overload</code> tell a type checker which result to expect?</small></span></li>
+            <li><span>What your editor knows that Python doesn't<small>Try passing the wrong keys to a <code>TypedDict</code>. Who notices, and when?</small></span></li>
+            <li><span>When a dictionary isn't enough<small>Compare a dataclass that holds results with a Pydantic model that checks its inputs.</small></span></li>
+            <li><span>The hidden machinery of <code>with</code><small>What does a context manager do when an exception interrupts the block?</small></span></li>
+          </ol>
+          <p class="interlude"><span class="label">Interlude</span> A field guide to Python's underscores</p>
+        </div>
+      </div>
+
+      <div class="part" id="part-3">
+        <div class="part-title">
+          <img src="art/connectors.svg" alt="" width="240" height="160" loading="lazy">
+          <div class="eyebrow"><span>Part III</span></div>
+          <h3>Designing a library other people use</h3>
+          <p>What changes when your code becomes somebody else's dependency?</p>
+        </div>
+        <div>
+          <ol start="12">
+            <li><span>Why not just call the constructor?<small>Compare the local and cloud connection factories. What can each decide for you?</small></span></li>
+            <li><span>Making an API feel natural<small>Why put <code>fetch_objects()</code> on <code>collection.query</code> instead of the collection itself?</small></span></li>
+            <li><span>Whose job is it to check?<small>Decide which arguments to validate locally and which to leave to the server.</small></span></li>
+            <li><span>Two clients, one implementation<small>See how a shared executor serves callers with and without <code>await</code>.</small></span></li>
+            <li><span>Speaking two languages<small>Compare the work of sending JSON over HTTP with building a gRPC message.</small></span></li>
+            <li><span>The many ways a request can fail<small>A write times out. Can you safely retry it? What should the exception tell you?</small></span></li>
+          </ol>
+          <p class="interlude"><span class="label">Interlude</span> Is this abstraction earning its keep?</p>
+        </div>
+      </div>
+
+      <div class="part" id="part-4">
+        <div class="part-title">
+          <img src="art/conveyor.svg" alt="" width="240" height="160" loading="lazy">
+          <div class="eyebrow"><span>Part IV</span></div>
+          <h3>When one object becomes a million</h3>
+          <p>How fast can we send objects without losing track of what happened to them?</p>
+        </div>
+        <div>
+          <ol start="18">
+            <li><span>Why is my import so slow?<small>Measure how much of an import you spend waiting for the next reply.</small></span></li>
+            <li><span>Let's build a batcher<small>Start with a list and a loop. What happens to the last half-full batch?</small></span></li>
+            <li><span>The producer and the consumer<small>Use a queue and a worker thread, then make the producer outrun the worker.</small></span></li>
+            <li><span>How big should a batch be?<small>Compare a fixed limit with letting the client or the server set the pace.</small></span></li>
+            <li class="published"><a href="one-error-zero-failures/">One error. Zero failures?<small>Why is the list of failed objects still empty after <code>batch.flush()</code>?</small><strong>Read · 9 min →</strong></a></li>
+          </ol>
+          <p class="interlude"><span class="label">Interlude</span> The surprisingly difficult business of stopping</p>
+        </div>
+      </div>
+
+      <div class="part" id="part-5">
+        <div class="part-title">
+          <img src="art/workbench.svg" alt="" width="240" height="160" loading="lazy">
+          <div class="eyebrow"><span>Part V</span></div>
+          <h3>Becoming a maintainer</h3>
+          <p>How do you change software without breaking it for everyone else?</p>
+        </div>
+        <div>
+          <ol start="23">
+            <li><span>What exactly are we testing?<small>Which bugs would slip past a test that replaces the server with a mock?</small></span></li>
+            <li><span>The curious case of the disappearing properties<small>Reproduce a bug by swapping a list for a tuple, then write the regression test.</small></span></li>
+            <li><span>Yesterday's mistakes are today's API<small>Deprecate a constructor argument without changing what the client sends.</small></span></li>
+            <li><span>One client, many servers<small>When is a version check enough to tell you a server supports a feature?</small></span></li>
+            <li><span>Would you approve this pull request?<small>Trace a proposed change through its callers before you sign off.</small></span></li>
+            <li><span>From issue to release<small>Follow a fix through CI and packaging to the version you can install.</small></span></li>
+          </ol>
+          <p class="interlude"><span class="label">Epilogue</span> The next unfamiliar codebase</p>
+        </div>
+      </div>
+
+      <div class="part appendices">
+        <div class="part-title"><h3>Appendices</h3></div>
+        <ol type="A">
+          <li>An illustrated map of the Python client</li>
+          <li>The Python syntax field guide</li>
+          <li>A pattern catalogue</li>
+          <li>A maintainer's cookbook</li>
+          <li>Further reading</li>
         </ol>
-      </nav>
+      </div>
+    </div>
 
-      <article id="chapter">
-        <section id="four-spaces">
-          <h2>Four spaces</h2>
-          <div class="pair">
-            <div>
-              <p>There are two lines in the Weaviate Python client's test suite that look like they ought to disagree.</p>
-              <pre><code><b>assert</b> len(col.batch.failed_objects) == <i>0</i>
-<b>assert</b> batch.number_errors == <i>1</i></code></pre>
-            </div>
-            <aside><h3>Read along</h3>These assertions come from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L212-L240"><code>test_error_reset</code></a>. We'll work through the test in two halves. You won't need a running database.</aside>
-          </div>
-          <p>The test creates a collection with a text property called <code>name</code>. In the first import, it sends two objects. One has the number <code>1</code> where a name should be. The other has the string <code>"correct"</code>. We expect one failure, and the client agrees. So why can't we find the offending object?</p>
-          <p>Let's turn that test into a small import script. We'll use the synchronous client and fixed-size batches. Try moving the highlighted line out of the <code>with</code> block. Keep an eye on the last <code>print</code>.</p>
+    <div id="concepts" class="directory">
+      <div class="opening">
+        <h2>By concept</h2>
+        <p>Jump straight to an explanation in a published chapter.</p>
+      </div>
+      <div class="lookup">
+        <div>
+          <h3>Python</h3>
+          <a href="one-error-zero-failures/#with">Context managers and <code>as</code></a>
+          <a href="one-error-zero-failures/#default-factory">Dataclasses and <code>default_factory</code></a>
+          <a href="one-error-zero-failures/#handoff">Computed values with <code>@property</code></a>
+          <a href="one-error-zero-failures/#trace">Object identity and assignment</a>
+        </div>
+        <div>
+          <h3>Architecture</h3>
+          <a href="one-error-zero-failures/#queue">Queues and backpressure</a>
+          <a href="one-error-zero-failures/#with">Factory methods</a>
+          <a href="one-error-zero-failures/#shared-state">Locks and shared state</a>
+          <a href="one-error-zero-failures/#server-error">Errors as data</a>
+        </div>
+        <div>
+          <h3>Testing</h3>
+          <a href="one-error-zero-failures/#four-spaces">Reading assertions</a>
+          <a href="one-error-zero-failures/#indentation">Reproducing a failure</a>
+          <a href="one-error-zero-failures/#review">Testing across imports</a>
+          <a href="one-error-zero-failures/#review-the-diff">Regression tests</a>
+        </div>
+      </div>
+    </div>
 
-          <figure class="experiment" id="indentation">
-            <div class="editor">
-              <div class="toolbar">
-                <span class="label">Read the list</span>
-                <div class="choices" role="group" aria-label="Position of the highlighted assignment">
-                  <button type="button" data-position="inside" aria-pressed="true">Inside <code>with</code></button>
-                  <button type="button" data-position="outside" aria-pressed="false">After <code>with</code></button>
-                </div>
-              </div>
-              <pre><code><b>with</b> col.batch.fixed_size(<i>1</i>) <b>as</b> batch:
-    batch.add_object({<s>"name"</s>: <i>1</i>})
-    batch.add_object({<s>"name"</s>: <s>"correct"</s>})
-    batch.flush()
-    <u>print</u>(batch.number_errors)
-<mark><span id="indent">    </span>errors = col.batch.failed_objects</mark>
-<u>print</u>(<u>len</u>(errors))</code></pre>
-              <div class="output" aria-live="polite" aria-atomic="true">
-                <span class="label">Output</span>
-                <div><code>1</code> error counted</div>
-                <div><code id="reported">0</code> <span id="unit">objects</span> in <code>errors</code></div>
-              </div>
-            </div>
-            <figcaption><strong>Fig. 1</strong> A replay of the two outcomes, not a live server. The last line always runs <em>after</em> the block.</figcaption>
-          </figure>
-
-          <p>That last detail rules out an easy explanation. We didn't print too soon. Even if we wait until tomorrow to print the length of the list we saved inside the block, it'll still be zero.</p>
-          <p>My first instinct was to suspect a slow network request. A batch importer does work in the background, after all. Let's see how far that theory gets us.</p>
-        </section>
-
-        <section id="queue">
-          <h2>Into the queue</h2>
-          <p>If you'd written the simplest possible importer, you might have sent one object, waited for a response, then sent the next. You'd know exactly which line to put inside a <code>try</code> block. You'd also spend a lot of time waiting.</p>
-          <div class="pair">
-            <div>
-              <p>The batch importer splits those jobs. Your loop <em>produces</em> work. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L429-L481">background thread</a> takes objects off a queue and hands them to a pool of workers. The workers talk to Weaviate.</p>
-              <p>That division of labour changes the meaning of a familiar-looking return value:</p>
-              <pre><code>uid = batch.add_object({<s>"name"</s>: <i>1</i>})</code></pre>
-            </div>
-            <aside><h3>Fixed size, not serial</h3><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L263-L276"><code>fixed_size(1)</code></a> sends one object per request. By default, two requests can be in flight at once. We can't infer reply order from the order of the calls.</aside>
-          </div>
-          <p>Even the object with the invalid name gets a UUID. The client can assign an identity to an object before the server has seen it. A UUID tells us <em>which</em> object we submitted, not whether Weaviate accepted it.</p>
-
-          <figure class="route">
-            <div class="route-body">
-              <div><small>Your loop</small><code>add_object()</code></div>
-              <span class="arrow" aria-hidden="true"></span>
-              <div><small>Waiting to send</small><span class="queue-icons" aria-label="Two objects in the queue"><span>"correct"</span><span>1</span></span></div>
-              <span class="arrow" aria-hidden="true"></span>
-              <div><small>Two requests</small><code class="bad">1 <span>Rejected</span></code><code>"correct" <span>OK</span></code></div>
-            </div>
-            <figcaption><strong>Fig. 2</strong> One possible schedule. A worker may pick up the first object before we've even added the second.</figcaption>
-          </figure>
-
-          <p>Does that mean <code>add_object()</code> always returns immediately? Imagine reading a file from disk much faster than Weaviate can receive it. Left unchecked, our queue could grow to hold most of the file.</p>
-          <p>So <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L835-L849">after adding an object</a>, the client pauses the producer while the queue holds at least twice the configured batch size. With a batch size of one, even our second call can pause. This is <strong>backpressure</strong>: we're waiting for room in the queue, not confirmation that this particular object was written.</p>
-          <p>To find the point where the caller <em>does</em> wait for a reply, go to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L799-L808"><code>_BatchBase.flush</code></a>. Here's the entire loop:</p>
-          <div class="pair">
-            <pre><code><b>while</b> (
-    self.__active_requests &gt; <i>0</i>
-    <b>or</b> len(self.__batch_objects) &gt; <i>0</i>
-    <b>or</b> len(self.__batch_references) &gt; <i>0</i>
-):
-    time.sleep(<i>0.01</i>)
-    self.__check_bg_threads_alive()</code></pre>
-            <aside><h3>Why sleep?</h3>This is <em>polling</em>. The caller pauses for 10 milliseconds between checks rather than spinning continuously. In exchange, it may notice completion a little later.</aside>
-          </div>
-          <p>Read those three conditions as a small design review. Could we get away with checking just the queues? Imagine the worker has taken the last object and sent it, but the reply is still on the wire. Both queues are empty. One request is active. Without the first condition, we'd walk straight past it.</p>
-          <p>In our example, by the time <code>flush()</code> returns, both requests have finished. Look at what's missing from that loop: nothing in it updates <code>col.batch.failed_objects</code>.</p>
-          <details>
-            <summary>Where does the server error turn into a Python object?</summary>
-            <p>There's a wrinkle here because we chose a batch size of one. When Weaviate rejects that one object, it has rejected <em>every</em> object in the request. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L131-L163">gRPC response handler</a> raises <code>WeaviateInsertManyAllFailedError</code>.</p>
-            <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L623-L662">worker catches the exception</a> and builds an <code>ErrorObject</code> for each object in that request. That's how the failure comes back to us as data rather than an exception raised at <code>add_object()</code>. An invalid argument caught locally can still raise at the call site.</p>
-          </details>
-        </section>
-
-        <section id="with">
-          <h2>Follow the word <em>as</em></h2>
-          <p>Go back to the first line of the import. How many objects called <code>batch</code> are we dealing with?</p>
-          <pre><code><b>with</b> <mark>col.batch</mark>.fixed_size(<i>1</i>) <b>as</b> <mark>batch</mark>:</code></pre>
-          <p>I find it helps to give everything on that line a different name. There's even an object in the middle that we haven't named at all.</p>
-          <pre><code>wrapper = col.batch
-manager = wrapper.fixed_size(<i>1</i>)
-<b>with</b> manager <b>as</b> active_batch:
-    active_batch.add_object({<s>"name"</s>: <i>1</i>})</code></pre>
-          <p>The <strong>wrapper</strong> lives on the collection. Its <code>fixed_size</code> method is a factory: it makes a new batch, wraps it in a <strong>context manager</strong> and returns the manager. Python then calls the manager's <code>__enter__</code> method. Whatever that method returns is what we get after <code>as</code>.</p>
-          <div class="pair">
-            <div>
-              <p>Here's the relevant code from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L518-L528"><code>_ContextManagerSync</code></a>, in the order Python calls it, with type annotations left out:</p>
-              <pre><code><b>def</b> __enter__(self):
-    self.__current_batch._start()
-    <b>return</b> self.__current_batch
-
-<b>def</b> __exit__(
-    self, exc_type, exc_val, exc_tb
-):
-    self.__current_batch._shutdown()
-    self.__current_batch._wait()</code></pre>
-            </div>
-            <aside><h3>Finding the right class</h3>Despite the name, <code>_BatchCollectionSync</code> is used for streaming. Follow the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L263-L276">factory's return line</a> instead. Fixed-size batching uses <code>_BatchCollection</code>, which inherits from <code>_BatchBase</code>.</aside>
-          </div>
-          <p>A manager can return itself. This one hands us the <strong>active batch</strong> instead. That's why we call <code>add_object()</code> on <code>batch</code>, even though it's the manager that knows what to do when we leave the block.</p>
-          <p>Moving our assignment four spaces to the left puts a call to <code>__exit__</code> between <code>flush()</code> and the moment we read the list. Which of those two calls inside <code>__exit__</code> should we follow?</p>
-          <p>Here's a good reason to read past the method names. For fixed-size batching, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L369-L396"><code>_start()</code> and <code>_wait()</code></a> both contain just <code>pass</code>. The constructor has already started the background threads. The waiting happens inside <code>_shutdown()</code>.</p>
-        </section>
-
-        <section id="handoff">
-          <h2>The handoff</h2>
-          <p>Before we open <code>_shutdown()</code>, let's work backwards from the number we're trying to explain. What does <code>batch.number_errors</code> actually count? I've given the results container a short local name here:</p>
-          <div class="pair">
-            <pre><code><b>@property</b>
-<b>def</b> number_errors(self) -&gt; int:
-    data = self.__results_for_wrapper
-    <b>return</b> (
-        len(data.failed_objects)
-        + len(data.failed_references)
-    )</code></pre>
-            <aside><h3>Python · @property</h3>There's no integer counter to increment here. Reading <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L372-L377"><code>number_errors</code></a> runs this function. It counts failed references too, though our example has none.</aside>
-          </div>
-          <p>So the active batch has a list of failed objects. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L112-L119">wrapper's property</a> reads a list with exactly the same name. Are they the same list?</p>
-          <p>The answer is tucked away in two assignments in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L309-L311">batch constructor</a>:</p>
-          <pre><code>self.__results_for_wrapper_backup = results
-self.__results_for_wrapper = (
-    _BatchDataWrapper()
-)</code></pre>
-          <p>The first assignment keeps a reference to the results container the wrapper passed in. The second makes another one. Think of them as two trays, each starting with its own empty list.</p>
-          <details>
-            <summary>How do we know each tray gets its own list?</summary>
-            <p>Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L238-L243">dataclass that holds the results</a>. Here's the field we're interested in:</p>
-            <pre><code>failed_objects: List[ErrorObject] = field(
-    default_factory=list
-)</code></pre>
-            <p>Notice the missing parentheses after <code>list</code>. We're passing the <code>list</code> type itself, not the result of calling it. Each time we construct a container without supplying <code>failed_objects</code>, the generated initializer calls <code>list()</code> for us. That's where the two empty lists come from.</p>
-          </details>
-          <p>The workers <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L754-L756">record errors under a lock</a> in the batch's private tray. The lock keeps workers from updating those results at the same time. But what if the client handed your application that list? You could iterate over it, or even clear it, without ever taking the lock. The SDK keeps the working list private while the workers use it.</p>
-          <p>When we leave the block, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L385-L402"><code>_shutdown()</code></a> flushes again, signals the background threads to stop and waits for the scheduler to finish. Then it does something wonderfully ordinary. With shorter names, the crucial line reads:</p>
-          <pre><code>public.failed_objects = private.failed_objects</code></pre>
-          <p>That's an assignment. It doesn't put an error into the empty list. It makes the public attribute point to a <em>different list</em>.</p>
-
-          <figure class="trace spread" id="trace">
-            <div class="trace-frame">
-              <div class="toolbar">
-                <span class="label">Follow the lists</span>
-                <div class="trace-buttons">
-                  <button type="button" id="back" aria-label="Previous step" disabled>←</button>
-                  <span id="count">1 / 4</span>
-                  <button type="button" id="next" aria-label="Next step">→</button>
-                </div>
-              </div>
-              <div class="trace-points" role="group" aria-label="Batch lifecycle">
-                <button type="button" aria-pressed="true">Open</button>
-                <button type="button" aria-pressed="false">Record error</button>
-                <button type="button" aria-pressed="false">Flush returns</button>
-                <button type="button" aria-pressed="false">Exit</button>
-              </div>
-              <div class="map" aria-hidden="true">
-                <div class="pointer"><span>Active batch</span><code>private.<wbr>failed_objects</code></div>
-                <div class="pointer" id="public"><span>Collection wrapper</span><code>col.batch.<wbr>failed_objects</code></div>
-                <div class="pointer" id="saved"><span>Saved inside <code>with</code></span><code>errors</code></div>
-                <svg class="links" viewBox="0 0 100 180" preserveAspectRatio="none">
-                  <defs>
-                    <marker id="tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><polygon points="0,0 8,4 0,8"/></marker>
-                  </defs>
-                  <path d="M0 30H100"/>
-                  <path id="public-link" d="M0 90C50 90 50 138 100 138"/>
-                  <path id="saved-link" d="M0 150H100"/>
-                </svg>
-                <div class="list" id="list-b"><span>List B</span><code id="list-value">[]</code></div>
-                <div class="list" id="list-a"><span>List A</span><code>[]</code></div>
-              </div>
-              <div class="trace-caption" aria-live="polite" aria-atomic="true">
-                <strong id="step-title">Two empty lists.</strong>
-                <span id="step-copy">The wrapper starts with list A. The active batch gets its own list B. They compare equal, but they're different objects.</span>
-              </div>
-            </div>
-            <figcaption><strong>Fig. 3</strong> Each arrow means "refers to". Step through the import, then go back and compare the last two frames.</figcaption>
-          </figure>
-
-          <p>Now try reading our two assertions again. The first asks for the length of list A. The second counts the error in list B. Both pass. And our unlucky report writer saved a reference to A just before the wrapper switched to B.</p>
-          <blockquote>Flushing finishes the work. Leaving the block makes the finished list available on the wrapper.</blockquote>
-          <details>
-            <summary>What if the loop raises an exception?</summary>
-            <p>Once entry succeeds, Python calls <code>__exit__</code> even if the body raises. This manager still tries to shut down the batch. It returns <code>None</code>, so if cleanup succeeds, the original exception continues up the stack. If shutdown itself fails, don't assume the handoff happened.</p>
-            <p>This <code>with</code> block is not a database transaction. Raising an exception won't undo earlier writes. In fact, because shutdown calls <code>flush()</code>, objects still in the queue when your loop raised can be written <em>after</em> the exception.</p>
-          </details>
-        </section>
-
-        <section id="review">
-          <h2>The next import</h2>
-          <p>There's a reason the test is called <code>test_error_reset</code>. It doesn't end when we find the missing object.</p>
-          <p>Suppose we keep the first report and run a second import on the same collection. This time we use dynamic batching, as the test does. The new bad name is <code>2</code>. Before reading on, predict the two names we'll print.</p>
-          <div class="pair">
-            <pre><code>first = col.batch.failed_objects
-
-<b>with</b> col.batch.dynamic() <b>as</b> batch:
-    batch.add_object({<s>"name"</s>: <i>2</i>})
-    batch.add_object({<s>"name"</s>: <s>"correct"</s>})
-
-second = col.batch.failed_objects
-<b>for</b> report <b>in</b> (first, second):
-    obj = report[<i>0</i>].object_
-    <u>print</u>(obj.properties[<s>"name"</s>])</code></pre>
-            <aside><h3>No explicit flush?</h3>We only needed it earlier to inspect the count <em>inside</em> the block after the replies came back. On normal exit the manager takes care of flushing for us.</aside>
-          </div>
-          <details>
-            <summary>Check your prediction</summary>
-            <p>It prints <code>1</code>, then <code>2</code>. The call to <code>dynamic()</code> gives the wrapper a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L241-L261">fresh results container</a>, even before <code>__enter__</code> runs. The name <code>first</code> still refers to our original list B. No one has emptied it.</p>
-            <p>Try a second prediction: what would <code>first is second</code> give us if both imports had succeeded? Still <code>False</code>. Two empty lists can have the same contents without being the same object. Python's <code>==</code> tests equality here; <code>is</code> tests identity.</p>
-          </details>
-
-          <h3 class="subhead">Would you approve this change?</h3>
-          <p>Imagine a contributor suggests reusing the old list to save an allocation. Here's the idea, reduced to the one field we're interested in:</p>
-          <pre class="diff" aria-label="Proposed change: clear the existing list instead of assigning a fresh list"><code><span class="remove">- public.failed_objects = []</span>
-<span class="add">+ public.failed_objects.clear()</span></code></pre>
-          <p>In either version the wrapper starts the new import with an empty list. If that's all your test checks, both versions pass. Which assertion would you want to see before merging?</p>
-          <details>
-            <summary>Read the review</summary>
-            <p>I'd ask for a change. Calling <code>clear()</code> mutates the very list the caller saved as <code>first</code>. A caller could lose the first report simply by starting a second import.</p>
-            <p>The last few lines of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L222-L240">real test</a> already guard against that. After checking the second report, the test goes back to the <em>first</em> one and checks that its single failed object still has <code>name == 1</code>. It protects what the caller needs, without insisting on a particular implementation of the reset.</p>
-          </details>
-
-          <h3 class="subhead">Back to the import script</h3>
-          <p>For a report, I'd drop the explicit flush and read the failures just after the block. If I needed to stop feeding a long import after too many errors, I'd check <code>batch.number_errors</code> inside the loop, remembering that more replies may still arrive.</p>
-          <pre><code><b>with</b> col.batch.fixed_size(<i>100</i>) <b>as</b> batch:
-    <b>for</b> row <b>in</b> rows:
-        batch.add_object(row)
-
-<b>for</b> error <b>in</b> col.batch.failed_objects:
-    <u>print</u>(error.object_.uuid, error.message)</code></pre>
-          <p>Four spaces fixed our report. The part I'd take to the next code review is the question that explained those spaces: <em>if I keep a reference to this object, what can someone else still do to it?</em></p>
-          <div class="endmark" aria-hidden="true">◆</div>
-        </section>
-      </article>
+    <div id="desk" class="directory">
+      <div class="opening">
+        <h2>Maintainer's desk</h2>
+        <p>Start with a task and work through a real example from the client.</p>
+      </div>
+      <div class="tasks">
+        <a href="one-error-zero-failures/#four-spaces">Investigate a bug<small>Reproduce an empty import report by moving one line of Python.</small></a>
+        <a href="one-error-zero-failures/#with">Read unfamiliar code<small>Follow a factory's return value to the class that handles fixed-size batching.</small></a>
+        <a href="one-error-zero-failures/#review-the-diff">Review a change<small>Would you replace a fresh list with a call to <code>clear()</code>?</small></a>
+        <a href="one-error-zero-failures/#report">Report a failed import<small>Decide when to check the error count and when to read the list.</small></a>
+      </div>
     </div>
   </main>
   <footer class="wrap">
     <div><strong>After the Quickstart</strong> <span>Unofficial illustrated guide to the Weaviate Python client</span></div>
-    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+    <a href="#top">Back to top ↑</a>
   </footer>
 </body>
 </html>

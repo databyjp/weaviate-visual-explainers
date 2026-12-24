@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none" stroke="#162f2c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <title>A route across a folded map</title>
+  <defs>
+    <pattern id="map-shade" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M0 0v3" stroke-width="1"/>
+    </pattern>
+    <pattern id="map-shadow" width="2.5" height="2.5" patternUnits="userSpaceOnUse" patternTransform="rotate(67)">
+      <path d="M0 0v3" stroke-width=".9"/>
+    </pattern>
+    <path id="paper" d="M25 45 93 16l68 27 68-28-16 102-68 28-68-27-68 29Z"/>
+    <path id="border" d="M29 48 92 21l68 27 63-26-14 92-63 26-68-27-63 26Z"/>
+    <clipPath id="chart"><use href="#border"/></clipPath>
+    <g id="pine" stroke-width="1.1">
+      <path d="M0 0v-4"/>
+      <path fill="#6ba58e" d="M-4-3-1.5-7h-1.4L0-13l3 6H1.5L4-3Z"/>
+      <path fill="#162f2c" stroke="none" d="M0-12v9h4L1-7h2Z"/>
+    </g>
+  </defs>
+  <path fill="url(#map-shadow)" opacity=".6" stroke="none" d="m10 148 61-39 125-12 37 21-75 34-67-25Z"/>
+  <use href="#paper" y="2.8" fill="#6ba58e"/>
+  <use href="#paper" fill="#fff9e7"/>
+  <g clip-path="url(#chart)">
+    <g fill="#b4cfb4" stroke="none">
+      <path d="M17 35 92 9l-3 33c-10-3-13 6-20 6-14 0-14 11-27 12S31 83 14 79Z"/>
+      <path d="M80 126c6-25-13-16-9-28s21-20 28-6 17 5 25 14 22 6 32-4 17-2 19 6 0 16 13 17l-44 25Z"/>
+      <path d="M117 22c6 23 31 20 24 34s9 18 16 8 15-6 23-7 22-6 24-31Z"/>
+    </g>
+    <path d="M133 24c1 21-24 14-23 29s24 14 9 26-27 18-11 36l13 17" stroke="#6ba58e" stroke-width="6"/>
+    <path d="M133 24c1 21-24 14-23 29s24 14 9 26-27 18-11 36l13 17" stroke="#fff9e7" stroke-width="1"/>
+    <path d="M11 88c20 5 29-15 33-8s-14 9-20 17-7 18 3 23 27-4 40 10l-53 17Z" fill="#6ba58e" stroke-width=".85"/>
+    <path d="m17 95 9-4m-10 12 5-2m1 29 16-7m-3-18 2-1" stroke="#fff9e7" stroke-width="1"/>
+    <g stroke-width="1.1">
+      <path d="m32 65 13-20 6 6 11-19 15 18Z" fill="#fff9e7"/>
+      <path d="m45 45 1 8-3 2 1 5 7-9Zm17-13-1 10 4 1-2 4 5 6 9-3Z" fill="#6ba58e"/>
+      <path d="m51 51-5 8m7-10 5-2 3-5m-9 12 5-4"/>
+    </g>
+    <use href="#pine" x="83" y="106"/><use href="#pine" x="91" y="101"/>
+    <use href="#pine" x="94" y="112"/><use href="#pine" x="152" y="114"/>
+    <use href="#pine" x="161" y="119"/><use href="#pine" x="165" y="108"/>
+    <g transform="matrix(1 -.4 -.15 1 191 96)" stroke-width="1.1">
+      <circle r="11" fill="#e6c487"/><circle r="8.5" fill="#fff9e7"/>
+      <path d="M0-17 3-3 15 0 3 3 0 17-3 3-15 0-3-3Z" fill="#fff9e7"/>
+      <path d="M0 0v-17l3 14ZM0 0h15L3 3ZM0 0v17l-3-14ZM0 0h-15l12-3Z" fill="#162f2c" stroke="none"/>
+    </g>
+  </g>
+  <path d="m93 16 68 27-16 102-68-27Z" fill="#6ba58e" fill-opacity=".22"/>
+  <path d="m93 17 8 3-23 97Zm67 27-15 100-8-3Z" fill="url(#map-shade)" opacity=".6" stroke="none"/>
+  <use href="#border" stroke-width=".85"/>
+  <path d="M34 113c-6-16 26-14 33-26 6-11-20-10-11-22 7-9 21-11 30-7 19 8 12 29 29 38 22 12 36-10 23-17-13-7-18 11-3 11 21 0 20-23 47-23" stroke="#cc4228" stroke-width="3" stroke-dasharray="5 5"/>
+  <circle cx="34" cy="113" r="5" fill="#cc4228"/><circle cx="34" cy="113" r="1.8" fill="#fff9e7" stroke="none"/>
+  <ellipse cx="184" cy="67" rx="12" ry="4" fill="url(#map-shade)" stroke-width="1" transform="rotate(-15 184 67)"/>
+  <path d="M182 67c-6-13-18-26-18-38a20 20 0 1 1 40 0c0 13-14 27-22 38Z" fill="#162f2c"/>
+  <path d="M182 67c-6-13-20-27-20-38a19 19 0 1 1 38 0c0 11-13 25-18 38Z" fill="#cc4228"/>
+  <circle cx="181" cy="29" r="8.5" fill="#fff9e7"/>
+  <path d="M166 30a15 15 0 0 1 13-16m-12 21 2 4" stroke="#fff9e7" stroke-width="1.3"/>
+  <path d="m150 15-8-5m6 18-13-1m18 13-7 4" stroke="#cc4228" stroke-width="2"/>
+</svg>

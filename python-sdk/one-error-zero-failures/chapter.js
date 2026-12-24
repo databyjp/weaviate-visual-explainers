@@ -1,12 +1,3 @@
-const root = document.documentElement;
-for (const [id, setting] of [['theme', 'dark'], ['size', 'large']]) {
-  const button = document.getElementById(id);
-  button.addEventListener('click', () => {
-    button.setAttribute('aria-pressed', String(root.classList.toggle(setting)));
-    updateProgress();
-  });
-}
-
 const positions = document.querySelectorAll('[data-position]');
 for (const button of positions) {
   button.addEventListener('click', () => {
@@ -50,20 +41,3 @@ function showStep(index) {
 points.forEach((point, i) => point.addEventListener('click', () => showStep(i)));
 back.addEventListener('click', () => showStep(current - 1));
 next.addEventListener('click', () => showStep(current + 1));
-
-const sections = Array.from(document.querySelectorAll('article section'));
-const links = document.querySelectorAll('.contents a');
-const progress = document.querySelector('.progress');
-function updateProgress() {
-  const scrollable = root.scrollHeight - innerHeight;
-  const fraction = scrollable > 0 ? Math.min(1, Math.max(0, scrollY / scrollable)) : 0;
-  progress.style.transform = `scaleX(${fraction})`;
-  const active = sections.reduce((found, section, i) =>
-    section.getBoundingClientRect().top <= innerHeight * 0.25 ? i : found, 0);
-  links.forEach((link, i) => {
-    if (i === active) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  });
-}
-window.addEventListener('scroll', updateProgress, { passive: true });
-new ResizeObserver(updateProgress).observe(document.body);

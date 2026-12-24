@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" fill="none" stroke="#162f2c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>A field guide, taken apart</title>
+  <defs>
+    <pattern id="shadow" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(64)">
+      <path d="M0 0V4" stroke-width="1.4"/>
+    </pattern>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(34)">
+      <path d="M0 0V4" stroke-width="1.6"/>
+    </pattern>
+    <pattern id="grain" patternUnits="userSpaceOnUse" width="5" height="5">
+      <circle cx="2" cy="2" r=".9" fill="#173832" stroke="none"/>
+    </pattern>
+    <g id="board">
+      <path fill="#17594d" d="m76 98 282 82 142-98v10L358 191 76 109Z"/>
+      <path fill="url(#hatch)" d="m358 180 142-98v10L358 191Z"/>
+      <path fill="#65a98f" d="M76 98 218 0l282 82-142 98Z"/>
+    </g>
+    <g id="wheel">
+      <path d="M-10-39v-12h20v12l11 5 9-9 14 14-9 9 5 11h12v19H40l-5 11 9 9-14 14-9-9-11 5v12h-20V40l-11-5-9 9-14-14 9-9-5-11h-12V-9h12l5-11-9-9 14-14 9 9Z"/>
+      <circle r="28" fill="#c36632"/><circle r="24" fill="#f8cf83"/><circle r="13" fill="#193e36"/>
+      <path d="M-12 2a13 13 0 0 1 24 0 13 13 0 0 1-24 0Z" fill="#fcf6df"/>
+    </g>
+  </defs>
+
+  <!-- Page block, endpaper and ribbon. -->
+  <path d="m17 342 160-109 337 98-159 108Z" stroke="none" fill="url(#shadow)" opacity=".63"/>
+  <use href="#board" y="232"/>
+  <path fill="#fff1cf" d="M82 306v17q0 9 10 12l263 76 135-93v-29Z"/>
+  <path fill="#f0d79e" d="M355 411v-28l135-94v29Z"/>
+  <path d="m86 316 269 78 134-93M89 322l266 77 133-92M91 328l264 77 134-93" stroke-width="1.1"/>
+  <path fill="#fff9e7" d="M82 307 217 213l273 78-135 94Z"/>
+  <g transform="matrix(1 .29 -.71 .49 217 213)">
+    <path d="M14 10h244v166H14Z" fill="url(#grain)" opacity=".22"/>
+    <path d="M30 107h42m8 0h17M43 120h49m-49 13h29m8 0h48m-85 13h53m-67 13h16" stroke-width="5"/>
+    <path d="M151 93v45h29m22 0h24v-27m-35 38v16h44" stroke="#327862" stroke-width="4"/>
+    <g fill="#90bea1"><circle cx="191" cy="138" r="11"/><circle cx="226" cy="104" r="7"/><circle cx="240" cy="165" r="5"/></g>
+  </g>
+  <path d="m82 307 135-94 273 78-71 48-173 5Z" fill="url(#hatch)" stroke="none" opacity=".7"/>
+  <path fill="#d84426" d="m156 335 36 10-8 65-17-19-18 8Z"/>
+  <path d="m156 335 36 10-2 13-35-10Z" fill="url(#hatch)" stroke="none"/>
+  <path d="m161 345-5 43m29-36-5 45" stroke="#ffc798" stroke-width="1.3"/>
+
+  <!-- Dashed registration lines join the separated layers. -->
+  <path stroke-dasharray="5 7" stroke-width="1.8" d="M83 109v192m273-110v190M489 99v185M218 24v186"/>
+  <path d="M81 222 217 128l274 79v10l-135 93-275-79Z" fill="#ecd59f"/>
+  <path d="M356 310v-11l135-92v10Z" fill="url(#hatch)"/>
+  <path d="M81 222 217 128l274 79-135 93Z" fill="#fff9e7"/>
+  <path d="m88 227 267 77 128-89" stroke-width="1.2"/>
+  <g transform="matrix(1 .29 -.71 .49 217 128)">
+    <path d="M10 10h250v169H10Z"/>
+    <path d="M18 142h32v-26h58m-6-21H60V73H32m117 77v16h80m-11-51h25V74h-28" stroke-width="3.5"/>
+    <g fill="#cb4227"><circle cx="18" cy="142" r="5"/><circle cx="32" cy="73" r="5"/><circle cx="229" cy="166" r="5"/></g>
+    <path d="M0 0h274v57L0 109Z" fill="url(#grain)" stroke="none"/>
+    <g transform="translate(117 125)">
+      <use href="#wheel" fill="#875f32"/><use href="#wheel" x="-7" y="-10" fill="#e9b85f"/>
+      <path d="m-57-19v8m17 20v14m30 18v8m21-15v8m32-45v10"/>
+    </g>
+    <g transform="translate(194 101) scale(.63) rotate(28)">
+      <use href="#wheel" fill="#1d6257"/><use href="#wheel" x="-13" y="-10" fill="#7fba9b"/>
+    </g>
+  </g>
+
+  <!-- Cloth cover, spine and foil stamping. -->
+  <use href="#board" y="13"/>
+  <path d="M76 111 218 13l282 82-142 98Z" fill="url(#grain)" stroke="none" opacity=".45"/>
+  <path d="M76 122q-10-7 0-14l136-94q5-4 13-1l19 6-143 99-25-7" fill="#1c6558"/>
+  <path d="m79 110 136-93m-109 102 142-98" stroke="#ffedb9" stroke-width="2"/>
+  <path d="m93 97 24 7m-18-11 24 7m69-71 23 7m-17-11 23 7" stroke="#e6c487" stroke-width="4"/>
+  <g transform="matrix(1 .29 -.71 .49 218 13)">
+    <rect x="44" y="14" width="222" height="169" rx="7" fill="#24735f"/>
+    <rect x="51" y="21" width="208" height="155" rx="5" stroke="#ffdf9e" stroke-width="2.3"/>
+    <g stroke="#efce8c" stroke-width="2">
+      <path d="M65 36h52m76 0h52M65 161h52m76 0h52M66 49v31m178-31v31M66 114v32m178-32v32"/>
+      <path d="M127 36h57m-57 125h57" stroke-dasharray="2 6"/>
+    </g>
+    <g stroke="#142e29" stroke-width="11"><path d="m128 71-33 26 33 26m54-52 33 26-33 26m-17-64-19 77"/></g>
+    <path d="m125 67-33 26 33 26m54-52 33 26-33 26" stroke="#fffae4" stroke-width="10"/>
+    <path d="m162 55-19 77" stroke="#f4b050" stroke-width="10"/>
+  </g>
+  <path d="m384 181 96-66" stroke="#e4e3b5" stroke-width="1.6"/>
+  <g stroke="#c54427" stroke-width="3.4">
+    <path d="M117 55 97 30m4 42L67 58m28 37-21 1m372-37 13-23m4 34 28-15"/>
+    <path d="M401 364q111 11 118-60c1-34-36-22-28-2 14 32 50-20 46-60q-3-39-28-57" stroke-dasharray="5 8" stroke-width="2.8"/>
+    <path d="m522 182-19-3 2 19"/>
+    <path d="M51 160v22m-11-11h22M25 191v10m-5-5h10M497 386v14m-7-7h14" stroke-width="2.4"/>
+  </g>
+</svg>

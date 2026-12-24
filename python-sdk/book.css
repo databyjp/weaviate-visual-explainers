@@ -106,7 +106,7 @@ h1 em { color: var(--accent); letter-spacing: -.04em; }
 .contents a[aria-current] { font-weight: 660; }
 .contents a[aria-current]::after { position: absolute; content: ''; left: -2px; top: .25rem; bottom: .25rem; width: 3px; background: var(--accent); }
 article { min-width: 0; font: var(--body)/1.57 var(--serif); }
-section { scroll-margin-top: 2.65rem; }
+article [id] { scroll-margin-top: 2.65rem; }
 section + section { margin-top: 3.15em; }
 section > * { max-width: var(--column); }
 @media (min-width: 1061px) {
