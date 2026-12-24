@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A pattern catalogue | After the Quickstart</title>
+  <meta name="description" content="Two calls look alike. One adds a setting to an object you already have. The other gives you a new object. How can you tell which code is safe to reuse?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Appendix C</span> After the Quickstart</div>
+        <h1 class="short">A pattern <em>catalogue</em></h1>
+        <p>Two calls look alike. One adds a setting to an object you already have. The other gives you a new object. How can you tell which code is safe to reuse?</p>
+        <div class="meta"><a href="../#contents">Table of contents</a><span>7 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/connectors.svg" width="240" height="160" alt="">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="On this page">
+        <h2 class="label">On this page</h2>
+        <ol>
+          <li><a href="#fluent-builder" aria-current="location">Fluent builder</a></li>
+          <li><a href="#scoped-handle">Scoped handle</a></li>
+          <li><a href="#copy-path">Copy before extending</a></li>
+          <li><a href="#expression-tree">Composite filters</a></li>
+          <li><a href="#cursor-iterator">Cursor iterator</a></li>
+          <li><a href="#header-adapter">Header adapter</a></li>
+          <li><a href="#partial-update">Partial updates</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="fluent-builder">
+          <h2>Fluent builder</h2>
+          <p><strong>When calls chain, check what the second call returns.</strong> Suppose two reports sort articles by title but break ties differently. You might save the common part:</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> Sort
+
+base = Sort.by_property(<s>"title"</s>)
+newest = base.by_creation_time(ascending=False)
+by_id = base.by_id()
+<b>assert</b> newest <b>is</b> by_id</code></pre>
+          <p>That assertion passes. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L235-L254"><code>Sort.by_property</code></a> starts a fresh builder. Each subsequent method <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L206-L228">appends a sort key and returns <code>self</code></a>. Fluent means you can chain the calls. It says nothing about whether they change the receiver.</p>
+          <p>When the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L135-L144">request builder</a> reads either variable now, it finds three keys. The ID only breaks ties left over after comparing both title and creation time. For two independent reports, start twice:</p>
+          <pre><code>newest = Sort.by_property(<s>"title"</s>).by_creation_time(False)
+by_id = Sort.by_property(<s>"title"</s>).by_id()</code></pre>
+          <p>An immutable builder could return a new sort with each addition. That would make branching easy, but break callers that add keys in a loop without assigning the return value. For a test that makes key order visible, borrow the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1538-L1578">two people aged 22</a>. Without a tie, a missing second key is hard to spot.</p>
+        </section>
+
+        <section id="scoped-handle">
+          <h2>Scoped handle</h2>
+          <p><strong>When a setting applies to many calls, check where it lives.</strong> Given a synchronous collection handle <code>articles</code> with no tenant selected, these calls make two independent selections without sending a request:</p>
+          <pre><code>east = articles.with_tenant(<s>"east"</s>)
+west = articles.with_tenant(<s>"west"</s>)
+<b>assert</b> articles.tenant <b>is</b> None
+<b>assert</b> east.tenant == <s>"east"</s>
+<b>assert</b> west.tenant == <s>"west"</s></code></pre>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L157-L176"><code>with_tenant</code></a> constructs another <code>Collection</code>. It passes the same connection and a different tenant to the constructor. Follow <code>tenant</code> into <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L112-L138">the data and query objects</a> to see how both writes and reads pick up that selection. Discard the return value here and you've selected nothing for the next call.</p>
+          <div class="pair">
+            <div>
+              <p>Passing a tenant on every operation would make the selection visible at each call site. A handle saves repetition, at the cost of having to trace a variable back to its creation. Name it for the tenant or pass it explicitly into the function doing the work.</p>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_tenants.py#L202-L224">two-tenant test</a> creates both handles before writing through the first. That order would catch a second selection that redirected the first handle.</p>
+            </div>
+            <aside><h3>Check both directions</h3>When adding a setting, try chaining in both orders. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L168-L199"><code>with_consistency_level</code> carries the tenant forward</a>, and <code>with_tenant</code> carries the consistency level forward. Each constructor call has to remember the other setting.</aside>
+          </div>
+        </section>
+
+        <section id="copy-path">
+          <h2>Copy before extending</h2>
+          <p><strong>When only part of a builder is reusable, find the first write.</strong> Here are three lines from a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_filter.py#L168-L188">reference filter test</a>, with the import added. The two conditions follow the same reference to different properties:</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> Filter
+
+ref = Filter.by_ref(<s>"hasCategory"</s>)
+name_filter = ref.by_property(<s>"name"</s>).equal(<s>"Electronics"</s>)
+rating_filter = ref.by_property(<s>"rating"</s>).greater_than(4)</code></pre>
+          <p>To finish a condition, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L154-L172"><code>_target_path</code></a> walks to the last reference and writes the property there. If it wrote into the original chain, the second walk would find <code>"name"</code> where it expected room for another property.</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/1b0c3ddf9400b6cab52d086fc8c2cf03acc7c030">fix</a> deep-copies the reference chain before the walk. Why not just copy the first node? Try drawing a longer path:</p>
+          <pre><code>article → author → employer → name
+                            → rating</code></pre>
+          <p>Two shallow copies of the author node would still point at the same employer node. Copying the whole path costs work each time a condition is completed. An alternative would store the steps in an immutable tuple and build the nested targets later. That moves the work to every consumer that needs the nested form.</p>
+        </section>
+
+        <section id="expression-tree">
+          <h2>Composite filters</h2>
+          <p><strong>When you can combine two expressions and use the result like either input, draw a tree.</strong> Suppose each article has a text <code>title</code> and a Boolean <code>draft</code> flag. We want to exclude drafts from both title matches:</p>
+          <pre><code><b>from</b> weaviate.classes.query <b>import</b> Filter
+
+title = Filter.by_property(<s>"title"</s>)
+rain = title.equal(<s>"Rain"</s>)
+snow = title.equal(<s>"Snow"</s>)
+draft = Filter.by_property(<s>"draft"</s>).equal(True)
+condition = (rain | snow) &amp; ~draft</code></pre>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L67-L109">operators</a> build an AND with two children: an OR and a NOT. Drop the parentheses and <code>&amp;</code> binds first, so a draft called Rain could slip through. Each child can itself hold filters. That's the useful part of the <em>Composite</em> pattern here. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/filters.py#L49-L56">converter</a> either encodes one comparison or <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/filters.py#L189-L203">calls itself on the children</a>. It doesn't need a separate case for an OR inside an AND.</p>
+          <p>Beware the tempting spelling <code>rain and snow</code>. Python tests the truth of <code>rain</code> and returns <code>snow</code> here. There's no record of the first condition to send. For a variable number of alternatives, use <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L655-L670"><code>Filter.any_of(choices)</code></a>. Decide what an empty selection means first. The SDK rejects an empty list; omitting the filter and returning no results are very different application decisions.</p>
+        </section>
+
+        <section id="cursor-iterator">
+          <h2>Cursor iterator</h2>
+          <p><strong>When a loop hides requests, distinguish an empty buffer from the end of the data.</strong> Given a synchronous collection <code>articles</code>, this loop fetches pages but hands your code one object at a time:</p>
+          <pre><code>rows = articles.iterator(cache_size=2)
+<b>for</b> row <b>in</b> rows:
+    print(row.uuid)</code></pre>
+          <p>Trace a hypothetical three-object collection with UUIDs abbreviated to A, B and C. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/iterator.py#L70-L92">iterator</a> remembers the last UUID it handed out. That's the cursor for the next request.</p>
+          <pre><code>request after None  → [A, B]   return A
+no request                     return B
+request after B     → [C]      return C
+request after C     → []       stop
+next(rows)                     stop</code></pre>
+          <p>Even the short page doesn't end this loop. An empty reply does. The <a href="https://github.com/weaviate/weaviate-python-client/commit/17760da3d376d8b988c68d99af0f7f6ed4c3367d">exhaustion flag</a> stops another <code>next</code> from asking the server again. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_iterator.py#L20-L58">test</a> leaves a further reply available so an accidental request would actually return an object.</p>
+          <p>Starting another <code>for</code> loop on this same object calls <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/iterator.py#L62-L68"><code>iter(rows)</code></a>, which resets the buffer and restores the original starting cursor. Don't preview one row with <code>next</code> and expect a following loop to skip it. If you need to resume later, keep the last processed UUID and pass it as <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L327-L348"><code>after</code></a> to a fresh iterator.</p>
+        </section>
+
+        <section id="header-adapter">
+          <h2>Header adapter</h2>
+          <p><strong>When two interfaces use different names or types, find the conversion.</strong> A provider's request limit starts as a Python integer. Where does it become a header string? You can inspect the conversion offline with a dummy key:</p>
+          <pre><code><b>from</b> weaviate.classes.config <b>import</b> Integrations
+
+cfg = Integrations.cohere(
+    api_key=<s>"key"</s>, requests_per_minute_embeddings=50,
+)
+headers = cfg._to_header()
+key = <s>"X-Cohere-Ratelimit-RequestPM-Embedding"</s>
+<b>assert</b> headers[key] == <s>"50"</s>
+<b>assert</b> <s>"X-Cohere-Baseurl"</s> <b>not in</b> headers</code></pre>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/integrations.py#L6-L23">Cohere fields</a> supply the external names as serialization aliases. The shared method uses those aliases, omits <code>None</code> values and converts the remaining values to strings. No provider switch is needed in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L219-L222">the connection</a>.</p>
+          <p>Handwritten header dictionaries would save a model per provider but put spelling and conversion back on callers. When adding a field, check more than the model. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L286-L307">header examples</a> feed a test that <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L334-L353">inspects an HTTP request</a>. It can catch a correct conversion that never reaches the connection. Keep real keys out of printed diagnostics.</p>
+        </section>
+
+        <section id="partial-update">
+          <h2>Partial updates</h2>
+          <p><strong>When a method promises a merge, ask at what depth it stops.</strong> Here's a smaller version of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_config.py#L3460-L3469">stopword replacement case</a>. The collection has French and Spanish presets. We want to shorten the French list.</p>
+          <pre><code><b>from</b> weaviate.classes.config <b>import</b> Reconfigure
+
+existing = {<s>"stopwordPresets"</s>: {
+    <s>"fr"</s>: [<s>"le"</s>, <s>"la"</s>, <s>"les"</s>], <s>"es"</s>: [<s>"el"</s>],
+}}
+change = Reconfigure.inverted_index(
+    stopword_presets={<s>"fr"</s>: [<s>"le"</s>]},
+)
+merged = change.merge_with_existing(existing)
+<b>assert</b> merged[<s>"stopwordPresets"</s>] == {<s>"fr"</s>: [<s>"le"</s>]}</code></pre>
+          <p>Spanish disappeared. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/config_base.py#L25-L48">merge loop</a> skips <code>None</code>, recurses into nested update models and assigns plain dictionaries as whole values. It edits the supplied schema in place. In a real update the client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/config/executor.py#L249-L274">reads the schema, merges, then sends a PUT</a>.</p>
+          <p>Merging dictionaries key by key would preserve Spanish by default, but then how would you remove a preset? With replacement, supply both entries to keep both. To change something unrelated, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_config.py#L3471-L3479">omit the preset argument</a>. Before deliberately dropping a name, check which properties use it: the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/config.py#L3343-L3347">update contract</a> says the server rejects removal of a preset still in use.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../syntax-guide/"><span>← Appendix B</span>The Python syntax field guide</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
