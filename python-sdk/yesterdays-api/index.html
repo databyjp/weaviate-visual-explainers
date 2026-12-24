@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yesterday's mistakes are today's API | After the Quickstart</title>
+  <meta name="description" content="A tenant goes into a dictionary inactive and comes out active. The fix in pull request #2331 takes care to keep it that way.">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 25</span> Maintenance</div>
+        <h1 class="compact">Yesterday's mistakes <em>are today's API</em></h1>
+        <p>A tenant goes into a dictionary inactive and comes out active. The fix in pull request #2331 takes care to keep it that way.</p>
+        <div class="meta"><a href="../#part-5">Table of contents</a><span>8 min read</span></div>
+      </div>
+      <img class="cover-art" src="plate.svg" width="560" height="412" alt="A brass adapter joins an old round-pin plug to a modern rectangular socket">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#round-trip" aria-current="location">A short round trip</a></li>
+          <li><a href="#three-fixes">Three possible fixes</a></li>
+          <li><a href="#warning">Which warning?</a></li>
+          <li><a href="#outgoing">The outgoing dictionary</a></li>
+          <li><a href="#migration">Tomorrow's import</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="round-trip">
+          <h2>A short round trip</h2>
+          <p>Suppose you look after a collection shared by several customers. Each customer has its own partition, called a tenant. You want to prepare a list of tenants today and create them tomorrow. Some should start inactive. You'll save the instructions as dictionaries, then load them back into the same Python class.</p>
+          <div class="pair">
+            <div>
+              <pre><code><b>from</b> weaviate.classes.tenants <b>import</b> TenantCreate
+
+first = TenantCreate(
+    name=<s>"tenant1"</s>, activity_status=<s>"INACTIVE"</s>
+)
+saved = first.model_dump()
+second = TenantCreate(**saved)
+
+print(first.activity_status.value)
+print(second.activity_status.value)</code></pre>
+            </div>
+            <aside><h3>Try it offline</h3>Use the client at this book's revision with Pydantic 2. You don't need a running database. We've borrowed the name and status from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_tenants.py#L33-L41">the client's tests</a>.</aside>
+          </div>
+          <p>Before you run it, what's the worst that could happen? If the constructor doesn't like one of the keys, perhaps we'll get an exception. Instead the two lines print <code>INACTIVE</code> and <code>ACTIVE</code>. Depending on your warning filters, that may be all you see.</p>
+          <p>Let's ask Pydantic for the JSON version of each dictionary so we can read the strings without the Python enum names.</p>
+          <pre><code>print(first.model_dump_json())
+print(second.model_dump_json())
+
+<s>{"name":"tenant1","activityStatus":"COLD"}</s>
+<s>{"name":"tenant1","activityStatus":"HOT"}</s></code></pre>
+          <p>Two things changed on the way <em>out</em> of the first object. The underscore disappeared, and <code>INACTIVE</code> became <code>COLD</code>. Both are deliberate. On the way back in, <code>**saved</code> unpacked the dictionary into keyword arguments. So the call we need to investigate is this one:</p>
+          <pre><code>TenantCreate(name=<s>"tenant1"</s>, activityStatus=<s>"COLD"</s>)</code></pre>
+          <p>That's the string equivalent of our call. Now open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_tenants.py#L13-L30">the first two tests</a>. One insists that <code>activityStatus</code> must be absent from the constructor signature. The next passes it to the constructor and insists the result must be <code>HOT</code>. How did anyone arrive at those requirements?</p>
+        </section>
+
+        <section id="three-fixes">
+          <h2>Three possible fixes</h2>
+          <p>Start one revision before <a href="https://github.com/weaviate/weaviate-python-client/commit/20c30ad9bb27cf4dd03df73767984cb4a298aa1a">the merge of #2331</a>, on the main branch. The <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/classes/tenants.py#L149-L174">old model</a> had two fields for the status. Here's the arrangement, condensed:</p>
+          <pre><code>activityStatusInternal = Field(
+    default=TenantCreateActivityStatus.ACTIVE,
+    alias=<s>"activity_status"</s>, exclude=True,
+)
+activityStatus = Field(
+    init_var=False,
+    default=_TenantActivistatusServerValues.HOT,
+)</code></pre>
+          <p>That <code>init_var=False</code> looks promising. But these are Pydantic <code>BaseModel</code> subclasses, not dataclasses. In this model it didn't keep the second field out of the signature. A caller could supply <code>COLD</code> and it would pass validation.</p>
+          <p>Then Pydantic called <code>model_post_init</code>. Its last assignment wrote over <code>self.activityStatus</code> with a translation of <code>self.activityStatusInternal</code>. We hadn't supplied <code>activity_status</code>, so the internal field was still <code>ACTIVE</code>. The translation of <code>ACTIVE</code> is <code>HOT</code>. Our perfectly valid <code>COLD</code> lasted for part of a constructor call.</p>
+          <p>Imagine you're reviewing the fix. Should the client refuse the misleading keyword, make it work, or keep ignoring it? All three answers appear in the Git history. Hold the call still and change the code underneath it.</p>
+          <figure class="lab">
+            <details open><summary>Before the PR</summary>
+              <pre><code>TenantCreate(name=<s>"tenant1"</s>, activityStatus=<s>"COLD"</s>)
+
+Signature includes activityStatus: True
+Status: ACTIVE     JSON: HOT</code></pre>
+              <p>The caller gets no deprecation warning for the keyword. The constructor advertises an input that can't set the status.</p>
+            </details>
+            <details><summary>2191e7c6</summary>
+              <pre><code>TenantCreate(name=<s>"tenant1"</s>, activityStatus=<s>"COLD"</s>)
+
+Signature includes activityStatus: True
+ValidationError</code></pre>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/2191e7c6c1406e09e34002fbb2035d9c3fe37d31">first fix</a> catches the mistake early. Now even an old script that always passed <code>activityStatus="HOT"</code> stops before it can create a tenant.</p>
+            </details>
+            <details><summary>bcaebc33</summary>
+              <pre><code>TenantCreate(name=<s>"tenant1"</s>, activityStatus=<s>"COLD"</s>)
+
+Signature includes activityStatus: False
+DeprecationWarning
+Status: INACTIVE   JSON: COLD</code></pre>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/bcaebc33935e4169a51e1475eee3802c4124b323">next revision</a> translates the old argument when the model supports the corresponding status and no preferred input was given. Our round trip works. An unchanged production script now requests a different state.</p>
+            </details>
+            <details><summary>9b34f1cc</summary>
+              <pre><code>TenantCreate(name=<s>"tenant1"</s>, activityStatus=<s>"COLD"</s>)
+
+Signature includes activityStatus: False
+DeprecationWarning
+Status: ACTIVE     JSON: HOT</code></pre>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/9b34f1cc01876a0cf5d9181590339788bb1ad8c4">final revision</a> removes the translation of the old argument. Look at the test diff too: it changes the expected payload from <code>COLD</code> to <code>HOT</code>.</p>
+            </details>
+            <figcaption>Replay of one constructor call using each revision's tenant models with Pydantic 2.12.0. JSON shows just the value of <code>activityStatus</code>. No requests were sent.</figcaption>
+          </figure>
+          <p>The middle solution is particularly tempting. It even fixes our example. But suppose the old script has been creating active tenants for a year, and the next line starts importing their data. Would you want a dependency upgrade to be the moment that <code>COLD</code> finally took effect?</p>
+        </section>
+
+        <section id="warning">
+          <h2>Which warning?</h2>
+          <p>Let's make the warning part of the experiment. Python normally hides <code>DeprecationWarning</code> from imported libraries. But <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L64-L69">the client sets a filter on import</a> if you haven't supplied warning options. You might see the warning once, then wonder why the same line stopped producing it. This block records every occurrence and restores the previous filters on exit.</p>
+          <pre><code><b>import</b> warnings
+
+<b>with</b> warnings.catch_warnings(record=True) <b>as</b> seen:
+    warnings.simplefilter(<s>"always"</s>, DeprecationWarning)
+    a = TenantCreate(name=<s>"tenant1"</s>, activityStatus=<s>"COLD"</s>)
+    b = TenantCreate(name=<s>"tenant1"</s>, activity_status=<s>"COLD"</s>)
+
+<b>for</b> w <b>in</b> seen:
+    print(str(w.message).split(<s>":"</s>)[0])</code></pre>
+          <p>You get <code>Dep034</code>, then <code>Dep021</code>. Read <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/warnings.py#L136-L149">the two messages</a> side by side. The first deprecates the <em>argument</em> and says it "has no effect". The second deprecates the <em>value</em>. With the underscore, <code>COLD</code> very much has an effect: <code>b.activity_status.value</code> is <code>INACTIVE</code>.</p>
+          <div class="pair">
+            <div>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/tenants.py#L53-L76">validator on the shared base class</a> runs with <code>mode="before"</code>. It gets the raw input dictionary before Pydantic has picked out the declared fields. Here's the successful path for an old keyword, shortened:</p>
+              <pre><code>_TenantActivistatusServerValues(value)
+_Warnings.deprecated_tenant_activity_status_argument()
+data = dict(data)
+<b>del</b> data[<s>"activityStatus"</s>]
+<b>return</b> data</code></pre>
+            </div>
+            <aside><h3>A signature isn't a guard</h3>Try <code>list(inspect.signature(TenantCreate).parameters)</code> after importing <code>inspect</code>. It shows <code>name</code> and <code>activity_status</code>. Pydantic publishes that signature for inspection, but its initializer can receive other keywords for validation.</aside>
+          </div>
+          <p>Why call an enum and throw away the result? Try <code>activityStatus="INACTIVE"</code>. It's an excellent modern status, but it isn't in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/tenants.py#L16-L32">old server enum</a>. The validator raises a <code>ValueError</code> that Pydantic reports as a <code>ValidationError</code>, before the warning. Just deleting the key would turn previously invalid calls into successful ones. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_tenants.py#L60-L63">test with <code>INVALID</code></a> guards against that.</p>
+          <p>For valid values, the validator deletes the key from a copy. If both spellings arrived, <code>activity_status</code> survives. If only the old one arrived, the default wins. Even <code>activityStatus="FROZEN"</code> gets that treatment on <code>TenantCreate</code>, although <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/tenants.py#L153-L166">the create model's own enum</a> doesn't allow <code>FROZEN</code>. The test deliberately runs both <code>COLD</code> and <code>FROZEN</code> through all three input classes.</p>
+        </section>
+
+        <section id="outgoing">
+          <h2>The outgoing dictionary</h2>
+          <p>We've deleted <code>activityStatus</code>. How did it get back into the JSON?</p>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/tenants.py#L197-L219"><code>TenantCreate</code></a> still keeps the Python status in a field marked <code>exclude=True</code>. After validation it translates the status and saves the result in a private attribute. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/tenants.py#L35-L51">base class</a> exposes that attribute like this, omitting the type annotation:</p>
+          <pre><code><b>@computed_field</b>
+<b>@property</b>
+<b>def</b> activityStatus(self):
+    <b>return</b> self._activity_status_server</code></pre>
+          <p><code>@property</code> lets existing code read <code>first.activityStatus</code>. <code>@computed_field</code> tells Pydantic to include the result when dumping the model. The property just reads a stored value. The translation happened earlier.</p>
+          <p>That's why <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_tenants.py#L44-L57">the serialization test</a> can expect the same dictionary with and without <code>by_alias=True</code>. The field with the alias is excluded either way. And although the test compares the dumped value to the string <code>"COLD"</code>, the Python dictionary holds an enum member that also inherits from <code>str</code>. It compares equal to that string and serializes as that string in JSON.</p>
+          <p>This dictionary has a specific reader. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/tenants/executor.py#L208-L219">tenant executor</a> puts the dump in a list, even for one tenant, and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/tenants/executor.py#L80-L94">passes it to the HTTP POST</a>. The client has kept the older server vocabulary since <a href="https://github.com/weaviate/weaviate-python-client/commit/5e8aedb6713cb3415340c076fcedefc7f7d3e140">an earlier compatibility change</a>. Removing it from the request because we deprecated it in Python would change a different interface.</p>
+          <details>
+            <summary>Can I trust the dump of a tenant I read back?</summary>
+            <p>Try the class the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/tenants/executor.py#L303-L310">REST response handler</a> uses. This is a separate case from the three input models in the tests.</p>
+            <pre><code><b>from</b> weaviate.collections.classes.tenants <b>import</b> TenantOutput
+
+t = TenantOutput(name=<s>"tenant1"</s>, activity_status=<s>"COLD"</s>)
+<b>assert</b> t.activity_status.value == <s>"INACTIVE"</s>
+<b>assert</b> t.model_dump()[<s>"activityStatus"</s>] == <s>"HOT"</s></code></pre>
+            <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/tenants.py#L127-L150"><code>TenantOutput</code> passes <code>user_input=False</code></a>. It normalizes <code>COLD</code> without scolding you for the server's vocabulary, but also skips setting the private attribute. That leaves the default <code>HOT</code> in the dump. Read <code>activity_status</code> for the returned state. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/tenants/executor.py#L179-L192">create path</a> does just that when turning a <code>Tenant</code> into a fresh <code>TenantCreate</code>.</p>
+          </details>
+        </section>
+
+        <section id="migration">
+          <h2>Tomorrow's import</h2>
+          <p>Here's a proposed migration for our script: replace every <code>activityStatus="COLD"</code> with <code>activity_status="INACTIVE"</code>. The warnings go away. Is that safe? Decide separately for an old job that must keep sending the same requests and for our new save-and-reload feature.</p>
+          <details>
+            <summary>Work through both jobs</summary>
+            <p>For the old job, if that was the only status argument, remove it. The default still sends <code>HOT</code>. I'd check a captured example of the old payload against the new dump before rolling out the migration. If the job really wanted inactive tenants, changing that request merits its own decision.</p>
+            <p>For the new feature, save the constructor inputs explicitly. Don't ask the server payload to double as a recipe for a Python object.</p>
+            <pre><code>recipe = {
+    <s>"name"</s>: first.name,
+    <s>"activity_status"</s>: first.activity_status.value,
+}
+restored = TenantCreate(**recipe)
+<b>assert</b> restored.activity_status == <s>"INACTIVE"</s>
+<b>assert</b> restored.model_dump() == {
+    <s>"name"</s>: <s>"tenant1"</s>, <s>"activityStatus"</s>: <s>"COLD"</s>
+}</code></pre>
+            <p>Keep the inactive example. An active tenant would survive the original round trip by accident, and the test would tell us nothing about the lost instruction.</p>
+          </details>
+          <p>Here the client uses one outgoing spelling regardless of the server version. What happens when two servers need different treatment, and a newer one actually knows less about a particular request than an older one?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../disappearing-properties/"><span>← Chapter 24</span>The curious case of the disappearing properties</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
