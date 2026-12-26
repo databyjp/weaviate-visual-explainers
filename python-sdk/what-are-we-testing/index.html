@@ -135,12 +135,21 @@ server.stop(0)</code></pre>
     self, request, context
 ):
     <b>return</b> self._reply</code></pre>
-          <p>Back come the same six matches. The handler never reads <code>request</code>. We could make it check the filter. That would tell us which filter arrived, but we'd still be supplying the count ourselves.</p>
+          <p>Back come the same six matches. The handler never reads <code>request</code>.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Which mistake can a fake notice?</h3>
+            <p>The archive desk wants to see which stories it would withdraw. Our pocket client's <code>preview(['title'], send)</code> asks for their titles and sets <code>dry_run</code> in the request dictionary. Would a fake that always returns one match notice if we asked for a real withdrawal? Try this <a href="../one-query/#pocket">sender</a> in the test:</p>
+            <pre><code><b>def</b> send(request):
+    dry_run = request[<s>'dry_run'</s>]
+    <mark><b>assert</b> dry_run <b>is</b> True</mark>
+    <b>return</b> {<s>'matches'</s>: 1}</code></pre>
+            <p>A missing key raises <code>KeyError</code>. Both <code>False</code> and <code>1</code> fail: the assertion requires <code>True</code> itself. An unconditional reply is useful for testing decoding. Now we can check the outgoing flag too, but we still supplied the count and have no stored story to look up.</p>
+          </div>
         </section>
 
         <section id="missing-limit">
           <h2>Two kinds of zero</h2>
-          <p>Now try going the other way. What if the client reads a reply incorrectly? In that first case, the reply includes a deletion cap of five. The sixth match isn't a failed deletion. It's evidence that one call wasn't enough. The client exposes that cap as <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L347-L366"><code>DeleteManyReturn.limit</code></a>. When the server doesn't report a limit, the client should give us <code>None</code>. Would this do?</p>
+          <p>Back in the SDK, what if the mistake is on the way in? In the mock test's first case, the reply includes a deletion cap of five. The sixth match isn't a failed deletion. It's evidence that one call wasn't enough. The client exposes that cap as <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/batch.py#L347-L366"><code>DeleteManyReturn.limit</code></a>. When the server doesn't report a limit, the client should give us <code>None</code>. Would this do?</p>
           <pre><code>limit = res.limit <b>or</b> None</code></pre>
           <p>Python's <code>or</code> returns the first value if it counts as true, otherwise the second. It doesn't ask whether a field was sent. For that the message has a method, <code>HasField</code>.</p>
           <p>Here <code>Reply</code> is the SDK's generated <code>BatchDeleteReply</code> class. The mock test tries three different limits. Which one would catch our shortcut?</p>

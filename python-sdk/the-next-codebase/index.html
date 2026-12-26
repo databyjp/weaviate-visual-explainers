@@ -78,11 +78,15 @@ params = ConnectionParams.from_url(<s>"http://localhost:8080"</s>, 50051)
         <section id="different-library">
           <h2>A different library</h2>
           <p>Tomorrow, suppose the unfamiliar library is a CSV reader. A colleague says it sometimes loses the last record. You don't know which language it's written in. You haven't seen the repository. What would you like to know before you open it?</p>
-          <p>I'd like a file with two records. I'd like to see the last few bytes, including the ones a text editor is liable to add when it saves. And I'd like to know what "loses" means. Did the reader fail to produce the record? Did we fail to ask for it? Or did it arrive safely in a batch that nobody sent?</p>
-          <p>That last possibility probably occurred to you a little earlier this time. A story about importing articles has given us a question to ask of a different program. It's not an answer. In fact, we can try quite hard to get rid of it.</p>
-          <pre><code><b>for</b> row <b>in</b> reader:
+          <p>I'd like a file with two records. I'd like to see the last few bytes, including the ones a text editor is liable to add when it saves. And I'd like to know what "loses" means.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client · Review</span>Where did the last row go?</h3>
+            <p>Our <a href="../build-a-batcher/#record-the-calls">first batch loop</a> sent four stories in two groups. Sun, the fifth, reached the loop but never the sender. A story about importing articles has given us a question to ask of a different program. It's not an answer.</p>
+            <p>If the caller groups records in twos, try three records as well: one full group and one extra. Where can we last see that row? Start at the reader, before grouping. In Python, with <code>reader</code> already set up:</p>
+            <pre><code><b>for</b> row <b>in</b> reader:
     print(repr(row))</code></pre>
-          <p>If the second record prints, I want to follow the code downstream of the loop. If it doesn't, I want to know how the reader recognises the end of a record. One line of output has just saved us a tour of half a system.</p>
+          </div>
+          <p>If the last record prints here, I'd check whether the original loop reads that far and what it does with the row. If it doesn't print, I'd start with how the reader recognises the end of a record. One line of output has just saved us a tour of half a system.</p>
           <div class="pair">
             <div><p>There's a catch. Printing every row takes time. If the failure disappears only when we add the print, we have another observation worth keeping. A program that relies on a worker finishing first can be remarkably well behaved in a debugger.</p></div>
             <aside><h3>One more variable</h3>For a tiny input, try collecting the rows in memory and inspecting them after the loop. That changes the timing too. No observation comes entirely free.</aside>

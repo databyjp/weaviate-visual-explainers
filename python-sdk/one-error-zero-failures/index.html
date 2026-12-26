@@ -306,8 +306,18 @@ second = col.batch.failed_objects
             <p>The last few lines of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L222-L240">real test</a> already guard against that. After checking the second report, the test goes back to the <em>first</em> one and checks that its single failed object still has <code>name == 1</code>. It protects what the caller needs, without insisting on a particular implementation of the reset.</p>
           </details>
 
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Who can still change yesterday's report?</h3>
+            <p>The weather desk wants to tick off failed articles as it fixes them. In our pocket client, a report is just a list of failed titles. Would you hand over the archive's only copy? Try this on its own:</p>
+            <pre><code>failed = [<s>'Snow'</s>, <s>'Fog'</s>]
+todo = failed<mark>.copy()</mark>
+todo.pop()</code></pre>
+            <p><code>pop()</code> removes Fog from the end of <code>todo</code>. The archive still has both titles. It's a <strong>shallow copy</strong>: we paid for a second list, but any mutable objects left in both lists would still be shared.</p>
+            <p>Our <a href="../build-a-batcher/#pocket">batcher</a> could start the next group with a fresh, empty list. The desk needs a list that starts full. If it only reads the report, it needn't copy it at all.</p>
+          </div>
+
           <h3 class="subhead" id="report">Back to the import script</h3>
-          <p>For a report, I'd drop the explicit flush and read the failures just after the block. If I needed to stop feeding a long import after too many errors, I'd check <code>batch.number_errors</code> inside the loop, remembering that more replies may still arrive.</p>
+          <p>In our SDK script we're only printing the failures. I'd drop the explicit flush and read the list just after leaving the block. If I needed to stop feeding a long import after too many errors, I'd check <code>batch.number_errors</code> inside the loop, remembering that more replies may still arrive.</p>
           <pre><code><b>with</b> col.batch.fixed_size(<i>100</i>) <b>as</b> batch:
     <b>for</b> row <b>in</b> rows:
         batch.add_object(row)

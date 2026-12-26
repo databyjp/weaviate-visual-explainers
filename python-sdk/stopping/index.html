@@ -82,8 +82,16 @@ stop.set()
 
         <section id="last-job">
           <h2>Who can still help?</h2>
-          <p>Read those three operations backwards. Before we can leave, the scheduler must finish. Before it can finish normally, someone must ask it to stop. And before we ask it to stop, we need its help.</p>
-          <p>Suppose Apple is still in the queue. Move <code>set()</code> above <code>flush()</code> and the scheduler could see the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L404-L409">stop signal at the top of its loop</a> and return without dispatching Apple. As with <a href="../producer-and-consumer/#hold-the-reply">our two-thread experiment</a>, a <code>threading.Event</code> is a flag. Setting it doesn't deliver any work, and it doesn't interrupt a thread that's already partway through an iteration. The outcome would depend on where we caught the scheduler.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client · Review</span>Can the last job wake the worker?</h3>
+            <p>Our pocket worker is waiting in <code>pending.get()</code> on an empty queue. Would setting a flag wake it? A flag doesn't put anything in the queue. In <a href="../producer-and-consumer/#hold-the-reply">Chapter 20</a>, after queuing the last job and releasing the reply, shutdown took two lines:</p>
+            <pre><code>pending.put(None)
+worker.join()</code></pre>
+            <p>Our queue is first in, first out. The end marker can't overtake a job. It wakes a blocked <code>get()</code>, and our worker knows to stop because <code>None</code> isn't a job. We'd need to get a marker to each consumer if we had more than one; a marker can't rescue a dead worker.</p>
+            <p>What does the SDK's scheduler still have to do before we raise its stop flag?</p>
+          </div>
+          <p>Read the SDK's three shutdown operations backwards. Before we can leave, the scheduler must finish. Before it can finish normally, someone must ask it to stop. And before we ask it to stop, we need its help.</p>
+          <p>Suppose Apple is still in the queue. Move <code>set()</code> above <code>flush()</code> and the scheduler could see the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L404-L409">stop signal at the top of its loop</a> and return without dispatching Apple. A <code>threading.Event</code> doesn't interrupt an iteration that's already under way. The outcome would depend on where we caught the scheduler.</p>
           <p>That's why the order matters even when every request succeeds. Now suppose we leave the order alone but try to satisfy our census test by shutting down the pool at the end of the first block. Predict where Birch fails: at <code>add_object()</code>, in a worker, or on the way out?</p>
         </section>
 

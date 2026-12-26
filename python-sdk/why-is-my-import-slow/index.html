@@ -102,7 +102,7 @@ Total       1,100 ms
 10 trips      100 ms
 100 articles  <mark>100 ms</mark>
 Total         200 ms
-500 articles/s</code></pre><p>The first reply now takes 20 ms instead of 11 ms. We wait longer for it, but it settles ten writes. The whole job finishes 900 ms sooner.</p></details>
+500 articles/s</code></pre><p>Each reply settles ten writes. The whole job finishes 900 ms sooner.</p></details>
             <details><summary>Size 25</summary><pre><code>forecast(100, 25)
 4 trips        40 ms
 100 articles  <mark>100 ms</mark>
@@ -112,10 +112,18 @@ Total         140 ms
 1 trip         10 ms
 100 articles  <mark>100 ms</mark>
 Total         110 ms
-909 articles/s</code></pre><p>We've put every article in the same request. Article 0 now waits until the end of the import for its reply. Would you want that if someone were waiting at a keyboard?</p></details>
+909 articles/s</code></pre><p>One round trip is as low as we can go. Now the articles themselves account for most of the bill.</p></details>
             <figcaption>What if each request cost 10 ms plus 1 ms per article? Calculated totals and rounded rates, not Weaviate measurements.</figcaption>
           </figure>
-          <p>A tenth as many trips bought us a 5.5-fold speedup. Change the prices to 1 ms per trip and 10 ms per article and we get exactly the same starting time. Now ten trips cost us 1.01 seconds in total. We can't infer the saving from a profile that says we spend 99% of our time in a write call.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Whose clock wins?</h3>
+            <p>The weather desk has a hundred articles ready for the archive. It wants the pocket client to get the first reply within 25 ms. The night job just wants the shortest total time. Would you give them the same batch size? Compare two sizes at our invented prices:</p>
+            <pre><code>Size   First reply   Last reply
+  10         20 ms       200 ms
+ 100        110 ms       110 ms</code></pre>
+            <p>Ten is the only one of these sizes that meets the desk's deadline. For the night job I'd put all 100 in one request. Would a graph of articles per second tell us that the faster import missed the desk's deadline?</p>
+          </div>
+          <p>At size ten we cut the number of trips by a factor of ten but the time by only 5.5. Now swap the prices: 1 ms per trip and 10 ms per article. One at a time still costs 1,100 ms. At size ten the model now gives 1,010 ms, not 200. A profile that shows 99% in the write call can't tell us which saving to expect.</p>
           <figure id="forecast" hidden>
             <div class="meter">
               <label for="capacity">Articles per request <strong id="capacity-label">10</strong></label>
@@ -235,7 +243,7 @@ start = time.time()
 
         <section id="pick-a-run">
           <h2>Pick a run</h2>
-          <p>To test the prices against a real deployment, use <code>measure(rows, size, col.data.insert_many)</code> with an already connected synchronous client and a disposable <code>Article</code> collection with a text <code>title</code>. This writes data. Start each run with an equivalent empty collection, warm the connection consistently, keep vectorization settings fixed and alternate sizes over several runs. Record failures alongside the rates. Here we time an in-memory list through the final reply, not file preparation or the time until a search finds every article.</p>
+          <p>To test the prices against a real deployment, use <code>measure(rows, size, col.data.insert_many)</code> with an already connected synchronous client and a disposable <code>Article</code> collection with a text <code>title</code>. This writes data. Start each run with an equivalent empty collection, warm the connection consistently, keep vectorization settings fixed and alternate sizes over several runs. Record failures alongside the rates. Here we time an in-memory list through the final reply, not file preparation or the time until a search finds every article. To check the desk's deadline, also record the time from the same start to the first reply.</p>
           <p>Suppose two runs accept all 100 articles. Size one takes 1.1 seconds. Size ten takes 0.8 seconds. Both spend 99% of their time inside <code>insert_many</code>. Would you try size 100 next on the strength of our forecast?</p>
           <details>
             <summary>Work through the decision</summary>

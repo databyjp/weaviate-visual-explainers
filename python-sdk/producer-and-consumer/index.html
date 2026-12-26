@@ -58,7 +58,7 @@
       <article id="chapter">
         <section id="one-ahead">
           <h2>One batch ahead</h2>
-          <p>Five articles, titled A through E. We send them two at a time. The server has our first two articles and is taking its time replying. Can we start preparing C and D?</p>
+          <p>The weather desk has five more articles, titled A through E. We send them two at a time. The server has our first two articles and is taking its time replying. Can we start preparing C and D?</p>
           <p>Here's a small version of the batcher we built last time. Give it a positive batch size and a function to call for each group of rows. Try following the loop with your finger. Where do you get stuck if <code>send</code> waits for a reply?</p>
           <pre><code><b>def</b> send_batches(rows, size, send):
     group = []
@@ -148,17 +148,24 @@ pending.put(None)
 worker.join()
 print(sent)</code></pre>
           <p>Who calls <code>consume</code>? As with <a href="../one-query/#call-search"><code>response_callback=resp</code></a>, the missing parentheses in <code>target=consume</code> let us pass the function on. Writing <code>consume()</code> there would call it on our own thread, which would sit at <code>get()</code> forever. It's <code>worker.start()</code> that arranges for a second thread to run the function.</p>
-          <p>The first <code>enqueue</code> waits until the worker has taken A and B. After that, <code>started</code> stays set. If we run out of room, we release the worker and retry the <em>same job</em> with an ordinary blocking <code>put</code>. If we never run out, the second <code>reply.set()</code> takes care of it. We put <code>None</code> behind the last job as an end marker and wait for the worker to finish with <code>join()</code>.</p>
+          <p>The first <code>enqueue</code> waits until the worker has taken A and B. After that, <code>started</code> stays set. If we run out of room, we release the worker and retry the <em>same job</em> with an ordinary blocking <code>put</code>. The final <code>reply.set()</code> releases the worker if we haven't already done so. We put <code>None</code> behind the last job as an end marker and wait for the worker to finish with <code>join()</code>.</p>
           <p>Here's the output with one slot. What would disappear with two?</p>
           <pre><code><mark>no room for ('E',)</mark>
 [('A', 'B'), ('C', 'D'), ('E',)]</code></pre>
           <p>Only the first line. Looking at <code>sent</code> alone we'd never know the queue had turned E away. The comma in <code>('E',)</code> marks a one-element tuple.</p>
-          <p>This worker has one easy assignment: append to a list. Don't substitute a fallible network call just yet. If the worker dies, our producer could wait for a slot that nobody will free.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Has the job been sent?</h3>
+            <p>The weather desk wants to print ‘Sent five’ as soon as <code>send_batches</code> returns. Would you approve it? Give the queue two slots and pause just before the final <code>reply.set()</code>. Every group fitted, so we never entered <code>except Full</code>. The flag is still down:</p>
+            <pre><code>Worker: [A B]   Queue: [C D] [E]
+sent:   <mark>[]</mark></code></pre>
+            <p>We can print “Queued five”. We haven't finished even one send. The <a href="../build-a-batcher/#send-batches">old sender</a> finished or raised before the loop continued. To keep that promise for the whole import, we need to wait for completion and carry errors back. <code>worker.join()</code> waits for the thread to end; it doesn't raise the worker's exception. For a small file, I'd keep the synchronous loop.</p>
+          </div>
+          <p>Our worker only has to append to a list. Don't substitute a fallible network call just yet. If the worker dies, our producer could wait for a slot that nobody will free.</p>
         </section>
 
         <section id="missing-c">
           <h2>Where did C go?</h2>
-          <p>What about the synchronous client? In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L69-L89"><code>BatchRequest</code></a> the queue for fixed-size imports is backed by an ordinary list. The client needs an operation our toy queue didn't have: take up to a given number of individual objects at once.</p>
+          <p>The synchronous SDK also hands work across threads, but with a different kind of queue. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L69-L89"><code>BatchRequest</code></a> the queue for fixed-size imports is backed by an ordinary list. The client needs an operation our toy queue didn't have: take up to a given number of objects at once.</p>
           <p>Suppose there are two objects waiting and we have room for both. Here's the tempting part of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L177-L196"><code>ObjectsBatchRequest</code></a> to copy into a batcher of our own. I've left out the lock. Can you make it lose an object with just one call to <code>append</code>?</p>
           <pre><code>ret = copy(self._items)
 self._items.clear()</code></pre>

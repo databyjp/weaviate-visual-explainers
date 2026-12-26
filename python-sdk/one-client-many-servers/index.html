@@ -159,7 +159,16 @@ self._weaviate_version = (
           <h2>Pick a branch first</h2>
           <p>Now we can tackle the word "or" in the error message. The <a href="https://github.com/weaviate/weaviate-python-client/commit/d38bc5bc10cb7739a15335749fb6a3cc7c524a13">client change that added this operator</a> also added a comparison method. Why didn't the existing <code>is_at_least</code> suffice?</p>
           <p>The comment above <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L54-L58">the three minimums</a> says the feature landed in 1.39 and was <strong>backported</strong> to 1.37 and 1.38. A backport brings a change to an older release branch. It doesn't rewrite the releases already shipped from that branch. That's how 1.37.15 can have a feature that 1.38.7 lacks.</p>
-          <p>Suppose we take "or" literally and ask whether staging meets <em>any</em> of the three minimums. Compare that with the SDK's <code>is_at_least_any</code>. They sound identical. Which one ever gets as far as comparing 7 with 8?</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Can an older server preview?</h3>
+            <p>The archive desk's withdrawal preview sends <code>dry_run</code> set to <code>True</code>. If an older server can't preview, could we just leave the flag out? In our fictional service, that performs the withdrawal. Suppose the handshake explicitly advertises features. This guard runs before sending, with <code>features</code> empty if the server advertised nothing:</p>
+            <pre><code><b>if</b> <s>"preview"</s> <b>not in</b> features:
+    <b>raise</b> RuntimeError(
+        <s>"Preview not advertised"</s>
+    )</code></pre>
+            <p>A server can advertise preview after a backport even if it falls below a global minimum. Now both sides have to agree what the flag promises. We might turn away a capable server that doesn't advertise it, but a withdrawal isn't a safe probe.</p>
+          </div>
+          <p>Weaviate's builder has the stored version to work with. It must decide whether it can send the cross-property operator, not substitute a different search. Suppose we take "or" literally and ask whether staging meets <em>any</em> of the three minimums. Compare that with the SDK's <code>is_at_least_any</code>. Which one ever gets as far as comparing 7 with 8?</p>
           <pre><code>parse = _ServerVersion.from_string
 v = parse(<s>"1.38.7"</s>)
 minimums = (

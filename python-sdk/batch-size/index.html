@@ -184,8 +184,16 @@ print(delay(100, 2, 62))</code></pre>
  6.2 s          500      31.0 s
 37.2 s          500      31.0 s</code></pre>
             <p>That's a possible schedule under the pacing formula, not a timing measurement. We've dispatched 1,100 objects well inside a minute. The long wait <em>after</em> the third batch can't undo that burst.</p>
-            <p>For a strict rolling limit I'd count the proposed batch against everything dispatched in the preceding minute <em>before</em> admitting it. If the quota is actually on tokens or calls shared across jobs, enforce it where those units and all the jobs are visible. None of our four batch sizes supplies that information.</p>
           </details>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Can we admit the next 500?</h3>
+            <p>The weather desk's contract allows at most 1,000 objects in any rolling minute. Pause at 37.2 seconds, just <em>before</em> sending the third batch. One dispatcher has sent 100 objects and then 500. Could we send another 500?</p>
+            <pre><code>recent = [<i>100</i>, <i>500</i>]
+room = <i>1000</i> - <u>sum</u>(recent)
+<u>print</u>(<i>500</i> &lt;= room)</code></pre>
+            <p>It prints <code>False</code>: there's room for only 400. We could split the batch or wait until the first 100 age out, when all 500 will fit if nothing else went out. That check belongs <em>before</em> sending. We'd need timestamps to know which counts to drop. What if two dispatchers each see room for 400? We'd need to check and reserve those places under the same lock. Pacing is simpler if an average will do.</p>
+          </div>
+          <p>If the real quota is on tokens or calls shared across jobs, enforce it where those units and all those jobs are visible. None of the SDK's four modes has that view.</p>
           <p>There's one more count worth checking in any comparison: how many articles made it into Weaviate? We can get the timing exactly right and still be wrong about that.</p>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>

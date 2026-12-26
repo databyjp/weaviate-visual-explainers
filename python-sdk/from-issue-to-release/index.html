@@ -162,7 +162,14 @@ python -m build --wheel --outdir dist packages/web</code></pre>
           <pre><code>pip install weaviate_client-*.whl
 rm -r weaviate</code></pre>
           <p>Why delete the very code we're testing?</p>
-          <p>Consider <code>import weaviate</code>. Python searches the locations in <code>sys.path</code> in order. If the checkout comes before the installed packages, the copy in Git wins, even though we've just installed the wheel. Imagine a module present in Git but missing from the wheel. A test importing the local copy could pass. Removing that directory forces the integration suite to do without it. This job runs <code>integration</code>, not <code>integration_embedded</code>. We still haven't seen the workshop's exact call run against the wheel.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Which copy got the fix?</h3>
+            <p>The archive desk has installed the new pocket client, but its count-only preview still asks for a title. Our test passed in the checkout. Which copy did we test? Imagine installing our fictional wheel in a clean environment outside the checkout. Import the public function and let <code>print</code> stand in for the sender:</p>
+            <pre><code><b>from</b> pocket <b>import</b> preview
+preview((), print)</code></pre>
+            <p>Look at <code>fields</code> in the printed request: <code>[]</code> with the fix, <code>['title']</code> without. Paste in the definition from <a href="../would-you-approve/#pocket-regression">Chapter 27's test</a> and the check can pass without touching the installed code. This one call is enough to tell the two copies apart.</p>
+          </div>
+          <p>In CI, <code>import weaviate</code> searches <code>sys.path</code> in order. If the checkout comes first, a test could find a module there even if it's missing from the wheel. Deleting the local <code>weaviate</code> directory takes that copy out of the search. But this job runs <code>integration</code>, not <code>integration_embedded</code>. We still haven't seen the workshop's exact call run against the wheel.</p>
         </section>
 
         <section id="the-reply">

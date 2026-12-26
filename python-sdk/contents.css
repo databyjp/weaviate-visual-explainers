@@ -61,8 +61,11 @@
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15em var(--gap);
   margin-block: .9em 1.15em;
 }
+.pocket-choice-groups > div { scroll-margin-top: 4.75rem; }
 .pocket-choice-groups h3 { font: 650 max(.86rem, .72em)/1.4 var(--sans); }
-.pocket-choice-groups ol { padding-inline-start: 1.75em; margin-top: .35em; list-style-type: decimal-leading-zero; }
+.pocket-choice-groups ol, .pocket-choice-groups ul { padding-inline-start: 1.75em; margin-top: .35em; }
+.pocket-choice-groups ol { list-style-type: decimal-leading-zero; }
+.pocket-choice-groups ul { list-style-type: disc; }
 .pocket-choice-groups li::marker { color: var(--quiet); font: .78em var(--mono); }
 .pocket-choice-groups a { display: block; padding-block: .35em; overflow-wrap: anywhere; }
 .lookup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }

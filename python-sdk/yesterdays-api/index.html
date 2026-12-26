@@ -163,7 +163,14 @@ Status: ACTIVE     JSON: HOT</code></pre>
             </details>
             <figcaption>Replay of one constructor call using each revision's tenant models with Pydantic 2.12.0. “In signature” refers to the <code>activityStatus</code> keyword. JSON shows just the value of <code>activityStatus</code>. No requests were sent.</figcaption>
           </figure>
-          <p>The middle solution is particularly tempting. It even fixes our example. But suppose the old script has been creating active tenants for a year, and the next line starts importing their data. Would you want a dependency upgrade to be the moment that <code>COLD</code> finally took effect?</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Can an ignored setting become an instruction?</h3>
+            <p>Our original <code>preview</code> collected extra keywords in a dictionary called <code>options</code>, thanks to <code>**options</code> in its signature. The archive desk has run this for a year without sending any mail:</p>
+            <pre><code>fields = [<s>'title'</s>]
+preview(fields, send, notify=<b>True</b>)</code></pre>
+            <p>Now a patch reads the flag and emails every editor. Did we fix a bug? If the desk was counting on those messages, perhaps we did. I'd give it a new name to opt in and warn about the old one. That leaves us two names to explain. Would a test for the warning catch an unexpected email?</p>
+          </div>
+          <p>The last two <code>TenantCreate</code> revisions both warn, but only the last keeps the old call's <code>ACTIVE</code> status and <code>HOT</code> payload. If the next line imports data into that tenant, would you want a dependency upgrade to be the moment <code>COLD</code> finally took effect?</p>
         </section>
 
         <section id="warning">

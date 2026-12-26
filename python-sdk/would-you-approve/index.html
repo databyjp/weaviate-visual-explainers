@@ -176,7 +176,53 @@ _is_2d_vector(v)  # False</code></pre>
             <figcaption>Replay of near-vector request construction at commit 437a9074, with the packer change but before the follow-up. Both checks are shown for comparison. Python skips the second if the first succeeds. No search was sent.</figcaption>
           </figure>
           <p>I'd request a change here. My review comment would include <code>[[], [1.0, 2.0]]</code> and the name of the caller. A contributor trying that example directly on <code>_Pack.multi</code> would quite reasonably reply that it already works.</p>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/4ea1592fd01b88db9a98dee9989767439aaec6d1">follow-up</a> makes two edits. An empty list now counts as list-like, so the first branch declines the input. And the second branch explicitly recognises an empty first row. If you made only the first edit, <code>[]</code> still wouldn't count as a valid one-dimensional vector. Neither fast path would take the input. In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L778-L816">two revised checks</a>, the outer list itself still has to be nonempty.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>What if the helper passes?</h3>
+            <p>The archive desk wants <code>()</code> to mean no fields in its withdrawal preview, just a match count. <code>None</code> means use the default, the title. Our <a href="../disappearing-properties/#pocket">field normaliser</a> gets <code>names(()) == []</code> right. Would you approve this fragment from its caller?</p>
+            <pre><code>fields = fields <b>or</b> (<s>'title'</s>,)
+selected = names(fields)</code></pre>
+            <p>An empty tuple is false, so the helper never sees it. Check <code>fields is None</code> before supplying the default. That's one more case to document than if we forbade empty selections, but substituting a title breaks our promise. Test the list that actually reaches the sender, including a non-default field as a control.</p>
+            <details id="pocket-regression">
+              <summary>Try the archive desk's regression test</summary>
+              <p>Here's what the archive desk expects the sender to see. If we use <code>fields or ('title',)</code>, which two calls will send identical requests?</p>
+              <pre><code>Selection   Fields sent
+()          []
+None        ['title']
+('author',) ['author']</code></pre>
+              <p>The whole test runs on Python 3.11 or later, without a server. We assume preview support and leave out the handshake and legacy options.</p>
+              <pre><code><b>def</b> names(fields):
+    <b>if</b> isinstance(fields, str):
+        <b>return</b> [fields]
+    <b>return</b> list(fields)
+
+
+<b>def</b> preview(fields, send):
+    <b>if</b> <mark>fields <b>is</b> None</mark>:
+        fields = (<s>'title'</s>,)
+    <b>return</b> send({
+        <s>'dry_run'</s>: True,
+        <s>'fields'</s>: names(fields),
+    })
+
+
+<b>def</b> send(request):
+    dry_run = request[<s>'dry_run'</s>]
+    <b>assert</b> dry_run <b>is</b> True
+    seen.append(request[<s>'fields'</s>])
+    <b>return</b> {<s>'matches'</s>: 1}
+
+
+seen = []
+preview((), send)
+preview(None, send)
+preview((<s>'author'</s>,), send)
+<b>assert</b> seen == [
+    [], [<s>'title'</s>], [<s>'author'</s>],
+]</code></pre>
+              <p>Nothing is printed. Each request is marked as a dry run and the field lists match in order. Replace the <code>if</code> and its body with the <code>or</code> line above and the first list becomes <code>['title']</code> instead of <code>[]</code>. The final assertion then fails.</p>
+            </details>
+          </div>
+          <p>For near-vector search, it's the route to the packer that needs to change. The <a href="https://github.com/weaviate/weaviate-python-client/commit/4ea1592fd01b88db9a98dee9989767439aaec6d1">follow-up</a> makes two edits. An empty list now counts as list-like, so the first branch declines the input. And the second branch explicitly recognises an empty first row. If you made only the first edit, <code>[]</code> still wouldn't count as a valid one-dimensional vector. Neither fast path would take the input. In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L778-L816">two revised checks</a>, the outer list itself still has to be nonempty.</p>
         </section>
 
         <section id="other-callers">

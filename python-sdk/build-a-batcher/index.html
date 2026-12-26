@@ -59,8 +59,8 @@
       <article id="chapter">
         <section id="weather-desk">
           <h2>The weather desk</h2>
-          <p>The weather desk has sent us five short pieces for the <code>Article</code> collection. We'd like to save some round trips by sending two at a time. The reader that feeds our import only knows how to give us the next row. It can't tell us whether this is the last one.</p>
-          <p>Here's a reader like that. If you're trying it in Python, the examples through <a href="#interrupted-send">Interrupt a send</a> go in one file, in order. They don't need Weaviate.</p>
+          <p>The weather desk's next import comes from a feed, not a list we can count or slice. The reader can give us the next row, but can't say how many are left. Let's try it with five short pieces for the <code>Article</code> collection, sending two at a time to save some round trips.</p>
+          <p>Let's build the importer for our pocket client. If you're trying it in Python, the examples through <a href="#interrupted-send">Interrupt a send</a> go in one file, in order. They don't need Weaviate.</p>
           <pre><code>titles = [
     <s>"Rain"</s>, <s>"Hail"</s>, <s>"Snow"</s>,
     <s>"Fog"</s>, <s>"Sun"</s>
@@ -152,7 +152,15 @@ print(calls)</code></pre>
     <b>if</b> pending:
         send(pending)</code></pre>
           <p>We've chosen to accept only positive, built-in integers. <code>True</code> compares equal to <code>1</code> in Python, but its type is <code>bool</code>. The exact type check excludes it along with floats and integer subclasses. Python stops evaluating <code>or</code> as soon as the left side is true, so even <code>None</code> gets our <code>ValueError</code> instead of an error comparing it with 1.</p>
-          <p>Why <code>pending = []</code> rather than <code>pending.clear()</code>? Our recorder kept the very list we handed it. Clearing it would wipe out Rain and Hail in the recording too. Assignment gives us a new list and leaves the sender's alone. We haven't copied the dictionaries inside it, so the reader mustn't keep changing the same dictionary and yielding it over and over. Our reader builds a fresh one each time.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>When is a list ours to empty?</h3>
+            <p>We've handed Rain and Hail to the recorder. Why not clear the list and reuse it for the next group? Try just the titles. What does <code>log</code> contain after the last line?</p>
+            <pre><code>group = [<s>'Rain'</s>, <s>'Hail'</s>]
+log = [group]
+<mark>group.clear()</mark></code></pre>
+            <p>It's <code>[[]]</code>, not <code>[]</code>. The recorder still has <a href="../the-missing-collection/#pocket">a reference to the same list</a>. Replacing the last line with <code>group = []</code> leaves both titles with the recorder. Clearing can work if the sender uses the group straight away and keeps nothing. A recorder or a queue can still need that list after the call returns.</p>
+          </div>
+          <p>That's why our batcher uses <code>pending = []</code>. It doesn't copy the dictionaries: if the reader kept editing and yielding the same one, earlier groups would see those edits too. <code>articles</code> builds a fresh dictionary each time. Now test what <code>calls.append</code> records with those rows in place of titles.</p>
           <div class="pair">
             <div>
               <pre><code><b>def</b> recorded(names, size):
@@ -195,7 +203,7 @@ one = recorded([<s>"Sun"</s>], 10)
 
         <section id="interrupted-send">
           <h2>Interrupt a send</h2>
-          <p>Our recorder keeps every row. A sender that finishes its work and lets go of the group needn't do that. How can we test that the batcher itself doesn't secretly read ahead to the end of the file?</p>
+          <p>The recording tells us what went out, not when the reader was asked for each row. How can we test that the batcher itself doesn't secretly read ahead to the end of the file?</p>
           <p>Make the second send fail. Predict which article we'll get if we ask the reader for one more row after the exception.</p>
           <pre><code>attempts = []
 

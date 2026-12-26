@@ -163,7 +163,17 @@ has no attribute 'link_on'</code></pre>
 
         <section id="inside-author">
           <h2>Inside the author</h2>
-          <p>Would replacing <code>list</code> with <code>Sequence</code> in that helper be enough? Try <code>sorted(set("title"))</code>. You get <code>['e', 'i', 'l', 't']</code>. A string is a sequence too, and the set even removes the repeated letter. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L782-L787">repaired condition</a> makes a deliberate exception (rewrapped):</p>
+          <p>Would replacing <code>list</code> with <code>Sequence</code> in that helper be enough? Try <code>sorted(set("title"))</code>. You get <code>['e', 'i', 'l', 't']</code>. A string is a sequence too, and the set even removes the repeated letter.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Where does one field become many?</h3>
+            <p>The archive desk wants to keep its <a href="../what-are-we-testing/#pocket">preview fields</a> in a tuple. For one internal caller I might insist on a list and let the caller convert it. Suppose we've already promised to accept a string, a list or a tuple of names. Where should we put the conversion?</p>
+            <pre><code><b>def</b> names(fields):
+    <b>if</b> isinstance(fields, str):
+        <b>return</b> [fields]
+    <b>return</b> list(fields)</code></pre>
+            <p>Both <code>'title'</code> and <code>('title',)</code> now reach the sender as <code>['title']</code>. Normalise once when building the request and everything downstream can count on a list. That costs a copy for an existing list and doesn't validate members or handle nested selections.</p>
+          </div>
+          <p>The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L782-L787">repaired condition</a> makes the same exception for a bare string (rewrapped):</p>
           <pre><code><b>if</b> (
     isinstance(args, Sequence)
     <b>and not</b> isinstance(args, str)
@@ -171,7 +181,7 @@ has no attribute 'link_on'</code></pre>
     <b>return</b> set(args)
 <b>else</b>:
     <b>return</b> {cast(A, args)}</code></pre>
-          <p>There's a second place a tuple can hide. An article has a title and an embedded <code>author</code> object. We want the author's first and last names. Suppose the outer selection is still a list. Could the title survive while both names disappear?</p>
+          <p>But in the SDK one selection can also be a <code>QueryNested</code>, with a selection of its own. An article has a title and an embedded <code>author</code> object. We want the author's first and last names. Suppose the outer selection is still a list. Could the title survive while both names disappear?</p>
           <p>My <code>inspect_fields</code> takes two constructors after the builder. Passing <code>list, tuple</code> tells it to make the outer selection with <code>list</code> and the author's fields with <code>tuple</code>:</p>
           <pre><code>[<s>"title"</s>, QueryNested(
     name=<s>"author"</s>,
