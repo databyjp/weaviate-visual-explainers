@@ -101,6 +101,15 @@ b    QueryReturn[<mark>Headline</mark>, None]</code></pre>
             <summary>Check both calls with mypy</summary>
             <p>Save both listings together as <code>menu.py</code> and run <code>python -m mypy menu.py</code> with the SDK installed. Replace the two prints with <code>reveal_type(a)</code> and <code>reveal_type(b)</code> for the second run. I used Python 3.13 and mypy 2.4.1.</p>
           </details>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>One method or two?</h3>
+            <p>Let's give our pocket query <code>q</code> a default limit. The front page wants full articles now; the menu needs only titles. Here are two possible methods and their <a href="../inside-the-square-brackets/#pocket">page types</a>:</p>
+            <pre><code>q.fetch()       # Page[Article]
+q.<mark>headlines</mark>()   # Page[<mark>Headline</mark>]</code></pre>
+            <p>Now sport wants just the teams and kick-off times. Do we add another method for every new selection? We could keep <code>q.fetch()</code> for full articles and let the menu pass a class with <code>q.fetch(as_type=Headline)</code>.</p>
+            <p>If both calls have the same return annotation, <code>Page[Article] | Page[Headline]</code>, mypy has to allow for either result even when it knows which argument we supplied. An overload tells the checker which result goes with which call. That's another signature to maintain. For two fixed operations I'd keep the separate names.</p>
+          </div>
+          <p><code>as_type</code> is our spelling. In the SDK's stub, look for <code>return_properties</code> and a separate choice, <code>return_references</code>. Let's see how many signatures those choices produce.</p>
         </section>
 
         <section id="seven">
@@ -112,7 +121,7 @@ b    QueryReturn[<mark>Headline</mark>, None]</code></pre>
             </div>
             <aside><h3>One extra letter</h3>A <code>.pyi</code> file describes an interface for type checkers. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16"><code>sync.py</code></a> the class body is just <code>pass</code>. It <a href="../the-empty-class/#who-has-it">inherits the method</a> from its executor.</aside>
           </div>
-          <p>Each <strong>overload</strong> pairs a way of calling a function with the return type for that call. Mypy can compare the arguments we wrote with those signatures. Python doesn't run a contest between seven implementations when we call the method.</p>
+          <p>Mypy chooses among these signatures based on the call we wrote. Python doesn't choose among seven implementations. The <code>...</code> is a clue to look elsewhere for the body.</p>
           <p>In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L119-L146">executor</a>, there's an eighth match. After the overloads comes a plain <code>def</code> with a body. That's where you'll find the code that <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203">prepares the request and calls the connection</a>. The same body handles our two calls.</p>
           <p>We can read the seven declarations much faster if we ignore everything that stays the same. The <code>limit</code> parameter, for instance, appears in every one. So does the lone <code>*</code>, which makes the following arguments keyword-only. Two parameters account for all the differences.</p>
         </section>

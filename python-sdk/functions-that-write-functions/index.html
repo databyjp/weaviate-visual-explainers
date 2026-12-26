@@ -151,7 +151,20 @@ print(inspect.iscoroutinefunction(g))
 
         <section id="save-the-function">
           <h2>Save the function</h2>
-          <p>Start with the parentheses on the <code>@</code> line. We can run just that much and keep what comes back:</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>One trace, two methods</h3>
+            <p>The editor wants to know whether a desk called <code>fetch</code> or <code>near_image</code>. We could put a print in both methods. Who remembers to add it to the third? Let's try wrapping <code>Query.fetch</code> instead:</p>
+            <pre><code><b>def</b> trace(fn):
+    <b>def</b> call(*args, **kw):
+        print(fn.__name__)
+        <b>return</b> fn(*args, **kw)
+    <b>return</b> <mark>call</mark>
+
+Query.fetch = trace(Query.fetch)</code></pre>
+            <p>Why return <code>call</code>, not <code>call()</code>? We know which function to trace now. Only when a desk calls the method can we forward <code>self</code> and the other arguments. Each wrapper is a <strong>closure</strong>: it remembers the <code>fn</code> passed to <code>trace</code>.</p>
+            <p>The same <code>trace</code> works for both methods, though we still have to choose what to wrap. Replacing a function changes its identity, and some wrappers change when work runs. For one method a direct print may be simpler.</p>
+          </div>
+          <p>The SDK's <code>@executor.wrap</code> applies to a class, so it can choose which methods to wrap. That doesn't tell us whether it wrapped any. Start by evaluating just the expression after <code>@</code>:</p>
           <pre><code><b>from</b> weaviate.connect <b>import</b> executor
 
 decorate = executor.wrap(<s>"sync"</s>)
@@ -170,7 +183,7 @@ print(saved.nonlocals)
         <b>return</b> cls
 
     <b>return</b> decorator</code></pre>
-          <p>Notice the missing parentheses after <code>decorator</code>. The outer function returns the inner function itself. By the time we call it, <code>wrap</code> has finished. Yet the inner function can still read the outer function's <code>colour</code> variable. A function with access to enclosing variables like that is a <strong>closure</strong>. Our printout shows exactly what this one retained.</p>
+          <p><code>wrap</code> gives us back a function we can apply later. This time the closure remembers <code>colour</code>, not a method to call. The printout shows which value it retained.</p>
           <p>Here's the effect of the class decorator spelled out for a small class, using the <code>decorate</code> we just saved:</p>
           <pre><code><b>class</b> Base:
     <b>def</b> read(self):
@@ -181,7 +194,7 @@ print(saved.nonlocals)
 
 Probe = decorate(Probe)</code></pre>
           <p>Writing <code>@executor.wrap("sync")</code> above <code>class Probe</code> would do those two calls for us. Python evaluates the decorator expression, creates the class, then passes the class to the resulting function. The final return value gets the name <code>Probe</code>. This particular decorator returns the class it received. It can still change that class before returning it.</p>
-          <p>Look near the bottom of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L159-L187">the decorator</a>. There's an <code>async def</code> that awaits a result, an ordinary <code>def</code> that checks the result isn't awaitable, and a <code>setattr</code> for each branch. For our little class, the sync branch would end up doing the equivalent of <code>Probe.read = wrapped_method_sync</code>. That would leave evidence in <code>vars(Probe)</code>.</p>
+          <p>Look near the bottom of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L159-L187">the decorator</a>. There's an <code>async def</code> that awaits a result, an ordinary <code>def</code> that checks the result isn't awaitable, and a <code>setattr</code> for each branch. If the sync branch reaches that assignment for <code>Probe</code>, it'll do the equivalent of <code>Probe.read = wrapped_method_sync</code>. That would leave evidence in <code>vars(Probe)</code>.</p>
         </section>
 
         <section id="the-third-argument">
@@ -280,15 +293,16 @@ print([hits[n] <b>for</b> n <b>in</b> lines])
 # Article 1
 # []</code></pre>
           <p>Our print wins. The search runs when we await <code>pending</code>. The empty list tells us the SDK processed our reply.</p>
-          <p>An ordinary function can return a list, another function, or <strong>something you can await</strong>. Here's my sketch of the two stages, leaving out the executor and the error handling. Which half could reject a bad limit before we even get a coroutine?</p>
+          <p>An ordinary function can return a list, another function, or <strong>something you can await</strong>. Which part of this sketch could reject a bad limit before we even get a coroutine?</p>
           <pre><code><b>def</b> fetch(limit):
-    request = build_request(limit)
+    request = build(limit)
     <b>return</b> search(request)
 
 <b>async def</b> search(request):
     reply = <b>await</b> send(request)
     <b>return</b> decode(reply)</code></pre>
-          <p>The call to <code>fetch</code> runs <code>build_request</code> but doesn't run the body of <code>search</code>. In the SDK, the inherited <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203"><code>fetch_objects</code></a> first builds the request. That's where <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L465-L472">the limit check</a> stopped us.</p>
+          <p>Calling <code>fetch</code> runs <code>build</code> straight away. Calling <code>search</code> gives us a coroutine without running a line of its body.</p>
+          <p>The inherited <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203"><code>fetch_objects</code></a> builds the request as soon as we call it. That's where <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L465-L472">the limit check</a> stopped us, before the search had anything to await.</p>
           <p>With a valid limit, the function passes the connection's <code>grpc_search</code> method to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L78-L97"><code>executor.execute</code></a>. When that method returns an awaitable, <code>execute</code> returns a coroutine that will await it and process the reply. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1241-L1254">real async connection</a> also defines <code>grpc_search</code> with <code>async def</code>.</p>
           <p>That's enough to explain both runs. The bad argument failed before there was anything to await. The good call returned something awaitable without any help from the class decorator.</p>
         </section>

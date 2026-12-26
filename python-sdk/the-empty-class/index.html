@@ -99,7 +99,14 @@ q = articles.query</code></pre>
           </details>
           <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L139">collection constructor</a> builds that object. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/query.py#L53-L66"><code>_QueryCollection</code></a> has a much longer class declaration. It lists ten kinds of query, including our friend <code>_FetchObjectsQuery</code>. Once again, the entire body is <code>pass</code>.</p>
           <p>Don't confuse this with putting <code>pass</code> <em>inside a method</em>. If someone had written <code>def fetch_objects(self, **kwargs): pass</code>, we'd have found a perfectly callable method that returns <code>None</code>. It would even take our <code>limit</code> argument. Here we haven't found a method definition at all.</p>
-          <p>There's a tempting explanation for the first class. Perhaps that <code>@executor.wrap</code> line adds a method after Python has finished reading the body. The second class has no such line. Let's ask both classes the same two questions.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Where should the next method live?</h3>
+            <p>Let's pick a <a href="../one-query/#pocket">sender</a> once. Each collection gets a <code>Query</code> that keeps the name and the sender for <code>fetch</code>. Now the picture desk wants <code>near_image</code> too. We could put both methods on <code>Query</code>. Or move <code>fetch</code> onto <code>Fetch</code> and <code>near_image</code> onto <code>Images</code>:</p>
+            <pre><code><b>class</b> Query(<mark>Fetch, Images</mark>):
+    <b>pass</b></code></pre>
+            <p>If <code>Fetch.fetch</code> reads <code>self.name</code>, whose name does it get? Python finds the function on <code>Fetch</code> but binds it to our <code>Query</code> instance. It gets that query's collection name. I'd keep one class until another class needs the same methods. Sharing bases saves code, but their order matters if they define the same name.</p>
+          </div>
+          <p>So finding a method isn't the same as finding it in that class's own dictionary. Back in the SDK, could <code>@executor.wrap</code> have added an entry to the first class after Python read its body? The second class has no decorator. Let's use <code>vars</code> to check both.</p>
         </section>
 
         <section id="who-has-it">
@@ -114,7 +121,7 @@ print(name <b>in</b> vars(type(q)))   # False
 print(hasattr(cls, name))      # True
 print(name <b>in</b> vars(cls))       # <mark>False</mark></code></pre>
           <p>Both classes can supply the method. Neither has an entry for it, even after the decorator has run.</p>
-          <p>The word <code>pass</code> does exactly nothing. Python needs a statement in the indented block, and this one satisfies it. The useful part of the declaration is above the colon. Inside the parentheses are the <strong>base classes</strong> from which this class inherits. Leave the type information in square brackets to one side for now. We want the order in which Python searches the classes for a name.</p>
+          <p><code>pass</code> fills the indented block without doing anything. The useful part is above the colon: the <strong>base classes</strong> inside the parentheses. Leave the square brackets to one side for now. In which order does Python search the bases for a name?</p>
           <p>Python keeps that order on the class, in <code>type(q).__mro__</code>. It's the <strong>method resolution order</strong>, or MRO. On this checkout it contains 24 classes, counting the query's own class and <code>object</code>. Let's print just the ones that have an entry of their own:</p>
           <pre><code><b>def</b> definitions(cls, name):
     order = cls.__mro__
