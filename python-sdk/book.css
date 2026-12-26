@@ -104,6 +104,7 @@ h1 em { color: var(--accent); letter-spacing: -.04em; }
 /* Chapter rail, text measure and marginalia */
 .layout { display: grid; grid-template-columns: minmax(10rem, 16%) minmax(0, 1fr); gap: var(--gap); margin-top: clamp(2.8rem, 4.6vw, 4.25rem); }
 .contents { position: sticky; top: 3rem; align-self: start; padding-top: .55rem; }
+.section-picker, .contents .reading-options { display: none; }
 .contents .label { margin-bottom: 1.25rem; color: var(--green); }
 .contents ol { list-style: none; padding: 0; counter-reset: topic; }
 .contents li { counter-increment: topic; }
@@ -126,6 +127,8 @@ section > * { max-width: var(--column); }
 section > * + *, .pair > div > * + *, details p { margin-top: 1em; }
 section > h2, .subhead { color: var(--ink); text-wrap: balance; font-family: var(--serif); }
 section > h2 { font-size: 2.04em; font-weight: 500; letter-spacing: -.045em; line-height: 1.08; }
+article p.label { color: var(--green); margin-top: 1.65rem; }
+article p.label + pre { margin-top: .55rem; }
 section > h2 + * { margin-top: .8em; }
 .subhead { font-size: 1.37em; font-weight: 600; margin-top: 1.7em; letter-spacing: -.03em; line-height: 1.21; }
 .subhead + p { margin-top: .62em; }
@@ -199,6 +202,15 @@ mark { color: inherit; background: var(--rose); }
 figure { margin-block: 1.55em; }
 figcaption { font: .85rem/1.6 var(--sans); color: var(--quiet); margin-top: .75rem; }
 figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; }
+
+/* Link each stage of a call to the code that does it. */
+.call-path {
+  display: flex; justify-content: space-between; list-style: none; padding: 1rem 0;
+  border-block: 1px solid var(--rule); font: 620 .92rem/1.4 var(--sans);
+}
+.call-path li { position: relative; width: 30%; text-align: center; }
+.call-path li + li::before { content: '→'; position: absolute; left: -15%; color: var(--quiet); }
+.call-path code { display: block; margin-top: .35rem; font-size: .82rem; }
 
 /* Move one line */
 .editor { border-radius: .8rem; background: #142f2c; color: #faf6e7; }
@@ -299,6 +311,41 @@ figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; 
   .contents a { border: none; padding: .4rem 0; font-size: .83rem; }
   .contents a[aria-current] { font-weight: 460; color: var(--quiet); }
   .contents a[aria-current]::after { display: none; }
+  .layout:has(.section-picker) { margin-top: -1px; }
+  .contents:has(.section-picker) {
+    position: sticky; top: 0; z-index: 1; padding: 0; margin-bottom: 1.4rem;
+    background: var(--paper); border-block: 1px solid var(--rule);
+  }
+  /* Code blocks extend a little beyond the text column underneath this bar. */
+  .contents:has(.section-picker)::before {
+    content: ''; position: absolute; inset: 0 -.5rem; z-index: -1; background: var(--paper);
+  }
+  .section-picker {
+    display: block; width: 100%; padding: .9rem 1.6rem .9rem 0; text-align: left;
+    color: var(--green); font: 620 .85rem/1.4 var(--sans);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .section-picker::after {
+    content: ''; position: absolute; right: .45rem; top: 1.1rem; width: .48rem; height: .48rem;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .section-picker[aria-expanded=true]::after { transform: translateY(.25rem) rotate(225deg); }
+  .section-picker ~ .label, .section-picker[aria-expanded=false] ~ ol { display: none; }
+  .section-picker ~ ol {
+    position: absolute; inset: 100% 0 auto; background: var(--paper); display: block;
+    border-block: 1px solid var(--rule); box-shadow: 0 .6rem .7rem -.5rem #0003;
+    max-height: 68vh; overflow-y: auto; overscroll-behavior: contain; padding: .25rem .4rem;
+  }
+  .section-picker ~ ol a, .reading-options button { font: 530 .9rem/1.4 var(--sans); padding: .78rem 0; }
+  .section-picker ~ ol a[aria-current] { color: var(--accent); font-weight: 650; }
+  .section-picker ~ ol a:focus-visible, .reading-options button:focus-visible { outline-offset: -2px; }
+  .contents .reading-options { display: flex; justify-content: space-between; border-top: 1px solid var(--rule); color: var(--green); }
+  .reading-options a::before { content: none; }
+  .reading-options button[aria-pressed=true]::before { content: '✓ '; }
+  article [id], article { scroll-margin-top: 4rem; }
+  /* Keep the whole example in view. The section menu can restore exact lines. */
+  :root:not(.original-lines) article pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  :root:not(.original-lines) .editor pre code { width: auto; }
   .cover { grid-template-columns: 1.4fr 1fr; padding: 2.6rem 0; gap: 0; }
   h1 { font-size: clamp(3.1rem, 8.4vw, 4.6rem); }
   .cover-copy p { font-size: 1.17rem; }
@@ -309,7 +356,7 @@ figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; 
   .brand svg { width: 2rem; }
 }
 @media (max-width: 620px) {
-  :root { --body: 1.18rem; --sample: clamp(.74rem, 3.17vw, .81rem); }
+  :root { --body: 1.18rem; --sample: clamp(.8rem, 3.45vw, .9rem); }
   :root.large { --body: 1.36rem; --sample: .92rem; }
   .source { display: none; }
   .brand { font-size: 1.14rem; gap: .45rem; }
@@ -348,7 +395,8 @@ figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; 
   .pointer > code, .list code { overflow-wrap: anywhere; font-size: .77rem; }
   .trace-caption { font-size: .9rem; padding: .9rem 1rem; min-height: 9.3rem; }
   .lab-choices ~ details { padding: .9rem; }
-  .lab-choices button { font-size: .81rem; padding-inline: .47rem; }
+  .lab-choices ~ details pre { margin-inline: -.3rem; }
+  .lab-choices button { font-size: .81rem; padding-inline: .47rem; min-height: 44px; }
   .turn-page { display: grid; }
   .turn-page a { font-size: 1.2rem; max-width: none; }
   .turn-page a[rel=next] { margin-left: 0; text-align: left; }

@@ -11,6 +11,7 @@
 .sample span b { font: 1.25rem/1 var(--sans); }
 .sample em { font: italic 1.1rem var(--serif); }
 .sample:hover span { background: var(--accent); }
+.resume:not([hidden]) { display: block; margin-top: 1rem; font: 580 .91rem/1.5 var(--sans); }
 .browse {
   position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: clamp(1rem, 3.5vw, 3.25rem);
   border-block: 1px solid var(--rule); background: var(--paper); font: 580 .94rem/1.4 var(--sans);
