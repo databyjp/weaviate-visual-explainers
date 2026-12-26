@@ -61,60 +61,70 @@
           <h2>The short batch</h2>
           <p>Imagine importing articles from a feed. We get a hundred titles in a burst, then nothing for two seconds. By the time the next page arrives, Weaviate has already received the first hundred. A colleague points at the import script. "I thought we set that to five hundred?"</p>
           <pre><code><b>with</b> col.batch.fixed_size(
-    batch_size=500, concurrent_requests=1
+    batch_size=500,
+    concurrent_requests=1,
 ) <b>as</b> batch:
     <b>for</b> title <b>in</b> titles:
-        batch.add_object({<s>"title"</s>: title})</code></pre>
+        row = {<s>"title"</s>: title}
+        batch.add_object(row)</code></pre>
           <p>We'll read the synchronous collection client, with <code>col</code> an <code>Article</code> collection and <code>titles</code> our feed. We're only adding objects. You can work through the timing without connecting to Weaviate.</p>
           <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L263-L276">two arguments</a> answer different questions. How many objects can the scheduler take out of our local queue in one go? How many requests can it have going at once? We've asked for up to 500 objects and just one request. Leave both arguments out and you get 100 and two.</p>
           <div class="pair">
             <div>
-              <p>Look for the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L440-L458">loop that waits for more objects</a>. Here's its ordinary object-only path, condensed. Watch where the clock starts and where the count is taken.</p>
+              <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L440-L458">loop that waits for more objects</a> has a helpful comment: "no new objects were added in the last second, exit the loop". Suppose the hundredth title arrived just 20 milliseconds ago. Can we send it already? Here's the ordinary object-only path, condensed.</p>
               <pre><code>start = time.time()
-<b>while</b> (before := len(objects)) &lt; target:
+<b>while</b> (
+    before := len(objects)
+) &lt; target:
     time.sleep(0.01)
     <b>if</b> time.time() - start &gt;= 1:
         <b>if</b> before == len(objects):
             <b>break</b>
 objs = objects.pop_items(target)</code></pre>
             </div>
-            <aside><h3>Python · :=</h3>The assignment expression saves the length as <code>before</code> and supplies that same value to the comparison. Each trip around the loop takes a fresh reading.</aside>
+            <aside><h3>Python · :=</h3>Read it in two steps. Save the count in <code>before</code>. Use that very number to test <code>before &lt; target</code>. Python does both again every time it reaches <code>while</code>.</aside>
           </div>
-          <p>Once the scheduler has been waiting at least a second, it can send a short batch if the count hasn't changed across the latest sleep. The real check requires the reference count to be unchanged too. It doesn't measure a whole second of silence since the last arrival.</p>
-          <p>That explains our hundred. Say the next page has 500 titles and the first reply is already back. When the scheduler next sees a full group, it can send again. <strong>Fixed size isn't a rate limit.</strong> The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L404-L481">scheduler</a> sleeps for 10 milliseconds after each submission in this mode, but that's a pause in the dispatch loop, not a promise about the spacing of requests on the wire. That makes it a useful starting point for an experiment. Keep the size constant, allow a second request, and measure how many objects finish in the same time. If all you measure is how quickly you can fill the queue, you might just be measuring spare memory.</p>
+          <p>Try these timings, measured from <code>start</code>. Does the code agree with the comment?</p>
+          <pre><code>0.98 s   title 100 arrives
+0.99 s   before = <mark>100</mark>
+1.00 s   len(objects) = <mark>100</mark></code></pre>
+          <p>Out it goes. The clock starts <em>once</em>, but <code>before</code> is replaced on every trip round the loop. After a second, all we need is an unchanged count across the latest sleep. If the hundredth title arrived during that sleep instead, we'd compare 99 with 100 and go round again. The real check requires the reference count to be unchanged too.</p>
+          <p>Say the next page has 500 titles and the first reply is already back. When the scheduler next sees a full group, it can send again. <strong>Fixed size isn't a rate limit.</strong> The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L404-L481">scheduler</a> sleeps for 10 milliseconds after each submission in this mode, but that's a pause in the dispatch loop, not a promise about the spacing of requests on the wire.</p>
+          <p>That makes it a useful starting point for an experiment. Keep the size constant, allow a second request, and measure how many objects finish in the same time. If all you measure is how quickly you can fill the queue, you might just be measuring spare memory.</p>
         </section>
 
         <section id="which-queue">
           <h2>Which queue?</h2>
           <p>Now give the importer a backlog of articles and let it run through the morning. Other writers arrive at lunchtime. Yesterday's best setting might leave a lot of work waiting on the server today. What would we need to observe to change our minds about 500?</p>
-          <p>Replace the opening call with <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L255-L261"><code>col.batch.dynamic()</code></a>. The same scheduler still takes objects from our queue. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L483-L497">second loop</a> revisits the target, sleeping a second between checks. It asks <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L936-L953"><code>/nodes</code></a> about a different queue, on the server.</p>
-          <p>Let's start with a collection that doesn't use a vectorizer. The client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L339-L345">initializes</a> the target to ten objects and allows two concurrent requests. The first poll can change that before the first send. Here's the calculation to try, using the first node in the response:</p>
+          <p>Suppose we switch to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L255-L261"><code>col.batch.dynamic()</code></a>. The same scheduler still takes objects from our queue. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L483-L497">second loop</a> revisits the target, sleeping a second between checks. It asks <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L936-L953"><code>/nodes</code></a> about a different queue, on the server.</p>
+          <p>Let's start with a collection that doesn't use a vectorizer. The client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L339-L345">initializes</a> the target to ten objects and allows two concurrent requests. The first poll can change that before the first send. Here's the calculation, using the first node in the response:</p>
           <pre><code>stats = status[0][<s>"batchStats"</s>]
 rate = stats[<s>"ratePerSecond"</s>]
 ratio = stats[<s>"queueLength"</s>] / rate</code></pre>
           <p>That's a shortened version for a nonempty queue and a positive rate. Give <code>ratio</code> a unit. Objects divided by objects per second gives us <em>seconds</em>. Roughly how long would it take to get through the backlog if nothing else arrived?</p>
+          <p>Suppose we're up to 100 objects per batch, with two workers. The server reports 200 objects per second. If 800 were waiting on the server, would you raise our target or lower it?</p>
           <figure class="lab">
             <details open><summary>400 waiting</summary>
               <pre><code>400 / 200 = 2 seconds
-200 / 2 workers = 100 objects per worker</code></pre>
-              <p>At a ratio of two the client picks one second's worth of work per worker. If our previous target was 100, we keep it.</p>
+200 / 2   = <mark>100</mark> per worker</code></pre>
+              <p>At a ratio of two the client splits one second's worth of work between the two workers. We keep our target of 100.</p>
             </details>
             <details><summary>800 waiting</summary>
               <pre><code>800 / 200 = 4 seconds
-100 × 2 / 4 = 50 objects per worker</code></pre>
-              <p>Twice the backlog at the same processing rate. The client cuts the target to 50. Even the producer feels it: a hundred objects waiting locally now reach the threshold for a pause.</p>
+100 × 2 / 4 = <mark>50</mark> per worker</code></pre>
+              <p>Twice the backlog at the same processing rate. We start with 100 per worker and multiply by two divided by the backlog in seconds. The target halves. Even the producer feels it: a hundred objects waiting locally now reach <a href="../producer-and-consumer/#waiting-for-room">twice the target</a>, the threshold for a pause.</p>
             </details>
             <details><summary>2,000 waiting</summary>
               <pre><code>2,000 / 200 = 10 seconds
-target = 0</code></pre>
+target = <mark>0</mark></code></pre>
               <p>At ten seconds or more, the client sets the object target to zero. The scheduler takes no new objects. A producer adding an article waits even if it's the only one in the local queue.</p>
             </details>
             <details><summary>None waiting</summary>
               <pre><code>queueLength = 0
-target = min(100 + 50, 1000) = 150</code></pre>
+min(100 + 50, 1000) = <mark>150</mark></code></pre>
               <p>An empty server queue has its own branch. The client adds 50 to the previous target, up to 1,000 here. It doesn't divide by the rate at all.</p>
             </details>
-            <figcaption>Four independent readings, not a time series. Each starts at 100 objects per batch, two concurrent requests and a reported rate of 200 objects per second.</figcaption>
+            <figcaption>Four independent readings, not a time series. Only the length of the server queue changes.</figcaption>
           </figure>
           <p>Compare the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L582-L621">branches that set the target</a> with the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L837-L846">loop that pauses the producer</a>. That's a feedback loop you can trace all the way back to the file reader. A later reading can get it moving again.</p>
           <p>How representative is that first node? The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L532-L546">code reads <code>status[0]</code></a>, not a cluster average. There's even a way for a dynamic import to become fixed. If that first node lacks <code>batchStats</code> or its <code>queueLength</code>, the client switches to 1,000 objects and ten concurrent requests. An empty list of nodes is different: there's no first node to inspect, and the polling loop catches and logs the exception at debug level.</p>
@@ -132,19 +142,23 @@ target = min(100 + 50, 1000) = 150</code></pre>
           <h2>Charge by the object</h2>
           <p>Read the argument name in <code>col.batch.rate_limit(requests_per_minute=1000)</code>. A thousand requests to which service? The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L278-L288">docstring</a> gives a surprising unit: a thousand <em>objects</em> sent to Weaviate per minute. The client doesn't count calls made by the vectorizer.</p>
           <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L324-L338">constructor</a> works out a concurrency of <code>(1000 + 1000) // 1000</code>, or two, and a target of <code>1000 // 2</code>, or 500. We're back at our short first batch. Should we pay for all 500 places or just the hundred we used?</p>
-          <p>Try the private helper from this edition of the SDK. These inputs come from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_batch.py#L39-L59">rate-limit test</a>. No server or actual sleeping involved.</p>
-          <pre><code><b>from</b> weaviate.collections.batch.base <b>import</b> (
-    _RateLimitedBatching,
-)
+          <p>Here are three cases from the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_batch.py#L39-L59">rate-limit test</a>. Suppose we sent a hundred objects two seconds ago. How much longer do we wait?</p>
+          <pre><code>Objects    Elapsed    Left to wait
+    500      0 s         31.0 s
+    100      0 s          6.2 s
+    100      2 s          <mark>4.2 s</mark></code></pre>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L267-L269">calculation</a> is <code>max(62 * count / 1000 - elapsed, 0)</code>. The client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L358-L363">starts with 62 seconds</a> to leave a little margin. Two seconds spent since dispatch count toward the interval. If the whole interval has passed, nothing remains to sleep.</p>
+          <details><summary>Try the SDK's private helper</summary>
+            <p>With this edition installed, we can ask for the delays without a server or any actual sleeping.</p>
+            <pre><code><b>from</b> weaviate.collections.batch <b>import</b> base
 
-mode = _RateLimitedBatching(requests_per_minute=1000)
-<b>for</b> count, elapsed <b>in</b> [(500, 0), (100, 0), (100, 2)]:
-    print(mode.get_sleep_time(count, elapsed, 62))</code></pre>
-          <details><summary>Compare the delays</summary>
-            <pre><code>31.0
-6.2
-4.2</code></pre>
-            <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L267-L269">calculation</a> is <code>max(62 * count / 1000 - elapsed, 0)</code>. The client <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L358-L363">starts with 62 seconds</a> to leave a little margin. Two seconds spent since dispatch count toward the interval. If the whole interval has passed, nothing remains to sleep.</p>
+mode = base._RateLimitedBatching(
+    requests_per_minute=1000
+)
+delay = mode.get_sleep_time
+print(delay(500, 0, 62))
+print(delay(100, 0, 62))
+print(delay(100, 2, 62))</code></pre>
           </details>
           <p>An <a href="https://github.com/weaviate/weaviate-python-client/commit/f972248f01409f1f313c0359d2522bf9f69e1e5c">earlier implementation</a> divided the base time by concurrency. Here that meant 31 seconds even for a short batch. The scheduler now <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L458-L468">records <code>len(objs)</code></a> at dispatch and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L410-L419">checks the remaining delay</a> in steps of at most a second. After a hundred objects the ordinary interval is 6.2 seconds. That's when the pacing rule lets us proceed, not an appointment to send. We still need work and a free request slot.</p>
         </section>
@@ -154,7 +168,9 @@ mode = _RateLimitedBatching(requests_per_minute=1000)
           <p>What if we want Weaviate to tell us how much to send next? <code>col.batch.stream()</code> looks like one more way to configure the scheduler. Follow the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L302-L325">return line</a>. It chooses <code>_BatchCollectionSync</code> instead of <code>_BatchCollection</code>, and refuses servers older than 1.36.0.</p>
           <p>This path opens a two-way gRPC stream. Python still groups the objects, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/sync.py#L63-L74">starting at 100</a>. But a message can come back down that same stream to change the target. Here's the assignment in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/sync.py#L321-L347">receiver</a>, with the checks for a changed value and a running stream omitted:</p>
           <pre><code><b>if</b> message.HasField(<s>"backoff"</s>):
-    self.__batch_size = message.backoff.batch_size</code></pre>
+    self.__batch_size = (
+        message.backoff.batch_size
+    )</code></pre>
           <p>Say the server asks for 25 while 40 object IDs are awaiting acknowledgement. The next <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/sync.py#L581-L594">addition</a> can pause. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/sync.py#L636-L643">check</a> compares unacknowledged IDs with the new size. Acknowledging 15 leaves 25, still enough to block. One more brings us below the threshold, assuming nothing else changes. The server can slow the reader without Python estimating a queue's drain time.</p>
           <p>I'd try streaming on a supported server when I want that direct feedback. I wouldn't promise four streams from <code>stream(concurrency=4)</code>. In this revision the factory stores the setting, but the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/sync.py#L51-L70">synchronous implementation</a> accepts <code>batch_mode</code> without using it to size a pool. It starts <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/sync.py#L534-L547">one loop thread and one receiver</a>.</p>
         </section>
@@ -163,10 +179,10 @@ mode = _RateLimitedBatching(requests_per_minute=1000)
           <h2>A rolling minute</h2>
           <p>Back to the quota. A reviewer says, "We've set <code>rate_limit(1000)</code>, so we'll never dispatch more than a thousand objects in any sixty seconds." Would you sign off? Try our short batch followed by two full ones. Assume quick replies, plenty of work after the initial gap and no retries.</p>
           <details><summary>Put all three on a clock</summary>
-            <pre><code>dispatch        objects     next interval
- 0.0 seconds       100         6.2 seconds
- 6.2 seconds       500        31.0 seconds
-37.2 seconds       500        31.0 seconds</code></pre>
+            <pre><code>Dispatch    Objects    Interval
+ 0.0 s          100       6.2 s
+ 6.2 s          500      31.0 s
+37.2 s          500      31.0 s</code></pre>
             <p>That's a possible schedule under the pacing formula, not a timing measurement. We've dispatched 1,100 objects well inside a minute. The long wait <em>after</em> the third batch can't undo that burst.</p>
             <p>For a strict rolling limit I'd count the proposed batch against everything dispatched in the preceding minute <em>before</em> admitting it. If the quota is actually on tokens or calls shared across jobs, enforce it where those units and all the jobs are visible. None of our four batch sizes supplies that information.</p>
           </details>

@@ -37,7 +37,7 @@
       <div class="cover-copy">
         <div class="eyebrow"><span>Chapter 24</span> Maintenance</div>
         <h1 class="compact">The curious case of the <em>disappearing properties</em></h1>
-        <p>A list worked. A tuple lost the title before the request even reached Weaviate. Let's run both sides of the fix in one Python session.</p>
+        <p>A list worked. A tuple lost the title before the request even reached Weaviate. What did the client do with the comma?</p>
         <div class="meta"><a href="../#part-5">Table of contents</a><span>8 min read</span></div>
       </div>
       <img class="cover-art" src="plate.svg" width="560" height="412" alt="A magician&#x27;s wand makes the entries on index cards vanish above a top hat">
@@ -68,11 +68,13 @@ result = articles.query.fetch_objects(
             <div>
               <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/65781d3ab75c1afcd4f67401d0cda3b0b682d98b">fix in commit <code>65781d3a</code></a>, merged in <a href="https://github.com/weaviate/weaviate-python-client/commit/8c540052039a4966aabc537fbe9b06d289076013">PR #2333</a>, describes two symptoms. Asking for properties with a tuple returned objects without properties. Asking for references with a tuple raised <code>AttributeError</code>. Let's try to reproduce both at the point where the SDK builds the request.</p>
             </div>
-            <aside><h3>One item</h3><code>("title")</code> is a string in parentheses. The comma in <code>("title",)</code> makes it a tuple. Both have a length, but one has five elements and the other has one. Try indexing each with <code>[0]</code>.</aside>
+            <aside><h3>One item</h3><code>("title")</code> is a string in parentheses. The comma in <code>("title",)</code> makes it a tuple. Both have a length, but one has five elements and the other has one. At index <code>[0]</code> you get <code>"t"</code> and <code>"title"</code> respectively.</aside>
           </div>
           <p>First check whether the client ever promised to accept a tuple. One of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L30-L44"><code>fetch_objects</code> overloads</a> gives <code>return_properties</code> the type <code>Union[PROPERTIES, bool, None]</code>. Expand <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L1069-L1083">the two aliases</a>:</p>
           <pre><code>PROPERTY = Union[str, QueryNested]
-PROPERTIES = Union[Sequence[PROPERTY], PROPERTY]</code></pre>
+PROPERTIES = Union[
+    Sequence[PROPERTY], PROPERTY
+]</code></pre>
           <p>Read from the inside out. One property can be a string or a description of a nested object. You can ask for one property, or a sequence of them. A <code>Sequence</code> supports operations such as indexing and taking a length. It needn't let the client append anything. Both lists and tuples qualify. A generator that yields the same names doesn't meet that contract.</p>
           <p>So we have three legal spellings for this request: a string, a list of one string and a tuple of one string. They ought to put the same name in the message.</p>
         </section>
@@ -80,8 +82,18 @@ PROPERTIES = Union[Sequence[PROPERTY], PROPERTY]</code></pre>
         <section id="read-both-versions">
           <h2>Two versions at once</h2>
           <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203"><code>fetch_objects</code></a> there's a convenient pause between building the request and handing it to <code>grpc_search</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L581-L602">argument parser</a> passes our nonempty tuple through unchanged. The next call, <code>self._query.get(...)</code>, returns a <code>SearchRequest</code>. We can stop there. If the title is already missing, we don't need a database to explain why.</p>
-          <p>To follow along, start Python from the root of a trusted SDK clone at this book's revision, <code>8c540052</code>, with the client dependencies installed and the fix's parent in your Git history. Use one session for these snippets. Here's a small loader for this investigation. The constructor arguments come from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L10-L17">the regression test</a>.</p>
-          <pre><code><b>from</b> subprocess <b>import</b> check_output
+          <p>In <a href="../one-query/#play-the-server">Chapter 4</a> we chose the reply. This time we change the request builder. <code>before</code> and <code>after</code> are the SDK's builders from either side of the fix. Both have validation switched on. Both have been told the server runs 1.36.0.</p>
+          <p>If the old builder objects to a tuple, shouldn't we get an exception? Here's what we found instead, reading the ordinary property names from <code>request.properties.non_ref_properties</code>:</p>
+          <pre><code>Input       Before      After
+[<s>'title'</s>]   ['title']   ['title']
+(<s>'title'</s>,)  <mark>[]</mark>          ['title']
+<s>'title'</s>     ['title']   ['title']</code></pre>
+          <p>The old builder accepted the tuple and wrote a perfectly readable request without the title.</p>
+          <details>
+            <summary>How we compared revisions</summary>
+            <p>We're comparing one module, not installing two releases. The only other file in the fix is the new test. The constructor arguments come from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L10-L17">the regression test</a>.</p>
+            <p>To reproduce the comparison, start Python at the root of a trusted SDK clone at <code>8c540052</code>, with the client dependencies installed and the fix's parent in your Git history. Only use source you trust: <code>exec</code> runs it. Keep the session for the reference and nested examples.</p>
+            <pre><code><b>from</b> subprocess <b>import</b> check_output
 <b>from</b> weaviate.util <b>import</b> _ServerVersion
 
 <b>def</b> builder(rev):
@@ -92,87 +104,126 @@ PROPERTIES = Union[Sequence[PROPERTY], PROPERTY]</code></pre>
     version = _ServerVersion.from_string(<s>"1.36.0"</s>)
     <b>return</b> ns[<s>"_QueryGRPC"</s>](
         weaviate_version=version,
-        name=<s>"Dummy"</s>, tenant=None, consistency_level=None,
+        name=<s>"Dummy"</s>, tenant=None,
+        consistency_level=None,
         validate_arguments=True,
     )
 
 before = builder(<s>"65781d3a^"</s>)
 after = builder(<s>"65781d3a"</s>)</code></pre>
-          <p>The caret means the commit's first parent. <code>git show</code> reads one file from that revision without checking it out. <code>exec</code> runs the file as Python code, so only do this with source you trust. Each call gets a fresh dictionary of definitions. We can keep both versions of <code>_QueryGRPC</code> in memory while they import the same supporting code from the checkout.</p>
-          <p>We're comparing one module, not installing two releases. That's a useful distinction here: the only other file in the fix is the new test. Even the server version is an input to the constructor, not something we had to look up over the network.</p>
-          <pre><code><b>def</b> names(query, fields):
-    req = query.get(return_properties=fields)
-    <b>return</b> list(req.properties.non_ref_properties)
+            <p>The caret means the commit's first parent. <code>git show</code> reads one file from that revision without checking it out. Each call gets a fresh dictionary of definitions. We can keep both versions of <code>_QueryGRPC</code> in memory while they import the same supporting code from the checkout.</p>
+            <p>My helper reads the names from each message. I've aligned the columns above.</p>
+            <pre><code><b>def</b> names(query, fields):
+    req = query.get(
+        return_properties=fields
+    )
+    p = req.properties
+    <b>return</b> list(p.non_ref_properties)
 
-<b>for</b> fields <b>in</b> ([<s>"title"</s>], (<s>"title"</s>,), <s>"title"</s>):
-    print(names(before, fields), names(after, fields))</code></pre>
-          <pre><code>['title'] ['title']
-[] ['title']
-['title'] ['title']</code></pre>
-          <p>Only the middle row changes. We left validation on, and the old client didn't raise an exception. It built a perfectly readable request with no title in it.</p>
+inputs = ([<s>"title"</s>], (<s>"title"</s>,), <s>"title"</s>)
+<b>for</b> fields <b>in</b> inputs:
+    print(
+        repr(fields),
+        names(before, fields),
+        names(after, fields),
+    )</code></pre>
+          </details>
         </section>
 
         <section id="set-of-what">
           <h2>A set of what?</h2>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L483-L522">validator</a> accepts a sequence and checks its members. Further down, the builder collects the selected properties into a set. Here's the <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/grpc/query.py#L778-L783">old helper</a>:</p>
-          <pre><code><b>def</b> __convert_to_set(args: Union[A, Sequence[A]]) -&gt; Set[A]:
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L483-L522">validator</a> accepts a sequence and checks its members. Further down, the builder collects the selected properties into a set. Here's the <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/grpc/query.py#L778-L783">old helper</a>, rewrapped. Which branch takes our tuple?</p>
+          <pre><code><b>def</b> __convert_to_set(
+    args: Union[A, Sequence[A]]
+) -&gt; Set[A]:
     <b>if</b> isinstance(args, list):
         <b>return</b> set(args)
     <b>else</b>:
         <b>return</b> {cast(A, args)}</code></pre>
-          <p>That last line looks reassuring if you're used to a cast changing a value. Python's <code>typing.cast</code> tells a type checker what to assume. At runtime it gives you back the same object. The braces put that object into a set as <em>one member</em>.</p>
+          <p>A tuple isn't a list. We take the <code>else</code>. Python's <code>typing.cast</code> tells a type checker what to assume, but at runtime it gives us back the very same object. So we can drop the cast and compare the two expressions directly. Both sets have length one. Which one contains a string?</p>
           <pre><code>args = (<s>"title"</s>,)
-print(set(args))  # {'title'}
-print({args})     # {('title',)}</code></pre>
-          <p>Both sets have length one. The second is legal because a tuple containing a string is hashable. Now look at <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/grpc/query.py#L732-L775">the old translation step</a>. It takes strings for <code>non_ref_properties</code> and instances of <code>QueryNested</code> for <code>object_properties</code>. Our one member is neither. Nothing qualifies.</p>
-          <p>That also explains the different fate of references. They go through the same set helper, but the translator reads <code>ref.link_on</code> directly. Try this in our session:</p>
+print(set(args))  # {<mark>'title'</mark>}
+print({args})     # {<mark>('title',)</mark>}</code></pre>
+          <p><code>set(args)</code> takes the members <em>out</em> of the tuple. <code>{args}</code> puts the tuple itself into the set. Python allows that because a tuple of strings is hashable.</p>
+          <p>Now look at <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/grpc/query.py#L732-L775">the old translation step</a>. It takes strings for <code>non_ref_properties</code> and instances of <code>QueryNested</code> for <code>object_properties</code>. The tuple is neither. Nothing qualifies.</p>
+          <p>That also explains the different fate of references. They go through the same set helper, but the translator reads <code>ref.link_on</code> directly. Will <code>ref</code> be the writer, or the tuple?</p>
           <pre><code><b>from</b> weaviate.classes.query <b>import</b> QueryReference
 
 writer = QueryReference(
-    link_on=<s>"writer"</s>, return_properties=(<s>"name"</s>,)
+    link_on=<s>"writer"</s>,
+    return_properties=(<s>"name"</s>,)
 )
-before.get(return_references=(writer,))</code></pre>
-          <pre><code>AttributeError: 'tuple' object has no attribute 'link_on'</code></pre>
-          <p>One path quietly filters out the wrong object. The other tries to use it. Both go wrong before we send a byte.</p>
+before.get(
+    return_references=(writer,)
+)</code></pre>
+          <pre><code>AttributeError: 'tuple' object
+has no attribute 'link_on'</code></pre>
+          <p>Python looked for <code>link_on</code> on <code>(writer,)</code>, not on <code>writer</code>. One path quietly filters out the wrong object. The other tries to use it. Both go wrong before we send a byte.</p>
         </section>
 
         <section id="inside-author">
           <h2>Inside the author</h2>
-          <p>Would replacing <code>list</code> with <code>Sequence</code> in that helper be enough? Try <code>sorted(set("title"))</code>. You get <code>['e', 'i', 'l', 't']</code>. A string is a sequence too, and the set even removes the repeated letter. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L782-L787">repaired condition</a> makes a deliberate exception:</p>
-          <pre><code><b>if</b> isinstance(args, Sequence) <b>and not</b> isinstance(args, str):
+          <p>Would replacing <code>list</code> with <code>Sequence</code> in that helper be enough? Try <code>sorted(set("title"))</code>. You get <code>['e', 'i', 'l', 't']</code>. A string is a sequence too, and the set even removes the repeated letter. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L782-L787">repaired condition</a> makes a deliberate exception (rewrapped):</p>
+          <pre><code><b>if</b> (
+    isinstance(args, Sequence)
+    <b>and not</b> isinstance(args, str)
+):
     <b>return</b> set(args)
 <b>else</b>:
     <b>return</b> {cast(A, args)}</code></pre>
-          <p>There's a second place a tuple can hide. An article has a title and an embedded <code>author</code> object. We want the author's first and last names. Keep the two containers independent so we can change just one at a time:</p>
-          <pre><code><b>from</b> weaviate.classes.query <b>import</b> QueryNested
+          <p>There's a second place a tuple can hide. An article has a title and an embedded <code>author</code> object. We want the author's first and last names. Suppose the outer selection is still a list. Could the title survive while both names disappear?</p>
+          <p>My <code>inspect_fields</code> takes two constructors after the builder. Passing <code>list, tuple</code> tells it to make the outer selection with <code>list</code> and the author's fields with <code>tuple</code>:</p>
+          <pre><code>[<s>"title"</s>, QueryNested(
+    name=<s>"author"</s>,
+    properties=(<s>"first"</s>, <s>"last"</s>)
+)]</code></pre>
+          <figure class="lab">
+            <details open><summary>Two lists</summary><pre><code>inspect_fields(
+    before, list, list
+)
+# ['title']
+# author ['first', 'last']</code></pre><p>Our control. The first line shows ordinary names. The next gives the object name and its children.</p></details>
+            <details><summary>Outer tuple</summary><pre><code>inspect_fields(
+    before, tuple, list
+)
+# []</code></pre><p>There's no second line. The whole selection became one set member. We never got as far as opening the author.</p></details>
+            <details><summary>Inner tuple</summary><pre><code>inspect_fields(
+    before, list, tuple
+)
+# ['title']
+# author []</code></pre><p>The title survived and the author has a name in the request, but its two children disappeared. The outer list went through the right branch. We need to look elsewhere.</p></details>
+            <details><summary>Two tuples, after</summary><pre><code>inspect_fields(
+    after, tuple, tuple
+)
+# ['title']
+# author ['first', 'last']</code></pre><p>Now both selections survive. Changing just the outer container back to a list also works.</p></details>
+            <figcaption>Replay of the two request builders. The mixed cases isolate the two changes in the commit. The committed test uses the same constructor at both levels.</figcaption>
+          </figure>
+          <details>
+            <summary>Inspect both levels of the request</summary>
+            <p>Use <code>before</code> and <code>after</code> from the comparison above. The loop prints one line per object selection. No objects, no second line.</p>
+            <pre><code><b>from</b> weaviate.classes.query <b>import</b> QueryNested
 
 <b>def</b> inspect_fields(query, outer, inner):
     author = QueryNested(
-        name=<s>"author"</s>, properties=inner([<s>"first"</s>, <s>"last"</s>])
+        name=<s>"author"</s>,
+        properties=inner([<s>"first"</s>, <s>"last"</s>])
     )
     fields = outer([<s>"title"</s>, author])
-    p = query.get(return_properties=fields).properties
+    req = query.get(return_properties=fields)
+    p = req.properties
     print(list(p.non_ref_properties))
     <b>for</b> obj <b>in</b> p.object_properties:
-        print(obj.prop_name, list(obj.primitive_properties))</code></pre>
-          <figure class="lab">
-            <details open><summary>Two lists</summary><pre><code>inspect_fields(before, list, list)
-# ['title']
-# author ['first', 'last']</code></pre><p>Our control. The second line comes from the loop, so we know the request contains an object selection as well as a title.</p></details>
-            <details><summary>Outer tuple</summary><pre><code>inspect_fields(before, tuple, list)
-# []</code></pre><p>There's no second line. The whole selection became one set member. We never got as far as opening the author.</p></details>
-            <details><summary>Inner tuple</summary><pre><code>inspect_fields(before, list, tuple)
-# ['title']
-# author []</code></pre><p>The title survived and the author has a name in the request, but its two children disappeared. The outer list went through the right branch. We need to look elsewhere.</p></details>
-            <details><summary>Two tuples, after</summary><pre><code>inspect_fields(after, tuple, tuple)
-# ['title']
-# author ['first', 'last']</code></pre><p>Now both selections survive. Try changing only the outer container back to a list. The inner names still arrive.</p></details>
-            <figcaption>Replay of the two request builders. The mixed cases isolate the two changes in the commit. The committed test uses the same constructor at both levels.</figcaption>
-          </figure>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/grpc/query.py#L710-L718">old nested resolver</a> used a separate list check. It wrapped anything else in a list. So instead of iterating over two strings it iterated over <code>[("first", "last")]</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L710-L722">new resolver</a> turns the question around: is this a <em>single</em> property?</p>
+        children = obj.primitive_properties
+        print(obj.prop_name, list(children))</code></pre>
+          </details>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/30a61c3b23b2331f589df476a41b8df90f1891bb/weaviate/collections/grpc/query.py#L710-L718">old nested resolver</a> used a separate list check. It wrapped anything else in a list. So instead of iterating over two strings it iterated over <code>[("first", "last")]</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L710-L722">new resolver</a> turns the question around: is this a <em>single</em> property? In the check below, the tuple names the two types that count.</p>
           <pre><code>props = (
     [prop.properties]
-    <b>if</b> isinstance(prop.properties, (str, QueryNested))
+    <b>if</b> isinstance(
+        prop.properties,
+        (str, QueryNested)
+    )
     <b>else</b> prop.properties
 )</code></pre>
           <p>Only those two kinds of individual property need wrapping. The resolver can iterate over everything else allowed by the annotation as it stands.</p>
@@ -181,30 +232,42 @@ before.get(return_references=(writer,))</code></pre>
         <section id="red-for-a-reason">
           <h2>Make it fail first</h2>
           <p>Let's turn the experiment into a regression test. Would it be enough to assert that the tuple and list produce equal messages? Imagine a future edit that drops both selections. We'd have two equally empty messages and a passing test.</p>
-          <p>Here's how <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L20-L27"><code>test_return_properties_sequences</code></a> avoids that trap. I've omitted annotations and given two fields local names to fit the page. <code>_query()</code> constructs the builder we used earlier.</p>
-          <pre><code><b>@pytest.mark.parametrize</b>(<s>"sequence"</s>, [list, tuple])
+          <p>Here's how <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L20-L27"><code>test_return_properties_sequences</code></a> avoids that trap. I've omitted annotations and given a few fields local names to fit the page. <code>_query()</code> constructs the builder we used earlier.</p>
+          <pre><code><b>@pytest.mark.parametrize</b>(
+    <s>"sequence"</s>, [list, tuple]
+)
 <b>def</b> test_return_properties_sequences(sequence):
     author = QueryNested(
         name=<s>"author"</s>,
-        properties=sequence([<s>"first"</s>, <s>"last"</s>]),
+        properties=sequence(
+            [<s>"first"</s>, <s>"last"</s>]
+        ),
     )
+    fields = sequence([<s>"title"</s>, author])
     request = _query().get(
-        return_properties=sequence([<s>"title"</s>, author])
+        return_properties=fields
     )
 
-    names = request.properties.non_ref_properties
+    p = request.properties
+    names = p.non_ref_properties
     <b>assert</b> list(names) == [<s>"title"</s>]
-    (nested,) = request.properties.object_properties
+    (nested,) = p.object_properties
     children = nested.primitive_properties
-    <b>assert</b> sorted(children) == [<s>"first"</s>, <s>"last"</s>]</code></pre>
+    <b>assert</b> sorted(children) == [
+        <s>"first"</s>, <s>"last"</s>
+    ]</code></pre>
           <div class="pair">
             <div>
-              <p>Pytest hands the function a constructor, not a collection. Each run uses that constructor twice. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L30-L37">companion test</a> does the same for the reference to <code>writer</code> and its requested property <code>name</code>. It checks both names in the resulting message.</p>
+              <p>Pytest hands the function a constructor, not a collection. In the second run, for instance, <code>sequence(["first", "last"])</code> means <code>tuple(["first", "last"])</code>. We use that same constructor again for the outer selection. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_return_properties.py#L30-L37">companion test</a> does the same for the reference to <code>writer</code> and its requested property <code>name</code>. It checks both names in the resulting message.</p>
             </div>
             <aside><h3>That comma again</h3>On the left of <code>=</code>, <code>(nested,)</code> asks Python to unpack exactly one item. Zero or two would raise <code>ValueError</code>. Indexing with <code>[0]</code> would miss an unwanted second item.</aside>
           </div>
-          <p>Calling those two test functions with each constructor against the parent builder gives two passing list cases. The tuple property case fails on the title assertion. The tuple reference case raises the <code>link_on</code> error. Against the fixed builder all four pass. You can run the committed cases from the SDK root with the project's test dependencies installed:</p>
-          <pre><code>python -m pytest test/collection/test_return_properties.py</code></pre>
+          <p>Calling those two test functions with each constructor against the parent builder gives two passing list cases. The tuple property case fails on the title assertion. The tuple reference case raises the <code>link_on</code> error. Against the fixed builder all four pass.</p>
+          <details>
+            <summary>Run the four committed cases</summary>
+            <p>From the SDK root with the project's test dependencies installed:</p>
+            <pre><code>python -m pytest test/collection/test_return_properties.py</code></pre>
+          </details>
           <p>One last challenge. Suppose someone removes the special treatment of strings from the set helper, leaving the new nested resolver intact. Which of those four cases would fail? What would you add?</p>
           <details>
             <summary>Try a fifth input</summary>
@@ -213,7 +276,7 @@ before.get(return_references=(writer,))</code></pre>
     request = _query().get(return_properties=<s>"title"</s>)
     names = request.properties.non_ref_properties
     <b>assert</b> list(names) == [<s>"title"</s>]</code></pre>
-            <p>This proposed test passes on the parent too. That's exactly what we want from it. The tuple cases protect the behavior we repaired. The bare string protects the behavior we nearly broke while repairing it.</p>
+            <p>This proposed test passes on the parent too. That's exactly what we want from it. The tuple cases protect the behaviour we repaired. The bare string protects the behaviour we nearly broke while repairing it.</p>
           </details>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>

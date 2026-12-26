@@ -59,74 +59,95 @@
         <section id="which-latest">
           <h2>Which latest?</h2>
           <p>Suppose you're helping someone run a workshop. They've already downloaded the Weaviate server on every laptop. Now they're seeing requests to the GitHub API, and the whole room shares one public IP address. Here's the line in their notebook:</p>
-          <pre><code>client = weaviate.connect_to_embedded(version=<s>"latest"</s>)</code></pre>
+          <pre><code>client = weaviate.connect_to_embedded(
+    version=<s>"latest"</s>
+)</code></pre>
           <p>Would you ask them to upgrade the Python package, change the argument, or both?</p>
           <div class="pair">
             <div>
               <p>There are two releases in play. The workshop installed a release of <code>weaviate-client</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L296-L306"><code>version</code> argument</a> tells that client which release of the <em>server</em> to run. Embedded Weaviate is a separate program. Python can start it for you.</p>
               <p>Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/a45895d9af343d753beb3b271edc6a9569c9d7cd/weaviate/embedded.py#L124-L133">code in client 4.25.1rc0</a>, a release candidate. Given <code>"1.39.7"</code>, it adds a <code>v</code> and can construct the download URL. Given <code>"latest"</code>, it first asks GitHub's REST API for the latest release and reads <code>tag_name</code> from the JSON.</p>
+              <p>Only then can it <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/embedded.py#L173-L188">look for that binary</a> on disk. A roomful of cache hits can still exhaust the API's unauthenticated request allowance. We could skip the lookup and pick the newest file on each laptop. What would happen to a student who attended last year's workshop?</p>
             </div>
             <aside><h3>What if we omit it?</h3>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L239-L249">factory default</a> is a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/embedded.py#L33-L43">specific server version</a>, 1.40.2 in this source edition. Omitting the argument and passing <code>"latest"</code> are different requests.</aside>
           </div>
-          <p>Only then can it <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/embedded.py#L173-L188">look for that binary</a> on disk. A roomful of cache hits can still exhaust the API's unauthenticated request allowance. We could skip the lookup and pick the newest file on each laptop. What would happen to a student who attended last year's workshop?</p>
           <p>The workshop is hypothetical. The <a href="https://github.com/weaviate/weaviate-python-client/commit/80bcc220c0a236c11f67e6edc1d7b9a3593eed14">fix in pull request #2289</a> is real. It keeps the lookup but changes the question. Instead of asking the API for a release record, the client asks the website where it would send a visitor who clicked "latest".</p>
-          <pre><code>response = httpx.head(GITHUB_LATEST_RELEASE_URL)
-location = response.headers.get(<s>"location"</s>, <s>""</s>)</code></pre>
+          <pre><code>response = httpx.head(
+    GITHUB_LATEST_RELEASE_URL
+)
+location = response.headers.get(
+    <s>"location"</s>, <s>""</s>
+)</code></pre>
           <p>An HTTP <code>HEAD</code> request gets headers without the page body. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/embedded.py#L124-L139">new code</a> expects a 302 redirect with <code>/releases/tag/</code> in the location. From a path ending in <code>/releases/tag/v1.40.0</code>, <code>location.rsplit("/", 1)[-1]</code> takes the part after the last slash. That avoids the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/embedded.py#L27-L31">REST API limit</a>. We still need a network connection.</p>
         </section>
 
         <section id="two-cache-hits">
           <h2>Two cache hits</h2>
-          <p>What test would distinguish the fix from our shortcut? Give the client <em>both</em> binaries in advance. Now change which one GitHub calls latest, without touching the files.</p>
-          <p>That's the trick in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_embedded_cache.py#L126-L141"><code>test_latest_resolves_current_version_before_reusing_cache</code></a>. The patch adapts an existing test. Here's the new setup, rewrapped:</p>
+          <p>What test would distinguish the fix from our shortcut? Give the client a cached file for <em>each</em> version in advance. Now change which one GitHub calls latest, without touching the files.</p>
+          <p>That's the trick in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_embedded_cache.py#L126-L141"><code>test_latest_resolves_current_version_before_reusing_cache</code></a>. The files in the test aren't executables. Each contains just its own tag, so reading the bytes tells us which file the SDK picked. Here's the new setup, rewrapped:</p>
           <pre><code>tags = iter([<s>"v1.39.7"</s>, <s>"v1.40.0"</s>])
 monkeypatch.setattr(
     embedded.httpx, <s>"head"</s>,
-    <b>lambda</b> url: _latest_redirect(next(tags))
+    <b>lambda</b> url: _latest_redirect(
+        next(tags)
+    )
 )</code></pre>
-          <p>Each call to the temporary replacement consumes one item from the same iterator. The first reply points to the older release, even though the newer file is already there. The second points to the newer one. The test checks the bytes of the selected files, then checks that there were no downloads. Picking the newest file twice would fail on the very first read.</p>
-          <p>With the SDK checkout and its development and test requirements installed, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L44-L62">contributor guide</a> suggests starting small. From the repository root:</p>
-          <pre><code>python -m pytest test/test_embedded_cache.py</code></pre>
-          <p>Would a green result catch a typo in the hostname? Read the <code>lambda</code> again. It accepts a URL and never looks at it. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_embedded_cache.py#L24-L48">fake redirect and downloader</a> can make the test pass even if the real site would never answer.</p>
+          <p>Pytest's <code>monkeypatch</code> temporarily replaces <code>httpx.head</code> with a function. The <code>lambda</code> defines it now. Only when the SDK calls it does <code>next(tags)</code> take another tag from the same iterator.</p>
+          <p>Both files are already there. Which one would our shortcut pick on the first call?</p>
+          <pre><code>Redirect    File contents expected
+v1.39.7     b'v1.39.7'
+v1.40.0     b'v1.40.0'
+
+Downloads   []</code></pre>
+          <p>Picking the newest file twice would fail on the very first read. What about a typo in the hostname? The <code>lambda</code> accepts a URL and never looks at it. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_embedded_cache.py#L24-L48">fake redirect and downloader</a> can make the test pass even if the real site would never answer.</p>
           <p>That's where a seemingly unrelated test earns its keep. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration_embedded/test_client.py#L209-L238"><code>test_embedded_create_restore_backup</code></a> asks for <code>version="latest"</code> before it can back up ten objects. If it can't resolve the server release, it won't even create the collection. If this test fails, read the traceback before assigning the bug to the backup code.</p>
+          <details>
+            <summary>Run just the cache tests</summary>
+            <p>With the SDK checkout and its development and test requirements installed, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L44-L62">contributor guide</a> suggests starting small. From the repository root:</p>
+            <pre><code>python -m pytest test/test_embedded_cache.py</code></pre>
+          </details>
         </section>
 
         <section id="the-tag">
           <h2>Find the tag</h2>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L97-L112">contribution instructions</a> take a focused branch through linting, tests and a pull request into protected <code>main</code>. We can see <a href="https://github.com/weaviate/weaviate-python-client/commit/ff70c26b4e8878a06f1b2377a65f06d479c1cc23">the merge</a>. But open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/docs/changelog.rst#L4-L9">4.25.1 changelog</a>. Its entry is about running the async client in a browser. No embedded fix.</p>
-          <p>Here's how to check without relying on someone's memory of the release. In a clone with the book's history and tags, ask Git which commit introduced the new call in this file, then which tags include that commit in their history.</p>
-          <pre><code>git log -S 'httpx.head(' --oneline -- weaviate/embedded.py
-# 80bcc220 Resolve embedded latest via the releases redirect
-
-git tag --contains 80bcc220
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L97-L112">contribution instructions</a> take a focused branch through linting, tests and a pull request into protected <code>main</code>. We can see <a href="https://github.com/weaviate/weaviate-python-client/commit/ff70c26b4e8878a06f1b2377a65f06d479c1cc23">the merge</a>. But look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/docs/changelog.rst#L4-L9">4.25.1 changelog</a>. Its entry is about running the async client in a browser. No embedded fix.</p>
+          <p>A Git tag gives a name to a particular snapshot. In this book's clone, Git finds one tag whose history includes the embedded fix, commit <code>80bcc220</code>:</p>
+          <pre><code>git tag --contains 80bcc220
 # v4.25.1</code></pre>
-          <p><code>-S</code> finds changes in the number of occurrences of a string. And <code>--contains</code> checks ancestry, which leaves one possibility open: someone could have reverted the fix before tagging. Let's inspect the actual files. While we're there, check for the unequal-row guard in the multi-vector packer from pull request #2039. Predict which snapshots have <em>both</em> fixes.</p>
+          <p>Does that prove the fix is in 4.25.1? Someone could have reverted it before tagging. Let's check the files for <code>httpx.head</code>. While we're there, count occurrences of “consistent dimensions”, the error message in <a href="../would-you-approve/#six-numbers">Chapter 27's width check</a>. Which snapshots have <em>both</em> fixes?</p>
           <figure class="lab">
             <details open><summary>v4.25.1rc0</summary>
               <pre><code>ref=v4.25.1rc0
-# embedded.py:            httpx.get
+# embedded.py:     httpx.get
 # "consistent dimensions": 0</code></pre>
               <p>The candidate still reads JSON from the API. Neither change is in this tree. The <code>rc0</code> suffix matters even if the first three numbers match.</p>
             </details>
             <details><summary>v4.25.1</summary>
               <pre><code>ref=v4.25.1
-# embedded.py:            httpx.head
+# embedded.py:     httpx.head
 # "consistent dimensions": 0</code></pre>
               <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/112476f7475fb803d211faa129a5c4a6a7808497/weaviate/embedded.py#L128-L137">final tag</a> has the redirect code. The multi-vector change came later. Recommending this version for both problems would leave one reader with the same bug.</p>
             </details>
             <details><summary>Book checkout</summary>
               <pre><code>ref=8c540052
-# embedded.py:            httpx.head
+# embedded.py:     httpx.head
 # "consistent dimensions": 1</code></pre>
               <p>Both changes are present. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L745-L757">matching line</a> belongs to the width check. But <code>git tag --contains 3a161998</code>, using the multi-vector merge, prints nothing in this clone.</p>
             </details>
-            <figcaption>Replay of two source searches at three Git revisions. Set <code>ref</code> as shown and run the commands below. No checkout or download required.</figcaption>
+            <figcaption>Replay of two source searches at three Git revisions. The number counts matches in the packer source, not failing tests.</figcaption>
           </figure>
-          <pre><code>git show "$ref":weaviate/embedded.py |
+          <details>
+            <summary>Find the commit and compare the files</summary>
+            <p>In a clone with the book's history and tags, <code>-S</code> finds changes in the number of occurrences of a string. Here it picks out the commit that introduced the new call.</p>
+            <pre><code>git log -S 'httpx.head(' --oneline -- weaviate/embedded.py
+# 80bcc220 Resolve embedded latest via the releases redirect</code></pre>
+            <p>Set <code>ref</code> as shown above. The colon asks Git for a file from that snapshot without changing your checkout.</p>
+            <pre><code>git show "$ref":weaviate/embedded.py |
     grep -o 'httpx\.[a-z]*'
 git show "$ref":weaviate/collections/grpc/shared.py |
     grep -c 'consistent dimensions'</code></pre>
-          <p>The colon asks Git for a file from a particular tree. These searches are clues, not behaviour tests. Read the matching branch and compare it with the patch. In this history, <code>v4.25.1</code> contains the embedded fix. We don't have a release tag for the multi-vector merge. That last finding is about the tags we have, not every package anyone might have published since.</p>
+          </details>
+          <p>These searches are clues, not behaviour tests. In this history, <code>v4.25.1</code> contains the embedded fix. We don't have a release tag for the multi-vector merge. That last finding is about the tags we have, not every package anyone might have published since.</p>
         </section>
 
         <section id="the-wheel">
@@ -137,16 +158,11 @@ git show "$ref":weaviate/collections/grpc/shared.py |
           <pre><code>python -m build
 python -m build --wheel --outdir dist packages/web</code></pre>
           <p>The first command produces a source archive and a wheel, the installable distribution. The second builds just a wheel for the browser companion. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/pyproject.toml#L1-L9"><code>setuptools_scm</code></a> derives the version from Git. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/packages/web/setup.py#L9-L16">companion requires that exact version</a> of the base package, so CI compares the wheel versions before saving the files together as <code>weaviate-python-client-dist</code>.</p>
-          <div class="pair">
-            <div>
-              <p>Look at the next job, <a href="https://github.com/weaviate/weaviate-python-client/blob/112476f7475fb803d211faa129a5c4a6a7808497/.github/workflows/main.yaml#L448-L465"><code>test-package</code></a>. Here's the part I'd keep if I were explaining this workflow on a whiteboard:</p>
-              <pre><code>pip install weaviate_client-*.whl
+          <p>Look at the next job, <a href="https://github.com/weaviate/weaviate-python-client/blob/112476f7475fb803d211faa129a5c4a6a7808497/.github/workflows/main.yaml#L448-L465"><code>test-package</code></a>. Here's the part I'd keep if I were explaining this workflow on a whiteboard. <strong>Read, don't run:</strong> these lines are for a disposable CI checkout.</p>
+          <pre><code>pip install weaviate_client-*.whl
 rm -r weaviate</code></pre>
-              <p>Why delete the very code we're testing?</p>
-            </div>
-            <aside><h3>Read, don't run</h3>These lines are from an expendable CI checkout. Leave your own source tree alone.</aside>
-          </div>
-          <p>Python could otherwise find the checkout's <code>weaviate</code> directory first. Imagine a module present in Git but missing from the wheel. A test importing the local copy could pass. Removing that directory forces the integration suite to do without it. This job runs <code>integration</code>, not <code>integration_embedded</code>. We still haven't seen the workshop's exact call run against the wheel.</p>
+          <p>Why delete the very code we're testing?</p>
+          <p>Consider <code>import weaviate</code>. Python searches the locations in <code>sys.path</code> in order. If the checkout comes before the installed packages, the copy in Git wins, even though we've just installed the wheel. Imagine a module present in Git but missing from the wheel. A test importing the local copy could pass. Removing that directory forces the integration suite to do without it. This job runs <code>integration</code>, not <code>integration_embedded</code>. We still haven't seen the workshop's exact call run against the wheel.</p>
         </section>
 
         <section id="the-reply">
@@ -157,20 +173,28 @@ rm -r weaviate</code></pre>
             <p>No. The separate <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/.github/workflows/release.yaml#L3-L24"><code>Release</code> workflow</a> runs from <code>main</code>. Its publish job looks for a successful push run of the expected workflow with a ref name starting with <code>v</code>. It <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/.github/workflows/release.yaml#L39-L52">checks the tag still points to the tested commit</a> and, for a final release, that the commit is on <code>main</code>.</p>
             <p>It downloads the distributions from that very run, checks their filename versions against the final tag and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/.github/workflows/release.yaml#L53-L89">publishes to PyPI</a>. The GitHub draft release job depends on publication, not the other way round. I'd check the publish job and the files available from the package index. Git history tells us neither outcome.</p>
           </details>
-          <p>Once availability is confirmed, try the proposed pin in a clean Python 3.11 or newer virtual environment outside the checkout. In the notebook kernel that will actually run the workshop, check both the distribution metadata and the file Python imported:</p>
-          <pre><code>uv pip install "weaviate-client==4.25.1"</code></pre>
+          <p>One last trap. Suppose the workshop notebook reports version <code>4.25.1</code>, but the file it imported lives in someone's checkout. Which copy will run?</p>
           <pre><code><b>from</b> importlib.metadata <b>import</b> version
 <b>import</b> weaviate
 
 print(version(<s>"weaviate-client"</s>))
 print(weaviate.__file__)</code></pre>
+          <p>The checkout wins. <code>version</code> reads the installed distribution's metadata. <code>weaviate.__file__</code> tells us where Python found the module it actually loaded. I'd check both in the notebook kernel the students will use.</p>
+          <details>
+            <summary>Try the proposed client pin</summary>
+            <p>Once availability is confirmed, use a clean Python 3.11 or newer virtual environment outside the checkout:</p>
+            <pre><code>uv pip install "weaviate-client==4.25.1"</code></pre>
+            <p>Start a fresh kernel in that environment before checking the import.</p>
+          </details>
           <p>For tomorrow's workshop, would you keep <code>"latest"</code> if the installation checks out?</p>
           <details>
             <summary>The reply I'd send</summary>
             <p>"Set <code>version</code> to the server version you rehearsed with and cached on the laptops. That skips the latest-release lookup. If you need to track new releases instead, the client source tagged <code>v4.25.1</code> uses the website redirect rather than the GitHub API. I haven't verified the PyPI upload. Even with that fix, <code>latest</code> still needs network access."</p>
           </details>
           <p>Suppose the instructor rehearsed with 1.40.2. Here's the line I'd put back in the notebook:</p>
-          <pre><code>client = weaviate.connect_to_embedded(version=<s>"1.40.2"</s>)</code></pre>
+          <pre><code>client = weaviate.connect_to_embedded(
+    version=<s>"1.40.2"</s>
+)</code></pre>
           <p>The fix changes how the client answers "What's the latest server?" For this room, we can spare every laptop the question. Even if a new release ships overnight, tomorrow's workshop will run on the version the instructor rehearsed with.</p>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>

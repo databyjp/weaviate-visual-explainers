@@ -59,20 +59,27 @@
         <section id="the-review">
           <h2>The changed assertion</h2>
           <p>Here's the part of <a href="https://github.com/weaviate/weaviate-python-client/commit/3a161998314c0d3c2a6efee663832e9da3af6289">pull request #2039</a> I'd open first. The test creates a collection with two named vectors, <code>first</code> and <code>second</code>. Then it makes a query without telling Weaviate which one to search.</p>
+          <p>Read <code>with pytest.raises(...)</code> as a prediction. The indented code must raise that exception or a subclass. Returning normally fails the test.</p>
           <div class="pair">
             <div>
-              <p>Before the change:</p>
-              <pre><code><b>with</b> pytest.raises(WeaviateQueryError):
+              <p>Before the change, rewrapped:</p>
+              <pre><code><b>with</b> pytest.raises(
+    WeaviateQueryError
+):
     collection.query.near_vector(
         [[1.0, 0.0], [1.0, 0.0, 0.0]]
     )</code></pre>
-              <p>After the change, rewrapped to fit:</p>
-              <pre><code><b>with</b> pytest.raises(WeaviateQueryError):
+              <p>After:</p>
+              <pre><code><b>with</b> pytest.raises(
+    WeaviateQueryError
+):
     collection.query.near_vector(
         [[1.0, 0.0], [0.0, 1.0]]
     )
 
-<b>with</b> pytest.raises(WeaviateInvalidInputError):
+<b>with</b> pytest.raises(
+    <mark>WeaviateInvalidInputError</mark>
+):
     collection.query.near_vector(
         [[1.0, 0.0], [1.0, 0.0, 0.0]]
     )</code></pre>
@@ -80,53 +87,73 @@
             <aside><h3>Review copy</h3>This is a real <a href="https://github.com/weaviate/weaviate-python-client/commit/7afd0374afd996e090140e20f603a6a4918013ce">test change</a> from a merged pull request. We'll look at two revisions of the implementation. You get a vote on each.</aside>
           </div>
           <p>Cover the two exception names. If you had to explain to an application developer why the calls fail differently, what would you point to? Both still omit the target. And if the collection has two vector spaces, what's so odd about supplying two vectors of different lengths?</p>
-          <p>Write down one input you think the change should reject and one it must still accept. Keep those handy. The word that matters in the pull request title, "reject ragged multi-vector embeddings", is surprisingly easy to misread.</p>
+          <p>Keep in mind one input the change should reject and one it must still accept. The word that matters in the pull request title, "reject ragged multi-vector embeddings", is surprisingly easy to misread.</p>
         </section>
 
         <section id="six-numbers">
           <h2>Six numbers</h2>
           <p>A multi-vector embedding represents one thing with several vectors. Imagine an article represented by a vector per passage. One article can have more passages than another, but the model gives every passage the same number of coordinates. A <em>ragged</em> embedding has rows of different widths.</p>
-          <p>Here's a pair you can try without a server. The two articles have the same six numbers, in the same order. Can the <a href="https://github.com/weaviate/weaviate-python-client/blob/9e3e272d219a8d71b90ca8947a1f36bfe7966703/weaviate/collections/grpc/shared.py#L734-L739">old encoder</a> tell them apart?</p>
-          <pre><code><b>import</b> struct
-
-a = [[1.0, 2.0], [3.0], [4.0, 5.0, 6.0]]
-b = [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]
-
-<b>def</b> old_pack(rows):  # shorter names
-    flat = [x <b>for</b> row <b>in</b> rows <b>for</b> x <b>in</b> row]
-    width = struct.pack(<s>"&lt;H"</s>, len(rows[0]))
-    <b>return</b> width + struct.pack(f<s>"{len(flat)}f"</s>, *flat)
-
-print(old_pack(a) == old_pack(b))</code></pre>
+          <p>Here are two ways to group the same six numbers. Can the <a href="https://github.com/weaviate/weaviate-python-client/blob/9e3e272d219a8d71b90ca8947a1f36bfe7966703/weaviate/collections/grpc/shared.py#L734-L739">old encoder</a> tell them apart?</p>
+          <pre><code>a = [
+    [1.0, 2.0],
+    [3.0],
+    [4.0, 5.0, 6.0]
+]
+b = [
+    [1.0, 2.0],
+    [3.0, <mark>4.0</mark>],
+    [5.0, 6.0]
+]</code></pre>
+          <p>The encoder saves the width of the <em>first</em> row. Then it reads each row in turn, adding its numbers to one long list. Here's what goes into the bytes in each case:</p>
+          <pre><code>    Width   Coordinates
+a     2     1  2  3  4  5  6
+b     2     1  2  3  4  5  6</code></pre>
+          <p>There's nowhere to record where the second row ended. Read the numbers back in pairs and the second passage acquires <code>4.0</code> from the third. By the time the server could see the request, the distinction is gone.</p>
           <details>
-            <summary>Which coordinates survive?</summary>
-            <p>It prints <code>True</code>. The first two bytes hold the width of the first row, here 2. The nested comprehension reads each row in turn and puts its numbers into a single list. The <code>*</code> passes those numbers as separate arguments to <code>struct.pack</code>. There's nowhere in the result to record where the second row ended.</p>
-            <p>With this edition's client installed, try the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L766-L775">decoder</a> on the old bytes:</p>
+            <summary>Compare the bytes in Python</summary>
+            <p>Here's the old encoding for our lists of floats, with shorter names. The two <code>for</code> clauses work like nested loops: take a row, then each number in that row. The star passes those numbers as separate arguments to <code>struct.pack</code>.</p>
+            <pre><code><b>import</b> struct
+
+<b>def</b> old_pack(rows):
+    flat = [
+        x <b>for</b> row <b>in</b> rows <b>for</b> x <b>in</b> row
+    ]
+    width = struct.pack(
+        <s>"&lt;H"</s>, len(rows[0])
+    )
+    <b>return</b> width + struct.pack(
+        f<s>"{len(flat)}f"</s>, *flat
+    )
+
+print(old_pack(a) == old_pack(b))
+# True</code></pre>
+            <p>The first two bytes hold the width. With this edition's client installed, try the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L766-L775">decoder</a> on the old bytes:</p>
             <pre><code><b>from</b> weaviate.collections.grpc.shared <b>import</b> _Unpack
 
-print(_Unpack.multi(old_pack(a)))
-# [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]</code></pre>
-            <p>Every number survived. The second passage acquired a coordinate from the third. We don't need a theory about how the server handles bad data. By the time it could see the request, the distinction is gone.</p>
+rows = _Unpack.multi(old_pack(a))
+print(rows == b)  # True</code></pre>
           </details>
           <p>That rules out a tempting fix: check that the number of floats divides evenly by the width. Six divides perfectly by two. We need to know the length of each row <em>before</em> we lose the boundaries.</p>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/ea4ef6535ea2dddd86e4a0ccad01849e8c106e3d">first patch</a> does that in <code>_Pack.multi</code>. It rejects an empty outer sequence and a zero first width. Then, condensed slightly:</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/ea4ef6535ea2dddd86e4a0ccad01849e8c106e3d">first patch</a> does that in <code>_Pack.multi</code>. It rejects an empty outer sequence and a zero first width. Then, with shorter names and the error message omitted:</p>
           <pre><code><b>for</b> subvector <b>in</b> vector:
-    subvector_list = _get_vector_v4(subvector)
-    <b>if</b> len(subvector_list) != dimension:
-        <b>raise</b> WeaviateInvalidInputError(...)
-    vector_list.extend(subvector_list)</code></pre>
+    row = _get_vector_v4(subvector)
+    <b>if</b> len(row) != dimension:
+        <b>raise</b> WeaviateInvalidInputError(
+            ...
+        )
+    vector_list.extend(row)</code></pre>
           <p>So far I'd expect <code>a</code> to fail and <code>b</code> to travel unchanged. Before approving, try to get an invalid embedding past the check. Here's a hint: don't try to fool the loop.</p>
         </section>
 
         <section id="the-wrong-branch">
           <h2>The wrong branch</h2>
-          <p>Start at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_vector/query/executor.py#L424-L446">collection method</a>. Find the line that sends the search and work back to where Python has to finish building <code>request</code>. Inside <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L281-L301">the builder</a>, follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L332-L357"><code>_parse_near_vector</code></a>. Which test does it make <em>first</em>?</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_vector/query/executor.py#L424-L446">collection method</a> has to finish building <code>request</code> before it can send the search. Inside <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L281-L301">the builder</a>, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L332-L357"><code>_parse_near_vector</code></a> chooses a packer. What would make Python skip <code>_Pack.multi</code> altogether?</p>
           <pre><code># Simplified for nonempty lists
 <b>if</b> _is_1d_vector(near_vector):
     data = _Pack.single(near_vector)
 <b>elif</b> _is_2d_vector(near_vector):
     data = _Pack.multi(near_vector)</code></pre>
-          <p>Pause the review at <a href="https://github.com/weaviate/weaviate-python-client/blob/437a9074ad176c154718b77e532cb673c2650ccc/weaviate/collections/grpc/shared.py#L778-L816">this revision</a>. For a nonempty Python list, the first test asks whether its first item is <em>not</em> list-like. The helper that decides what's list-like returns <code>False</code> for anything of length zero. Predict the branch for each input before opening it.</p>
+          <p>Python only tests the <code>elif</code> if the first condition was false. Pause the review at <a href="https://github.com/weaviate/weaviate-python-client/blob/437a9074ad176c154718b77e532cb673c2650ccc/weaviate/collections/grpc/shared.py#L778-L816">this revision</a>. For a nonempty Python list, the first test asks whether its first item is <em>not</em> list-like. The helper that decides what's list-like returns <code>False</code> for anything of length zero. Would it matter which row we left empty?</p>
           <figure class="lab">
             <details open><summary>Short last row</summary>
               <pre><code>v = [[1.0, 2.0], [3.0]]
@@ -146,20 +173,17 @@ _is_1d_vector(v)  # True
 _is_2d_vector(v)  # False</code></pre>
               <p>The first item fails the old list-like test. That makes the outer list look one-dimensional. <code>_Pack.single</code> tries to pack a list as a float: <code>struct.error: required argument is not a float</code>. The new check never runs.</p>
             </details>
-            <figcaption>Replay of near-vector request construction at commit 437a9074, with the packer change but before the follow-up. No search was sent.</figcaption>
+            <figcaption>Replay of near-vector request construction at commit 437a9074, with the packer change but before the follow-up. Both checks are shown for comparison. Python skips the second if the first succeeds. No search was sent.</figcaption>
           </figure>
           <p>I'd request a change here. My review comment would include <code>[[], [1.0, 2.0]]</code> and the name of the caller. A contributor trying that example directly on <code>_Pack.multi</code> would quite reasonably reply that it already works.</p>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/4ea1592fd01b88db9a98dee9989767439aaec6d1">follow-up</a> makes two edits. An empty list now counts as list-like, so the first branch declines the input. And the second branch explicitly recognises an empty first row. If you made only the first edit, <code>[]</code> still wouldn't count as a valid one-dimensional vector. Neither fast path would take the input. Read the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L778-L816">two predicates together</a> and check that the outer list itself still has to be nonempty.</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/commit/4ea1592fd01b88db9a98dee9989767439aaec6d1">follow-up</a> makes two edits. An empty list now counts as list-like, so the first branch declines the input. And the second branch explicitly recognises an empty first row. If you made only the first edit, <code>[]</code> still wouldn't count as a valid one-dimensional vector. Neither fast path would take the input. In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L778-L816">two revised checks</a>, the outer list itself still has to be nonempty.</p>
         </section>
 
         <section id="other-callers">
           <h2>Who else calls it?</h2>
-          <p>Now search the SDK for <code>_Pack.multi(</code>. Cross off the near-vector call we just traced. Find one other query and one path that isn't a query at all. For the latter you'll need to follow a caller of a caller.</p>
-          <details>
-            <summary>Compare your search results</summary>
-            <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L597-L609">Hybrid search</a> has its own branch for a plain list of floats. It also uses <code>_is_2d_vector</code> and <code>_Pack.multi</code>. Testing only near-vector search could miss a mistake in that separate decision.</p>
-            <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L713-L727"><code>parse_single_or_multi_vec</code></a> calls the packer too. Search for <em>that</em> name and you'll find the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L66-L91">batch object builder</a>. It packs each named vector separately. A ragged embedding supplied under one name can fail here on a write. That tells us where the exception originates, not how a background importer will report it.</p>
-          </details>
+          <p>A search for <code>_Pack.multi(</code> turns up two more callers worth following. Which one could break an import even if every search test passed?</p>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L597-L609">Hybrid search</a> has its own branch for a plain list of floats. It also uses <code>_is_2d_vector</code> and <code>_Pack.multi</code>. Testing only near-vector search could miss a mistake in that separate decision.</p>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/shared.py#L713-L727"><code>parse_single_or_multi_vec</code></a> calls the packer too. One step further back is the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L66-L91">batch object builder</a>. It packs each named vector separately. A ragged embedding supplied under one name can fail here on a write. That tells us where the exception originates, not how a background importer will report it.</p>
           <div class="pair">
             <div>
               <p>Here's the case I'd most want to keep working. It comes from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_vectors.py#L542-L557">test immediately above</a> the one we started with:</p>
@@ -176,13 +200,37 @@ _is_2d_vector(v)  # False</code></pre>
 
         <section id="your-vote">
           <h2>Your vote</h2>
-          <p>One last check before you sign off. With this edition's SDK checkout and its test requirements installed, run these tests from the repository root. The <code>-v</code> makes pytest print a name for each input. You don't need a server.</p>
-          <pre><code>python -m pytest -v test/collection/test_byteops.py</code></pre>
-          <p>Compare the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_byteops.py#L36-L53">direct packer tests</a> with <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_byteops.py#L56-L87"><code>test_query_requests_validate_multi_vectors</code></a>. Find the case that would have caught the wrong branch. Then find an assertion that would fail if the contributor had simply stopped sending multi-vectors. Would you approve the revised pull request, including the exception change?</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_byteops.py#L36-L53">direct packer tests</a> call <code>_Pack.multi</code> themselves. What changes in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_byteops.py#L56-L87"><code>test_query_requests_validate_multi_vectors</code></a>? Here <code>query</code> is the SDK's request builder. I've simplified two cases, showing just the near-vector half.</p>
+          <p>Suppose the contributor had simply stopped sending multi-vectors. Where would the valid case fail?</p>
+          <pre><code># Empty first row
+v = [[], [1.0, 2.0]]
+msg = <s>"must not contain empty vectors"</s>
+<b>with</b> pytest.raises(
+    WeaviateInvalidInputError,
+    match=msg
+):
+    query.near_vector(near_vector=v)
+
+# Valid list
+v = [[1.0, 2.0], [3.0, 4.0]]
+req = query.near_vector(
+    near_vector=v
+)
+vec = req.near_vector.vectors[0]
+rows = _Unpack.multi(vec.vector_bytes)
+<b>assert</b> rows == [
+    [1.0, 2.0], [3.0, 4.0]
+]</code></pre>
+          <p>Would you approve the revised pull request, including the exception change?</p>
           <details>
             <summary>Read the second review</summary>
-            <p>I'd approve. The <code>empty-first</code> case asks both request builders for the SDK exception and checks part of its message. There's also a NumPy array with one row and zero columns. For valid lists and arrays the test checks the multi-vector type and decodes the actual request bytes back into the expected rows. It would catch a builder that quietly omitted the field.</p>
+            <p>I'd approve. With no vectors, even <code>vectors[0]</code> would fail. With our old mistake, the empty first row would raise <code>struct.error</code>. The <code>empty-first</code> case asks both request builders for the SDK exception and checks part of its message. There's also a NumPy array with one row and zero columns. For valid lists and arrays the test checks the multi-vector type and decodes the actual request bytes back into the expected rows.</p>
             <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_vectors.py#L560-L575">revised integration test</a> keeps the original server-error scenario alive by supplying equal widths. With unequal widths the client can't faithfully encode the input. It raises before <code>grpc_search</code>. That's a visible change: an <code>except WeaviateQueryError</code> won't catch <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L215-L230">the other exception</a>. I'd call that out in the release notes.</p>
+          </details>
+          <details>
+            <summary>Run the packer and builder tests</summary>
+            <p>Use the root of this edition's SDK checkout with its test requirements installed. The <code>-v</code> makes pytest print a name for each input. No server required.</p>
+            <pre><code>python -m pytest -v test/collection/test_byteops.py</code></pre>
           </details>
           <p>Here's the line I'd propose: "Near-vector and hybrid searches now raise <code>WeaviateInvalidInputError</code> before sending a multi-vector embedding with unequal row lengths. Separate named targets can still have different dimensions."</p>
           <p>There's one thing I wouldn't put next to that sentence yet: a version number. Which package can a reader install to get the change?</p>

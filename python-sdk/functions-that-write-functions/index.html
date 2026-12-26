@@ -59,82 +59,113 @@
       <article id="chapter">
         <section id="the-missing-print">
           <h2>The missing print</h2>
-          <p>Here's a small cruelty you can inflict on an async query. Ask for <code>"thing"</code> objects. The client's own <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_queries.py#L86-L96"><code>test_bad_query_inputs</code></a> does just that and expects <code>WeaviateInvalidInputError</code>. Let's make the question harder. Which line raises?</p>
-          <pre><code>pending = q.fetch_objects(limit=<s>"thing"</s>)
+          <p>Here's a small cruelty you can inflict on an async query. Ask for <code>"thing"</code> objects. The client's own <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_queries.py#L86-L96"><code>test_bad_query_inputs</code></a> does just that and expects <code>WeaviateInvalidInputError</code>. Let's make the question harder. Here <code>q</code> is an async query object. Will we see <code>returned</code> before the exception?</p>
+          <pre><code>pending = q.fetch_objects(
+    limit=<s>"thing"</s>
+)
 print(<s>"returned"</s>)
 <b>await</b> pending</code></pre>
-          <p>If you've used <code>async def</code>, you have a good reason to bet on the last line. Calling a Python coroutine function produces a coroutine object. Its body doesn't start running just because you called it. And if you ask your editor about this method, it may take you straight to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/async_.pyi#L18-L35"><code>async def fetch_objects</code></a>.</p>
-          <p>Here's an offline setup for a regular Python script with the SDK installed. We'll use the real async query class and a stand-in for its connection. Give the stand-in a server version for the request builder and an empty reply for a valid search. It has no way to send a packet.</p>
-          <pre><code><b>import</b> asyncio
-<b>import</b> inspect
+          <p>There's a good reason to say yes. Call a coroutine function written with <code>async def</code> and you get a coroutine, a piece of work that hasn't started yet. Here <code>await</code> starts it and waits for the answer. And your editor may well take you straight to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/async_.pyi#L18-L35"><code>async def fetch_objects</code></a>.</p>
+          <p>Our experiment uses the real async query class with argument checks on. We've supplied our own connection. It prints the collection and limit instead of sending a packet. Our <code>try_limit</code> separates the call from the <code>await</code> as above, printing <code>invalid</code> if it catches the input error.</p>
+          <pre><code>asyncio.run(try_limit(<s>"thing"</s>))
+# invalid</code></pre>
+          <p>No <code>returned</code>. The call raised before Python could even assign to <code>pending</code>. Can we explain that result without constructing a connection at all?</p>
+          <details>
+            <summary>Reproduce the missing print</summary>
+            <p>Here's the script, for a Python installation with the SDK. Our <code>Offline</code> supplies a server version for the request builder and an empty reply for a valid search. The final <code>True</code> turns on validation.</p>
+            <pre><code><b>import</b> asyncio
 <b>from</b> weaviate.collections.query <b>import</b> (
     _QueryCollectionAsync,
 )
-<b>from</b> weaviate.exceptions <b>import</b> WeaviateInvalidInputError
-<b>from</b> weaviate.proto.v1 <b>import</b> search_get_pb2
-<b>from</b> weaviate.util <b>import</b> _ServerVersion
+<b>from</b> weaviate.exceptions <b>import</b> (
+    WeaviateInvalidInputError,
+)
+<b>from</b> weaviate.proto.v1 <b>import</b> (
+    search_get_pb2,
+)
+<b>from</b> weaviate.util <b>import</b> (
+    _ServerVersion,
+)
 
 <b>class</b> Offline:
-    _weaviate_version = _ServerVersion(1, 36, 0)
+    _weaviate_version = _ServerVersion(
+        1, 36, 0
+    )
 
     <b>async def</b> grpc_search(self, request):
-        print(request.collection, request.limit)
+        print(
+            request.collection,
+            request.limit,
+        )
         <b>return</b> search_get_pb2.SearchReply()
 
 q = _QueryCollectionAsync(
-    Offline(), <s>"Article"</s>, None, None, None, None, True
-)</code></pre>
-          <p>That final <code>True</code> enables argument validation. Keep it on. We'll split the call and the await, which the SDK test puts together.</p>
-          <pre><code><b>async def</b> try_limit(limit):
+    Offline(), <s>"Article"</s>,
+    None, None, None, None, True,
+)
+
+<b>async def</b> try_limit(limit):
     <b>try</b>:
-        pending = q.fetch_objects(limit=limit)
+        pending = q.fetch_objects(
+            limit=limit
+        )
         print(<s>"returned"</s>)
         result = <b>await</b> pending
         print(result.objects)
     <b>except</b> WeaviateInvalidInputError:
         print(<s>"invalid"</s>)
 
-asyncio.run(try_limit(<s>"thing"</s>))
-# invalid</code></pre>
-          <p>No <code>returned</code>. The exception came from the call. Before we blame our pretend connection, let's see whether we can explain that result without even constructing one.</p>
+asyncio.run(try_limit(<s>"thing"</s>))</code></pre>
+            <p>Keep this script for the good request and the comparison at the end.</p>
+          </details>
         </section>
 
         <section id="two-spellings">
           <h2>Two spellings</h2>
-          <p>Check the last letter of the filename your editor opened. The <code>.pyi</code> file is a <strong>stub</strong>. It describes how to call the method for a type checker. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/async_.py#L11-L16"><code>.py</code> file Python executes</a> declares a class with a body of <code>pass</code> and a line above it that says <code>@executor.wrap("async")</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16">synchronous sibling</a> says <code>@executor.wrap("sync")</code>.</p>
-          <p>Here's a prediction we can test. If those two decorators install different functions, the functions can't be the same object. We'll give the classes short local names.</p>
-          <pre><code><b>from</b> weaviate.collections.queries.fetch_objects <b>import</b> (
-    _FetchObjectsQuery <b>as</b> Sync,
-    _FetchObjectsQueryAsync <b>as</b> Async,
-)
+          <p>That <code>async def</code> is in <code>async_.pyi</code>. The last letter matters. A <code>.pyi</code> file is a <strong>type stub</strong>. It tells a type checker how to call the method, not when its body runs. Unlike <a href="../one-query/#call-search">Chapter 4's gRPC stub</a>, it can't send a request.</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/async_.py#L11-L16"><code>.py</code> file Python executes</a> declares a class with a body of <code>pass</code> and a line above it that says <code>@executor.wrap("async")</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/sync.py#L11-L16">synchronous sibling</a> says <code>@executor.wrap("sync")</code>.</p>
+          <p>In <a href="../the-empty-class/#whose-query">Chapter 5</a> we had two receivers and one function. Could that be true even across sync and async? This time we'll read the function straight from each class, so there's no receiver attached. We'll call the classes <code>Sync</code> and <code>Async</code>.</p>
+          <pre><code>f = Sync.fetch_objects
+g = Async.fetch_objects
 
-print(Sync.fetch_objects <b>is</b> Async.fetch_objects)
-print(inspect.iscoroutinefunction(Async.fetch_objects))
-# True
+print(f <b>is</b> g)   # <mark>True</mark>
+print(inspect.iscoroutinefunction(g))
 # False</code></pre>
           <div class="pair">
             <div>
               <p>Both lookups give us the very same ordinary function. This is stronger evidence than seeing identical names in a traceback. Python's <code>functools.wraps</code> can make a new function wear the original's name and docstring. It can't make two different functions pass an <code>is</code> test.</p>
             </div>
-            <aside><h3>Where the stub came from</h3>The <a href="https://github.com/weaviate/weaviate-python-client/commit/f5bced2990a709fa0955f9a6b846d84ca77ea370">change that added these stubs</a> also added a generator. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/tools/stubs.py#L115-L125">function visitor</a> chooses an async or ordinary definition when writing the stub. It doesn't have to observe a live method to make that choice.</aside>
+            <aside><h3>Where the type stub came from</h3>The <a href="https://github.com/weaviate/weaviate-python-client/commit/f5bced2990a709fa0955f9a6b846d84ca77ea370">change that added these stubs</a> also added a generator. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/tools/stubs.py#L115-L125">function visitor</a> chooses an async or ordinary definition when writing the stub. It doesn't have to observe a live method to make that choice.</aside>
           </div>
+          <details>
+            <summary>Imports for the identity check</summary>
+            <pre><code><b>import</b> inspect
+<b>from</b> weaviate.collections.queries.fetch_objects <b>import</b> (
+    _FetchObjectsQuery <b>as</b> Sync,
+    _FetchObjectsQueryAsync <b>as</b> Async,
+)</code></pre>
+            <p>The next two experiments also use these imports.</p>
+          </details>
           <p>So what did the decorators do? Let's catch one in the act.</p>
         </section>
 
         <section id="save-the-function">
           <h2>Save the function</h2>
-          <p>Start with the parentheses on the <code>@</code> line. In a Python session we can run just that much and keep what comes back:</p>
+          <p>Start with the parentheses on the <code>@</code> line. We can run just that much and keep what comes back:</p>
           <pre><code><b>from</b> weaviate.connect <b>import</b> executor
 
 decorate = executor.wrap(<s>"sync"</s>)
 print(decorate.__name__)
-print(inspect.getclosurevars(decorate).nonlocals)
 # decorator
+saved = inspect.getclosurevars(
+    decorate
+)
+print(saved.nonlocals)
 # {'colour': 'sync'}</code></pre>
           <p><code>wrap</code> is a function that makes a function. Here's its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L138-L148">opening</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L186-L189">ending</a>, condensed to show which names each function gets:</p>
           <pre><code><b>def</b> wrap(colour):
     <b>def</b> decorator(cls):
-        # Inspect cls and use colour to choose wrappers.
+        # Choose wrappers by colour.
         ...
         <b>return</b> cls
 
@@ -155,20 +186,28 @@ Probe = decorate(Probe)</code></pre>
 
         <section id="the-third-argument">
           <h2>The third argument</h2>
-          <p>Work backwards from those assignments. The decorator uses <code>inspect.getmembers(cls, inspect.isfunction)</code>, which finds inherited functions too. It looks through one layer of <code>__wrapped__</code> if present and drops names beginning with an underscore. <code>fetch_objects</code> makes the cut. Then come <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L150-L157">these three lines</a>:</p>
+          <p>Work backwards from those assignments. The decorator uses <code>inspect.getmembers(cls, inspect.isfunction)</code>, which finds inherited functions too. It looks through one layer of <code>__wrapped__</code> if present and drops names beginning with an underscore. <code>fetch_objects</code> makes the cut. Then come <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L150-L157">these three lines</a>, folded here to show each argument:</p>
           <pre><code><b>for</b> name, method <b>in</b> methods:
-    <b>if</b> getattr(method, <s>"__no_wrapping__"</s>, method):
+    <b>if</b> getattr(
+        method,
+        <s>"__no_wrapping__"</s>,
+        <mark>method</mark>
+    ):
         <b>continue</b></code></pre>
           <p>The comment above the loop describes an opt-out. For example, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/async_.py#L19-L36"><code>collections.use</code></a> on the async client is an ordinary method marked <code>@executor.no_wrapping</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L133-L135">marker decorator</a> sets <code>__no_wrapping__</code> to <code>True</code>. So far, so good. What happens to a function that nobody marked?</p>
           <pre><code>method = Sync.fetch_objects
-print(hasattr(method, <s>"__no_wrapping__"</s>))
-flag = getattr(method, <s>"__no_wrapping__"</s>, method)
-print(flag <b>is</b> method, bool(flag))
-# False
-# True True</code></pre>
+key = <s>"__no_wrapping__"</s>
+print(hasattr(method, key))  # False
+
+flag = getattr(method, key, method)
+print(flag <b>is</b> method)        # True
+print(bool(flag))            # True</code></pre>
           <p>The third argument to <code>getattr</code> is what to return if the attribute is missing. Read the end of that line out loud: <em>otherwise, give me the function</em>. A function object is truthy. Python doesn't call it to find out whether its return value is true. So <code>continue</code> skips the rest of this iteration, including both places that could install a wrapper.</p>
-          <p>Let's try to make that explanation fail. If the decorator simply ignored inherited methods, changing a flag on one couldn't possibly matter. Each run of this experiment creates a fresh <code>Base</code> so one run's flag can't affect the next:</p>
-          <pre><code><b>def</b> experiment(marker):
+          <p>Let's try to make that explanation fail. If the decorator simply ignored inherited methods, changing a flag on <code>Base.read</code> couldn't possibly matter. What if we deliberately set <code>__no_wrapping__</code> to <code>False</code>? Will <code>Probe.read</code> still be the same function?</p>
+          <details>
+            <summary>Try the decorator on an inherited method</summary>
+            <p>Each run creates a fresh <code>Base</code> so one run's flag can't affect the next. As before, <code>executor</code> comes from <code>weaviate.connect</code>.</p>
+            <pre><code><b>def</b> experiment(marker):
     <b>class</b> Base:
         <b>def</b> read(self):
             <b>return</b> 7
@@ -182,18 +221,25 @@ print(flag <b>is</b> method, bool(flag))
     <b>class</b> Probe(Base):
         <b>pass</b>
 
-    print(<s>"read"</s> <b>in</b> vars(Probe), Probe().read())
-    print(Probe.read <b>is</b> Base.read)</code></pre>
+    own = <s>"read"</s> <b>in</b> vars(Probe)
+    same = Probe.read <b>is</b> Base.read
+    print(<s>"Stored on Probe?"</s>, own)
+    print(<s>"Same function?"</s>, same)
+    print(<s>"Answer:"</s>, Probe().read())</code></pre>
+          </details>
           <figure class="lab">
             <details open><summary>No marker</summary><pre><code>experiment(None)
-# False 7
-# True</code></pre><p>The fallback is <code>Base.read</code> itself. The original function supplies the answer through inheritance.</p></details>
+# Stored on Probe? False
+# Same function? True
+# Answer: 7</code></pre><p>The fallback is <code>Base.read</code> itself. The original function supplies the answer through inheritance.</p></details>
             <details><summary>Opt out</summary><pre><code>experiment(True)
-# False 7
-# True</code></pre><p>The marker supplies <code>True</code>. We took the same branch for a different reason.</p></details>
+# Stored on Probe? False
+# Same function? True
+# Answer: 7</code></pre><p>The marker supplies <code>True</code>. We took the same branch for a different reason.</p></details>
             <details><summary>Set False</summary><pre><code>experiment(False)
-# True 7
-# False</code></pre><p>Now the loop reaches <code>setattr</code>. A new function has appeared on <code>Probe</code>. A test that only checked for the answer 7 would miss the change completely.</p></details>
+# Stored on Probe? True
+# Same function? <mark>False</mark>
+# Answer: 7</code></pre><p>Now the loop reaches <code>setattr</code>. A new function has appeared on <code>Probe</code>. A test that only checked for the answer 7 would miss the change completely.</p></details>
             <figcaption>Replay with the real decorator on disposable classes. An explicit false marker is an experimental control, not an SDK option.</figcaption>
           </figure>
           <p>There is working wrapper code here. It just doesn't run for our fetch method, in either colour. How far does that observation travel?</p>
@@ -219,7 +265,8 @@ sys.settrace(watch)
     <b>import</b> weaviate
 <b>finally</b>:
     sys.settrace(None)
-print([hits[n] <b>for</b> n <b>in</b> (156, 157, 172, 186)])
+lines = (156, 157, 172, 186)
+print([hits[n] <b>for</b> n <b>in</b> lines])
 # [286, 286, 0, 0]</code></pre>
             <p>On CPython 3.13 in the SDK environment, every one of the 286 visits to the guard led to <code>continue</code>. Neither assignment ran. This counts methods encountered during that import, not every class someone could ever pass to the decorator.</p>
           </details>
@@ -227,13 +274,22 @@ print([hits[n] <b>for</b> n <b>in</b> (156, 157, 172, 186)])
 
         <section id="the-good-request">
           <h2>The good request</h2>
-          <p>Back to our first script. If nothing made <code>fetch_objects</code> an async function, how can an application ever await it? Give our stand-in a chance to answer.</p>
+          <p>Back to the missing print. If nothing made <code>fetch_objects</code> an async function, how can we ever await its result? This time the limit is valid. Which prints first: <code>returned</code> in our code or <code>Article 1</code> inside the connection's <code>async def grpc_search</code>?</p>
           <pre><code>asyncio.run(try_limit(1))
 # returned
 # Article 1
 # []</code></pre>
-          <p>The first print is ours. The second is inside <code>Offline.grpc_search</code>. The third shows that the SDK processed the empty reply. We successfully awaited the result of an ordinary function.</p>
-          <p>Here's the distinction. An ordinary function can return a list, another function, or <strong>something you can await</strong>. The inherited <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203"><code>fetch_objects</code></a> first builds the request. That's where <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L465-L472">the limit check</a> stopped us. With a valid limit, the function passes the connection's <code>grpc_search</code> method to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L78-L97"><code>executor.execute</code></a>. When that method returns an awaitable, <code>execute</code> returns a coroutine that will await it and process the reply. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1241-L1254">real async connection</a> also defines <code>grpc_search</code> with <code>async def</code>.</p>
+          <p>Our print wins. The search runs when we await <code>pending</code>. The empty list tells us the SDK processed our reply.</p>
+          <p>An ordinary function can return a list, another function, or <strong>something you can await</strong>. Here's my sketch of the two stages, leaving out the executor and the error handling. Which half could reject a bad limit before we even get a coroutine?</p>
+          <pre><code><b>def</b> fetch(limit):
+    request = build_request(limit)
+    <b>return</b> search(request)
+
+<b>async def</b> search(request):
+    reply = <b>await</b> send(request)
+    <b>return</b> decode(reply)</code></pre>
+          <p>The call to <code>fetch</code> runs <code>build_request</code> but doesn't run the body of <code>search</code>. In the SDK, the inherited <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L189-L203"><code>fetch_objects</code></a> first builds the request. That's where <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L465-L472">the limit check</a> stopped us.</p>
+          <p>With a valid limit, the function passes the connection's <code>grpc_search</code> method to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L78-L97"><code>executor.execute</code></a>. When that method returns an awaitable, <code>execute</code> returns a coroutine that will await it and process the reply. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1241-L1254">real async connection</a> also defines <code>grpc_search</code> with <code>async def</code>.</p>
           <p>That's enough to explain both runs. The bad argument failed before there was anything to await. The good call returned something awaitable without any help from the class decorator.</p>
         </section>
 
@@ -244,7 +300,9 @@ print([hits[n] <b>for</b> n <b>in</b> (156, 157, 172, 186)])
             <summary>Read the review</summary>
             <p>No. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_queries.py#L86-L95">test helper</a> puts <code>await query()</code> inside a single <code>pytest.raises</code> block. It catches the exception whether evaluating <code>query()</code> raises or awaiting the result raises.</p>
             <p>With the proposed fallback, the unmarked method would reach the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L159-L172">async wrapper</a>. Its body calls the original function. That would move validation into the coroutine. We can test the timing without changing the SDK: ask the real decorator to wrap a method of our own that forwards the call to <code>q</code>.</p>
-            <pre><code>@executor.wrap(<s>"async"</s>)
+            <pre><code><b>from</b> weaviate.connect <b>import</b> executor
+
+@executor.wrap(<s>"async"</s>)
 <b>class</b> Control:
     <b>def</b> fetch_objects(self, *, limit):
         <b>return</b> q.fetch_objects(limit=limit)
@@ -254,7 +312,9 @@ print([hits[n] <b>for</b> n <b>in</b> (156, 157, 172, 186)])
 <b>async def</b> compare():
     <b>for</b> query <b>in</b> (q, Control()):
         <b>try</b>:
-            pending = query.fetch_objects(limit=<s>"thing"</s>)
+            pending = query.fetch_objects(
+                limit=<s>"thing"</s>
+            )
             print(<s>"returned"</s>)
             <b>await</b> pending
         <b>except</b> WeaviateInvalidInputError:
