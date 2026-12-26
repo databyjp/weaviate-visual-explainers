@@ -53,6 +53,7 @@
           <li><a href="#cast">cast(list, value)</a></li>
           <li><a href="#generator-expression">all(x for x in ...)</a></li>
           <li><a href="#index-and-slice">[-1], [1:] and !r</a></li>
+          <li><a href="#property">@property</a></li>
           <li><a href="#lambda">lambda res: None</a></li>
           <li><a href="#exception-chaining">raise ... from</a></li>
         </ol>
@@ -151,6 +152,30 @@ parts[-1] = name[0].capitalize() + name[1:]
 <b>assert</b> <s>":"</s>.join(parts) == <s>"ns2:NewsFeed"</s></code></pre>
           <p>Counting from the right picks the collection name whether or not there's a namespace. Starting the slice at index one keeps everything after the first character, including the capital F. Try <code>name.capitalize()</code> instead. You'll get <code>Newsfeed</code>.</p>
           <p>For a selector ending in a colon, <code>parts[-1]</code> is an empty string. Slicing it would give another empty string, but indexing its first character would fail. The selector helper <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_collection_selectors.py#L53-L65">rejects empty parts</a> before capitalization. In its error message, <code>f"{selector!r}"</code> asks for <code>repr(selector)</code>. Even an entirely empty input leaves something visible: <code>''</code>.</p>
+        </section>
+
+        <section id="property">
+          <h2>@property</h2>
+          <p><strong>A dot can run a function.</strong> Suppose we're keeping track of some failed writes. We want to know how many there are without having to update a counter each time.</p>
+          <pre><code><b>class</b> Report:
+    <b>def</b> __init__(self):
+        self.errors = []
+
+    <b>@property</b>
+    <b>def</b> count(self):
+        <b>return</b> len(self.errors)
+
+report = Report()
+first = report.count
+report.errors.append(<s>"bad title"</s>)
+print(first, report.count)</code></pre>
+          <p>Did we ever assign a new value to <code>count</code>? What will the two numbers be?</p>
+          <details>
+            <summary>Follow the two dots</summary>
+            <p>It's <code>0 1</code>. The decorator makes reading <code>report.count</code> call the function with <code>report</code> as <code>self</code>. The first read gave us an integer, zero. We kept that integer. The second read runs the function again, this time with an error in the list.</p>
+            <p>With an ordinary method we'd write <code>report.count()</code>. Here that would try to call the integer.</p>
+          </details>
+          <p>Look for the same spelling in the SDK. Reading <a href="../one-error-zero-failures/#handoff"><code>batch.number_errors</code></a> counts two lists. Reading <a href="../one-query/#build-the-message"><code>self._query</code></a> builds an object. Reading <a href="../one-query/#swap"><code>self.grpc_stub</code></a> can raise an exception. A useful question in review: what work does this innocent-looking dot ask Python to do?</p>
         </section>
 
         <section id="lambda">

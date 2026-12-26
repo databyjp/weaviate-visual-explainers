@@ -84,7 +84,9 @@ client = weaviate.connect_to_local()</code></pre>
 
         <section id="handle">
           <h2>Choose a collection</h2>
-          <pre><code>articles = client.collections.use(<s>"Article"</s>)</code></pre>
+          <pre><code>articles = client.collections.use(
+    <s>"Article"</s>
+)</code></pre>
           <p>The plural matters. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.py#L12-L29"><code>collections/collections/</code></a> is where we choose one of many collections. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L92-L142"><code>collections/collection/</code></a> builds the things we can do with <em>one</em> collection. Both sides have a <code>sync.py</code>.</p>
           <p><strong>Stop here:</strong> In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L96"><code>_use</code></a>, compare the incoming name with the one passed to <code>Collection</code>. Look at the connection argument too. We can construct this handle without asking the server whether the collection exists.</p>
           <p><a href="../the-missing-collection/#two-handles">Chapter 3: Two handles, one name</a></p>
@@ -104,7 +106,7 @@ client = weaviate.connect_to_local()</code></pre>
           <h2>Read the reply</h2>
           <pre><code><b>for</b> article <b>in</b> result.objects:
     print(article.properties[<s>"title"</s>])</code></pre>
-          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1034-L1048"><code>grpc_search</code></a> is a good place to compare what we sent with what came back. For a successful call, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99">shared executor</a> passes the reply to the callback we skipped. For an offline replay, substitute the reply at the stub, as in <a href="../one-query/#play-the-server">Chapter 4</a>.</p>
+          <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1034-L1048"><code>grpc_search</code></a> is a good place to compare what we sent with what came back. For a successful call, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99">shared executor</a> passes the reply to the callback we skipped. In <a href="../one-query/#play-the-server">Chapter 4</a> we leave both the request builder and the callback alone. We replace the object that sends the request, so we can choose the reply.</p>
           <p><strong>Stop here:</strong> In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484"><code>_result_to_query_return</code></a>, inspect <code>res.results</code> before the comprehension runs. If there is an object with a text value there, follow that object into <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L339-L362">the conversion to Python</a>. A perfectly good title with an unexpected key is a different clue from an empty result set.</p>
         </section>
 

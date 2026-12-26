@@ -47,7 +47,7 @@
       <nav class="contents" aria-label="On this page">
         <h2 class="label">On this page</h2>
         <ol>
-          <li><a href="#two-windows" aria-current="location">Two windows</a></li>
+          <li><a href="#two-windows" aria-current="location">Reading on one screen</a></li>
           <li><a href="#reading-paths">Where to begin</a></li>
           <li><a href="#local-copy">A local copy</a></li>
           <li><a href="#field-notes">Field notes</a></li>
@@ -56,8 +56,18 @@
 
       <article id="chapter">
         <section id="two-windows">
-          <h2>Two windows</h2>
-          <p>Put the book in one window and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L174-L182">this function</a> in another. You should be looking at a line numbered 174 that starts with <code>def connect_to_local(</code>. If you can see it, you're set up for Chapter 1.</p>
+          <h2>Reading on one screen</h2>
+          <p>Reading on your phone? Try a small experiment. What happens when Python reaches the second line here?</p>
+          <pre><code><b>import</b> weaviate
+local = weaviate.connect_to_local</code></pre>
+          <p>Did we just try to connect to a database? Pick an answer, then look for the smallest detail that could change your mind.</p>
+          <details>
+            <summary>Check your prediction</summary>
+            <p>No. There's no <code>()</code> after the function's name. We've given the function a second name, <code>local</code>. We'd have to write <code>local()</code> to call it. In Chapter 1 we'll use the pause to inspect the function before we let it connect.</p>
+          </details>
+          <p>That's how to read the experiments here. Predict, compare, then find the line that explains the difference. The controls replay recorded examples or vary a small model. They don't run Python or contact a database.</p>
+          <p>On a phone, tap the section name at the top of the text to jump to another part of the chapter. Long lines of code wrap to fit the page. If the indentation matters, turn off <strong>Wrap code</strong> in that menu and slide the example sideways.</p>
+          <p>Read the excerpts first. The links are there if you want the surrounding code. For instance, on a larger screen you could put <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L174-L182">this function</a> beside the book. Line 174 begins <code>def connect_to_local(</code>.</p>
           <p>The source links take you to a particular revision of the <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">Weaviate Python client</a>. You'll see <code>8c540052</code> in the footer. That's the beginning of a Git commit ID. It names a snapshot of the repository, right down to the tests and configuration files. It's not a version number you can put after <code>pip install</code>.</p>
           <div class="pair">
             <div><p>We've made that choice so that when a chapter tells you to look at a particular line, you can. Where a bug has already been fixed, we'll sometimes visit an older revision. Look for the change in the link and in the story. If you need advice for an application you're shipping, check the version you're running against the <a href="https://docs.weaviate.io/weaviate/client-libraries/python">client documentation</a>.</p></div>
@@ -70,31 +80,33 @@
           <h2>Where to begin</h2>
           <p>Start at Chapter 1 if you're comfortable writing small Python programs but haven't often had to change someone else's library. We assume you can call a function, work with a list or dictionary, and read a loop. If a class, a decorator or a type hint seems mysterious, stay with us. We'll come back to the same few lines from several angles.</p>
           <p>Already looking at a pull request? Try the <a href="../#desk">maintainer's desk</a>. Working backwards from a word you don't recognise? The <a href="../#concepts">concept index</a> takes you to places where the idea does some work. The book is cumulative, but you can try <a href="../one-error-zero-failures/">the investigation in Chapter 22</a> in isolation.</p>
-          <p>The experiments on the page replay particular outcomes or let you vary a small model. They don't run Python in your browser or talk to a database. Stop before you change a setting and say what you think will happen. If you're wrong, try to name one assumption you'd have to give up to explain the result. Then open the answer.</p>
           <details>
             <summary>What should I do with a code block?</summary>
-            <p>Read it in the surrounding story. A few lines inside a method, a proposed change and a complete script are different things. We're going to abbreviate signatures and sometimes give local variables shorter names. Follow the adjacent source link for the full implementation. If you see <code>self</code>, ask which object owns the method. If you see an ellipsis, ask what's missing before you try to run it.</p>
+            <p>Ask who wrote it. Is it the SDK doing its job, a shorter way to explain the same idea, or an experiment we wrote to catch the SDK in the act? Only a complete script is meant to run on its own. We're going to abbreviate signatures and sometimes give local variables shorter names. Follow the adjacent source link for the full implementation. If you see <code>self</code>, ask which object owns the method. If you see an ellipsis, ask what's missing before you try to run it.</p>
           </details>
         </section>
 
         <section id="local-copy">
           <h2>A local copy</h2>
-          <p>For the optional hands-on route, start in a fresh directory with Git and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> installed. These examples use a POSIX shell. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/setup.cfg#L43-L54">client requires Python 3.11 or newer</a> at this revision. We'll use Python 3.13. The clone includes the history we'll want later.</p>
-          <pre><code>git clone https://github.com/weaviate/weaviate-python-client.git
+          <details>
+            <summary>Set up the SDK to run the experiments</summary>
+            <p>Start in a fresh directory with Git and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> installed. These examples use a POSIX shell. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/setup.cfg#L43-L54">client requires Python 3.11 or newer</a> at this revision. We'll use Python 3.13. The clone includes the history we'll want later.</p>
+            <pre><code>git clone https://github.com/weaviate/weaviate-python-client.git
 cd weaviate-python-client
 git switch --detach 8c540052039a4966aabc537fbe9b06d289076013</code></pre>
-          <p><code>--detach</code> means we're looking at that exact commit rather than following a branch as it moves. You can stop here if you only want to search the files. To run the examples, create an isolated environment and install this copy of the library in editable mode:</p>
-          <pre><code>uv venv --python 3.13
+            <p><code>--detach</code> means we're looking at that exact commit rather than following a branch as it moves. You can stop here if you only want to search the files. To run the examples, create an isolated environment and install this copy of the library in editable mode:</p>
+            <pre><code>uv venv --python 3.13
 source .venv/bin/activate
 uv pip install -e .
 python -c 'import weaviate; print(weaviate.__file__)'</code></pre>
-          <p>The path should point into the checkout you just made. The dot in the install command means the current directory. The <code>-e</code> lets Python read the package there, so a change to a Python file will be visible to a fresh interpreter. We're fixing the SDK revision here, not locking every dependency. Type checker messages and exception text can vary.</p>
-          <p>For tests, use the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L32-L76">repository's test instructions</a>. A snippet that calls <code>connect_to_local()</code> assumes a running server. A snippet that just imports the function doesn't. For any exercise that writes data, use a disposable local instance, never a shared collection. You can follow the reasoning and the recorded results without running those calls.</p>
+            <p>The path should point into the checkout you just made. The dot in the install command means the current directory. The <code>-e</code> lets Python read the package there, so a change to a Python file will be visible to a fresh interpreter. We're fixing the SDK revision here, not locking every dependency. Type checker messages and exception text can vary.</p>
+            <p>For tests, use the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/CONTRIBUTING.md#L32-L76">repository's test instructions</a>. A snippet that calls <code>connect_to_local()</code> assumes a running server. A snippet that just imports the function doesn't. For any exercise that writes data, use a disposable local instance, never a shared collection. You can follow the reasoning and the recorded results without running those calls.</p>
+          </details>
         </section>
 
         <section id="field-notes">
           <h2>Field notes</h2>
-          <p>Try leaving three lines at the top of a scratch file as you work:</p>
+          <p>When you put the book down, try completing these three lines from memory:</p>
           <pre><code># What I expect:
 # Where the code could prove me wrong:
 # What I saw:</code></pre>
