@@ -58,7 +58,9 @@
         <section id="one-article">
           <h2>Just one article</h2>
           <p>Imagine a search form with a checkbox labelled "Limit results" and a box for the number of results. You've wired up the wrong one.</p>
-          <pre><code>articles = client.collections.use(<s>"Article"</s>)
+          <pre><code>articles = client.collections.use(
+    <s>"Article"</s>
+)
 articles.query.near_vector(
     near_vector=[1.0, 0.0],
     limit=<b>True</b>,
@@ -67,9 +69,10 @@ articles.query.near_vector(
           <div class="pair">
             <div>
               <p>If we were writing the client, we might put this check just before the search:</p>
-              <pre><code><b>if</b> limit <b>is not None and not</b> isinstance(limit, int):
-    <b>raise</b> TypeError(<s>"limit must be an integer"</s>)</code></pre>
-              <p>Try it with <code>limit = True</code>. Nothing happens. Python's <code>bool</code> is a subclass of <code>int</code>. You can see how useful that is when you count the checked boxes on the form:</p>
+              <pre><code><b>if</b> limit <b>is not None</b>:
+    <b>if not</b> isinstance(limit, int):
+        <b>raise</b> TypeError(<s>"Bad limit"</s>)</code></pre>
+              <p>Would that catch the ticked box? <code>type(True)</code> gives us <code>bool</code>. But <code>isinstance</code> accepts subclasses too, and Python's <code>bool</code> is a subclass of <code>int</code>. So <code>True</code> sails through. Handy when you want to count the checked boxes:</p>
               <pre><code>print(sum([<b>True</b>, <b>False</b>, <b>True</b>]))  # 2</code></pre>
             </div>
             <aside><h3>What about the hint?</h3>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_vector/query/executor.py#L348-L356">method signature</a> says <code>Optional[int]</code>, meaning an integer or <code>None</code>. An annotation doesn't run a check. Even a type checker has a good reason to accept a subclass.</aside>
@@ -79,9 +82,35 @@ articles.query.near_vector(
 
         <section id="before-send">
           <h2>Stop before send</h2>
-          <p>Open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_vector/query/executor.py#L424-L446">last lines of <code>near_vector</code></a>. The method asks <code>self._query.near_vector</code> to build a request. Only once it has that request does it pass it to <code>grpc_search</code>. We can stop at the first call and see how the builder encodes <code>limit</code>. We'll leave out unrelated fields such as the metadata the public method requests.</p>
-          <p>Here's a small adaptation of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L24-L42">SDK's test helper</a>. Run it with the client source for this book and its dependencies on your Python path. No database required. We're telling the builder to act as if the server reported version 1.42.0, so we can try a search option from that version later.</p>
-          <pre><code><b>from</b> weaviate.collections.grpc.query <b>import</b> _QueryGRPC
+          <p>In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_vector/query/executor.py#L424-L446">last lines of <code>near_vector</code></a>, <code>self._query.near_vector</code> builds the request and <code>grpc_search</code> sends it. We only need the first call. My helper <code>build</code> goes straight to the SDK's request builder. Here's the number we meant to ask for:</p>
+          <pre><code>print(build(limit=1).limit)
+# 1</code></pre>
+          <p>The first <code>limit</code> is our Python argument. The second is the field in the protobuf message we'd send to Weaviate. Can we get the same <code>1</code> from a ticked box?</p>
+          <p>First leave the SDK's argument checks on. Then skip them with <code>check=False</code>. Which inputs still fail, and who complains?</p>
+          <figure class="lab">
+            <details open><summary>Checkbox</summary><pre><code>print(build(limit=<b>True</b>).limit)
+# WeaviateInvalidInputError</code></pre><p>The client names <code>limit</code>, gives the allowed choices, and says we supplied a <code>bool</code>. Our proposed check would have missed it.</p></details>
+            <details><summary>Checkbox, skip</summary><pre><code>request = build(
+    check=<b>False</b>, limit=<b>True</b>
+)
+print(request.limit)
+# 1</code></pre><p>With protobuf 6.33.6 the message contains <code>1</code>. The library also issues a deprecation warning about accepting a boolean. Python may hide that warning. Don't rely on this conversion across versions.</p></details>
+            <details><summary>Text box</summary><pre><code>print(build(limit=<s>"1"</s>).limit)
+# WeaviateInvalidInputError</code></pre><p>Reading the right box might still give you text. The client doesn't parse the string as a number.</p></details>
+            <details><summary>Text box, skip</summary><pre><code>request = build(
+    check=<b>False</b>, limit=<s>"1"</s>
+)
+print(request.limit)
+# TypeError</code></pre><p>This time the message constructor objects. The exception says a string can't be interpreted as an integer. We've lost the name of the argument.</p></details>
+            <details><summary>Negative number</summary><pre><code>print(build(limit=-1).limit)
+# ValueError:
+# Value out of range: -1</code></pre><p>Checks are on. The value really is an integer, so it passes the SDK's type check. The request field is an unsigned integer. The message constructor can't put a negative number in it.</p></details>
+            <figcaption>Replay of local request construction with Python 3.13 and protobuf 6.33.6. Exceptions are abbreviated. No server saw any of these inputs.</figcaption>
+          </figure>
+          <details>
+            <summary>Reproduce the experiment without a server</summary>
+            <p>With this edition's client and dependencies installed, use this adaptation of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L24-L42">SDK's test helper</a>. We've left out unrelated fields such as metadata and told the builder to assume server version 1.42.0 so we can try a search option from that version later.</p>
+            <pre><code><b>from</b> weaviate.collections.grpc.query <b>import</b> _QueryGRPC
 <b>from</b> weaviate.util <b>import</b> _ServerVersion
 
 <b>def</b> build(check=<b>True</b>, **options):
@@ -94,25 +123,17 @@ articles.query.near_vector(
     <b>return</b> query.near_vector(
         near_vector=[1.0, 0.0], **options
     )</code></pre>
-          <p>The two uses of <code>**options</code> undo each other. In the definition, Python collects extra keyword arguments into a dictionary. In the call, it unpacks the dictionary so that <code>limit</code> arrives as a keyword argument again. We can change one input at a time without copying the setup.</p>
-          <p>Start with <code>print(build(limit=1).limit)</code>. You should get <code>1</code>. Now predict which of these calls will build a request. For the others, look at the <em>kind</em> of exception.</p>
-          <figure class="lab">
-            <details open><summary>Checkbox</summary><pre><code>print(build(limit=<b>True</b>).limit)
-# WeaviateInvalidInputError</code></pre><p>The client names <code>limit</code>, gives the allowed choices, and says we supplied a <code>bool</code>. Our proposed check would have missed it.</p></details>
-            <details><summary>Checkbox, skip</summary><pre><code>print(build(check=<b>False</b>, limit=<b>True</b>).limit)
-# 1</code></pre><p>With protobuf 6.33.6 the message contains <code>1</code>. The library also issues a deprecation warning about accepting a boolean. Python may hide that warning. Don't rely on this conversion across versions.</p></details>
-            <details><summary>Text box</summary><pre><code>print(build(limit=<s>"1"</s>).limit)
-# WeaviateInvalidInputError</code></pre><p>Reading the right box might still give you text. The client doesn't parse the string as a number.</p></details>
-            <details><summary>Text box, skip</summary><pre><code>print(build(check=<b>False</b>, limit=<s>"1"</s>).limit)
-# TypeError</code></pre><p>This time the message constructor objects. The exception says a string can't be interpreted as an integer. We've lost the name of the argument.</p></details>
-            <details><summary>Negative number</summary><pre><code>print(build(limit=-1).limit)
-# ValueError: Value out of range: -1</code></pre><p>Checks are on. The value really is an integer, so it passes the SDK's type check. The request field is an unsigned integer. The message constructor can't put a negative number in it.</p></details>
-            <figcaption>Replay of local request construction with Python 3.13 and protobuf 6.33.6. Exceptions are abbreviated. No server saw any of these inputs.</figcaption>
-          </figure>
+            <p>The two uses of <code>**options</code> undo each other. In the definition, Python collects extra keyword arguments into a dictionary. In the call, it unpacks the dictionary so that <code>limit</code> arrives as a keyword argument again. Try the calls above one at a time. Some raise exceptions.</p>
+          </details>
           <p>Even with checks on, we got two different exceptions for a bad <code>limit</code>. To find out which one the SDK controls, follow the value into <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L466-L482"><code>__create_request</code></a>. Here's the entry for our argument:</p>
-          <pre><code>_ValidateArgument([int, <b>None</b>], <s>"limit"</s>, limit)</code></pre>
-          <p>That's a description of a check. It stores the alternatives, the name to use in an error message, and the actual value. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/validator.py#L22-L39"><code>_validate_input</code></a> tries the alternatives until one succeeds. If neither works, it raises <code>WeaviateInvalidInputError</code>. For the plain <code>int</code> alternative, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/validator.py#L64-L68">the last few lines of <code>_is_valid</code></a> make a small but decisive amendment to our proposal:</p>
-          <pre><code><b>if</b> expected <b>is</b> int <b>and</b> isinstance(value, bool):
+          <pre><code>_ValidateArgument(
+    [int, <b>None</b>], <s>"limit"</s>, limit
+)</code></pre>
+          <p>That's a description of a check. It stores the alternatives, the name to use in an error message, and the actual value. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/validator.py#L22-L39"><code>_validate_input</code></a> tries the alternatives until one succeeds. If neither works, it raises <code>WeaviateInvalidInputError</code>. For the plain <code>int</code> alternative, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/validator.py#L64-L68">the last few lines of <code>_is_valid</code></a> make a small but decisive amendment to our proposal (reflowed):</p>
+          <pre><code><b>if</b> (
+    expected <b>is</b> int
+    <b>and</b> <mark>isinstance(value, bool)</mark>
+):
     <b>return False</b>
 <b>return</b> isinstance(value, expected)</code></pre>
           <p>That exception for booleans was <a href="https://github.com/weaviate/weaviate-python-client/commit/b289b564358902cbed62b46f25b780599bc07ea5">added to the shared validator</a>. The accompanying <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_validator.py#L12-L18">test case</a> is just <code>(True, [int], True)</code>. The first <code>True</code> is the value. The last means "expect an error". Putting the rule here also covers <code>offset</code> and <code>autocut</code>, without changing what counts as a boolean when an argument actually asks for one.</p>
@@ -122,14 +143,19 @@ articles.query.near_vector(
         <section id="skip-what">
           <h2>Skip which checks?</h2>
           <p>In application code, the switch faces the other way. Given a client, you can make two handles for the same collection:</p>
-          <pre><code>checked = client.collections.use(<s>"Article"</s>)
-unchecked = client.collections.use(
-    <s>"Article"</s>, skip_argument_validation=<b>True</b>
+          <pre><code>use = client.collections.use
+checked = use(<s>"Article"</s>)
+unchecked = use(
+    <s>"Article"</s>,
+    skip_argument_validation=<b>True</b>
 )</code></pre>
           <p>Read <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L96"><code>_use</code></a> with your finger on the word <code>not</code>. The flag lets the second call skip checks on the name and data model types. Then the method constructs a collection with <code>validate_arguments=not skip_argument_validation</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L138">query namespace</a> receives that value and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L87-L97">passes it to our builder</a>. Nothing changed on the first handle or on the server.</p>
           <p>Why offer the choice? Some of those checks <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L495-L513">walk a sequence</a> inspecting each item. If your application builds the same well-tested query repeatedly, you might measure the cost and decide to skip them. I'd keep them for the form. There's a real difference between an error that points to a field in the form and a perfectly ordinary search for one article.</p>
-          <p>Now try something that seems to contradict the name of our second handle:</p>
-          <pre><code>build(check=<b>False</b>, vector_index_params=64)
+          <p>Back to our builder. With checks off, can the SDK still raise its own input error?</p>
+          <pre><code>build(
+    check=<b>False</b>,
+    vector_index_params=64,
+)
 # WeaviateInvalidInputError</code></pre>
           <p>This option tunes how the vector index searches. The builder can encode one settings object for the whole search, or a mapping from vector names to settings. It has to decide which request field to fill. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L602-L647">conversion function</a> checks those shapes even when we skip the earlier checks. Otherwise it might try to ask the number <code>64</code> for its dictionary entries.</p>
           <p>So if you come across what looks like a duplicate type check here, keep it. There's even a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L454-L480">test with argument validation disabled</a> that expects this specific SDK error.</p>
@@ -139,25 +165,37 @@ unchecked = client.collections.use(
           <h2>Who knows the limit?</h2>
           <div class="pair">
             <div>
-              <p>Let's give the builder the settings object it wants. The HNSW index searches a graph of objects. The setting <code>ef</code> controls how many candidates it keeps in play during part of that search. Try changing <code>64</code> to <code>-1</code>. Which line fails?</p>
-              <pre><code><b>from</b> weaviate.classes.query <b>import</b> VectorIndexParams
+              <p>Let's give the builder the settings object it wants. The HNSW index searches a graph of objects. The setting <code>ef</code> controls how many candidates it keeps in play during part of that search. With <code>64</code>, the last line prints <code>64</code>. If we change it to <code>-1</code>, which line fails?</p>
+              <pre><code><b>from</b> weaviate.classes.query <b>import</b> (
+    VectorIndexParams,
+)
 
-params = VectorIndexParams.hnsw(ef=64)
-request = build(vector_index_params=params)
+params = VectorIndexParams.hnsw(
+    ef=64
+)
+request = build(
+    vector_index_params=params
+)
 print(request.vector_index_params.ef)</code></pre>
             </div>
             <aside><h3>Two different numbers</h3><code>limit</code> asks how many articles to return. <code>ef</code> tunes the work done to find them. You might want five results and a much wider search.</aside>
           </div>
           <p>This time <code>-1</code> fails on the <code>params</code> line with a Pydantic <code>ValidationError</code>. We haven't called <code>build</code> yet, so no collection switch could save us. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L269-L280">settings model</a> specifies the range explicitly:</p>
           <pre><code>ef: Optional[int] = Field(
-    default=<b>None</b>, ge=0, le=2**32 - 1, strict=<b>True</b>
+    default=<b>None</b>,
+    ge=0, le=2**32 - 1,
+    strict=<b>True</b>
 )</code></pre>
           <p>Read <code>ge</code> as "greater than or equal to" and <code>le</code> as "less than or equal to". Those bounds describe exactly what fits in 32 bits without a sign. Strict mode also keeps a string like <code>"64"</code> from becoming an integer here. Compare that with the bare <code>ValueError</code> we got for a negative <code>limit</code>. Two fields with the same storage constraint give callers different help.</p>
-          <p>Now read the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L310-L325"><code>hnsw</code> docstring</a>. It gives the server's default cap as <code>10000</code>. A contributor proposes changing <code>le=2**32 - 1</code> to <code>le=10000</code> so callers get a friendly error without waiting for a reply. Would you approve?</p>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L310-L325"><code>hnsw</code> docstring</a> gives the server's default cap as <code>10000</code>. A contributor proposes changing <code>le=2**32 - 1</code> to <code>le=10000</code> so callers get a friendly error without waiting for a reply. Would you approve?</p>
           <details>
             <summary>Try the largest possible value</summary>
-            <pre><code>params = VectorIndexParams.hnsw(ef=2**32 - 1)
-request = build(vector_index_params=params)
+            <pre><code>params = VectorIndexParams.hnsw(
+    ef=2**32 - 1
+)
+request = build(
+    vector_index_params=params
+)
 print(request.vector_index_params.ef)
 # 4294967295</code></pre>
             <p>I'd keep the existing bound. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L177-L182">test for this exact value</a> insists that the builder carry it through. It doesn't claim the server will accept it. The server's cap is configurable. A client that hard-codes the default would reject a legal request on a server with a higher cap, and still miss some illegal requests on one with a lower cap.</p>

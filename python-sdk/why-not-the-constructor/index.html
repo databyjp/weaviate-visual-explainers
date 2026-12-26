@@ -58,18 +58,24 @@
       <article id="chapter">
         <section id="same-port">
           <h2>Port 443, twice</h2>
-          <p>Suppose you're moving an import script from your laptop to Weaviate Cloud. The person who set up the cluster gives you a URL and an API key. You check the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L138-L149">cloud helper</a> for the ports you'll need, and find these two arguments:</p>
+          <p>Suppose you're moving an import script from your laptop to Weaviate Cloud. The person who set up the cluster gives you a URL and an API key. You check the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L138-L149">cloud helper</a> for the ports you'll need, and find these two arguments, reformatted:</p>
           <pre><code>http=ProtocolParams(
-    host=cluster_url, port=443, secure=True
+    host=cluster_url,
+    port=443, secure=True
 ),
 grpc=ProtocolParams(
-    host=grpc_host, port=443, secure=True
+    host=grpc_host,
+    port=443, secure=True
 ),</code></pre>
-          <p>Your script already takes a URL and a gRPC port. Good news! You don't even have to change the script. Try the part that prepares the connection settings with a sample URL. You can do this without a server or a key.</p>
-          <pre><code><b>from</b> weaviate.connect <b>import</b> ConnectionParams
+          <p>Your script already takes a URL and a gRPC port. If the cloud helper can use 443 twice, why shouldn't we? Here's the part that prepares the settings. No connection attempt yet.</p>
+          <pre><code><b>from</b> weaviate.connect <b>import</b> (
+    ConnectionParams,
+)
 
-url = <s>"https://abc.something.weaviate.cloud"</s>
-params = ConnectionParams.from_url(url, grpc_port=443)</code></pre>
+url = <s>"https://abc.eu.weaviate.cloud"</s>
+params = ConnectionParams.from_url(
+    url, grpc_port=443
+)</code></pre>
           <div class="pair">
             <div>
               <p>Instead of a set of connection parameters, we get a Pydantic <code>ValidationError</code>. Here's the part of the message I want you to read twice:</p>
@@ -86,106 +92,140 @@ params = ConnectionParams.from_url(url, grpc_port=443)</code></pre>
           <pre><code><b>import</b> weaviate
 
 params = ConnectionParams.from_url(
-    <s>"http://localhost:8080"</s>, grpc_port=50051
+    <s>"http://localhost:8080"</s>,
+    grpc_port=50051,
 )
-client = weaviate.WeaviateClient(connection_params=params)
+client = weaviate.WeaviateClient(
+    connection_params=params
+)
 client.close()</code></pre>
-          <p>Why not just call <code>WeaviateClient()</code> and get the local defaults? Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L129-L146">constructor signature</a>. Every argument has a default. Yet that call raises <code>TypeError</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L90-L100">initializer requires exactly one</a> of two things: connection parameters for an existing server, or options for starting an embedded database. Each can be omitted, but we can't omit both.</p>
+          <p>Why not just call <code>WeaviateClient()</code> and get the local defaults? Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L129-L146">constructor signature</a>. Every argument has a default. Yet that call raises <code>TypeError</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L90-L100">initialiser requires exactly one</a> of two things: connection parameters for an existing server, or options for starting an embedded database. Python can match our empty argument list to the signature. It's the code inside the client that objects to getting neither.</p>
+          <p><code>from_url</code> is an <strong>alternative constructor</strong>. The <code>@classmethod</code> decorator tells Python to pass the class as the first argument, conventionally called <code>cls</code>. So in our call, <code>return cls(...)</code> means <code>return ConnectionParams(...)</code>. We can offer several ways to make the same kind of object and still run the same checks when we make it.</p>
           <p>We've picked an existing server. For each protocol, HTTP and gRPC, the client needs a host, a port and a decision about whether to use a secure connection. Count how many of those six decisions we actually made in the code above.</p>
-          <p>We gave Python one host, two ports and an HTTP scheme. Here's how <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/base.py#L77-L105"><code>from_url</code></a> fills in the rest, condensed to show the choices. I've left out the casts and the web transport option.</p>
+          <p>We gave Python one host, two ports and an HTTP scheme. Here's how <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/base.py#L77-L105"><code>from_url</code></a> fills in the rest, condensed to show the choices. I've given the HTTPS test a name and left out the casts and the web transport option.</p>
           <pre><code><b>@classmethod</b>
-<b>def</b> from_url(cls, url, grpc_port, grpc_secure=False):
+<b>def</b> from_url(
+    cls, url, grpc_port,
+    grpc_secure=False,
+):
     parsed_url = urlparse(url)
-    <i># Scheme check and HTTP port selection omitted</i>
+    <i># Omit scheme check, port choice</i>
+    https = parsed_url.scheme == <s>"https"</s>
     <b>return</b> cls(
         http=ProtocolParams(
-            host=parsed_url.hostname,
+            host=<mark>parsed_url.hostname</mark>,
             port=port,
-            secure=parsed_url.scheme == <s>"https"</s>,
+            secure=https,
         ),
         grpc=ProtocolParams(
-            host=parsed_url.hostname,
+            host=<mark>parsed_url.hostname</mark>,
             port=grpc_port,
-            secure=(
-                grpc_secure <b>or</b> parsed_url.scheme == <s>"https"</s>
-            ),
+            secure=grpc_secure <b>or</b> https,
         ),
     )</code></pre>
           <p>There's our missing decision. The same expression supplies the host twice. For our cloud URL, HTTPS implies port 443 in the absence of an explicit port. We supplied 443 for gRPC too. Now the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/base.py#L135-L140">collision check</a> sees the same host and port on both sides.</p>
-          <p>What if we put 50051 back? The check passes. We've asked for secure gRPC on port 50051 of the HTTP host. We still haven't described the cloud cluster.</p>
-          <p><code>from_url</code> is an <strong>alternative constructor</strong>. The <code>@classmethod</code> decorator tells Python to pass the class as the first argument, conventionally called <code>cls</code>. So in our call, <code>return cls(...)</code> means <code>return ConnectionParams(...)</code>. We can offer several ways to make the same kind of object and still run the same checks when we make it.</p>
-          <p>That also gives us a useful limit on what to expect of the method. It knows about URLs. Does it have any reason to know how a particular hosting service names its machines?</p>
+          <p>What if we put 50051 back? The check passes. We've asked for secure gRPC on port 50051 of the HTTP host. We still haven't described the cloud cluster. A test that just checks for the absence of <code>ValidationError</code> would miss that mistake.</p>
+          <p><code>from_url</code> knows about URLs. Does it have any reason to know how a particular hosting service names its machines?</p>
         </section>
 
         <section id="catch-the-call">
           <h2>Catch the call</h2>
           <p>Let's find out what the two connection helpers know. They're <strong>factories</strong>: functions that make an object for us. Both call <code>WeaviateClient(...)</code> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L404">connect it</a>. We want to see exactly what goes into the constructor, before anyone tries to open a connection.</p>
-          <pre><code><b>from</b> unittest.mock <b>import</b> patch
-
-<b>def</b> endpoints(factory, **options):
-    target = <s>"weaviate.connect.helpers.WeaviateClient"</s>
-    <b>with</b> patch(target) <b>as</b> make:
-        factory(**options)
-    params = make.call_args.kwargs[<s>"connection_params"</s>]
-    <b>for</b> p <b>in</b> (params.http, params.grpc):
-        print(p.host, p.port, p.secure)
-
-cloud = weaviate.connect_to_weaviate_cloud</code></pre>
-          <div class="pair">
-            <div>
-              <p><code>patch</code> temporarily replaces the class in the module where the helpers look it up. Our stand-in records the constructor arguments and returns another stand-in whose <code>connect()</code> does nothing. The helpers still build real <code>ConnectionParams</code> objects. The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_connect_helpers.py#L13-L26">test for a string API key</a> stops one step later, replacing the function that connects a real client.</p>
-            </div>
-            <aside><h3>Two uses of **</h3>In the definition, <code>**options</code> gathers keyword arguments into a dictionary. At the call, it unpacks them. Our probe doesn't have to know which keywords each factory accepts.</aside>
-          </div>
-          <p>Try the cloud URL. Then change just the domain ending. Where would you put the letters <code>grpc</code> in the second hostname?</p>
+          <p>I replaced the constructor with a recorder. My <code>endpoints</code> function prints the real settings each factory handed it. Here <code>local</code> is <code>connect_to_local</code>, <code>cloud</code> is <code>connect_to_weaviate_cloud</code> and <code>url</code> is our original <code>https://abc.eu.weaviate.cloud</code>.</p>
+          <p>Compare the local and cloud hosts. Then predict where the letters <code>grpc</code> will go if the name ends in <code>.network</code>.</p>
           <figure class="lab">
             <details open><summary>Local</summary>
-              <pre><code>endpoints(weaviate.connect_to_local)
+              <pre><code>endpoints(local)
 
-localhost 8080 False
-localhost 50051 False</code></pre>
+localhost
+8080 False
+localhost
+50051 False</code></pre>
               <p>One host, two ports. Neither connection uses TLS. These are the settings we built by hand with the local URL.</p>
             </details>
             <details><summary>.cloud</summary>
-              <pre><code>endpoints(cloud, cluster_url=url,
-          auth_credentials=<s>"demo"</s>)
+              <pre><code>endpoints(
+    cloud, cluster_url=url,
+    auth_credentials=<s>"demo"</s>,
+)
 
-abc.something.weaviate.cloud 443 True
-grpc-abc.something.weaviate.cloud 443 True</code></pre>
+abc.eu.weaviate.cloud
+443 True
+<mark>grpc-</mark>abc.eu.weaviate.cloud
+443 True</code></pre>
               <p>Two hosts, one port number. The helper strips the scheme and prefixes the hostname with <code>grpc-</code> for the second connection.</p>
             </details>
             <details><summary>.network</summary>
-              <pre><code>endpoints(cloud,
-          cluster_url=<s>"abc.something.weaviate.network"</s>,
-          auth_credentials=<s>"demo"</s>)
+              <pre><code>name = <s>"abc.eu.weaviate.network"</s>
+endpoints(
+    cloud, cluster_url=name,
+    auth_credentials=<s>"demo"</s>,
+)
 
-abc.something.weaviate.network 443 True
-abc.grpc.something.weaviate.network 443 True</code></pre>
+abc.eu.weaviate.network
+443 True
+abc.<mark>grpc</mark>.eu.weaviate.network
+443 True</code></pre>
               <p>Look just after <code>abc</code>. This time <code>grpc</code> gets a whole component of the name to itself.</p>
             </details>
-            <figcaption>Constructor arguments captured offline, HTTP first and gRPC second. The last column is <code>secure</code>. These are sample names, not a connectivity test.</figcaption>
+            <figcaption>Constructor arguments captured offline, HTTP first and gRPC second. Each hostname is followed by its port and <code>secure</code> flag. These are sample names, not a connectivity test.</figcaption>
           </figure>
           <p>There's no directory lookup. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L57-L67">cloud URL parser</a> checks for the suffix <code>.weaviate.network</code>. If it finds it, <code>split(".", 1)</code> cuts the name at the first dot only. Otherwise the parser uses the prefix rule. That's specific knowledge we'd have to copy into every script if all we had was <code>from_url</code>.</p>
+          <details>
+            <summary>Catch the arguments without connecting</summary>
+            <p><code>patch</code> temporarily replaces the class in the module where the helpers look it up. Our stand-in records the constructor arguments and returns another stand-in whose <code>connect()</code> does nothing. The helpers still build real <code>ConnectionParams</code> objects. The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_connect_helpers.py#L13-L26">test for a string API key</a> stops one step later, replacing the function that connects a real client.</p>
+            <pre><code><b>import</b> weaviate
+<b>from</b> unittest.mock <b>import</b> patch
+
+<b>def</b> endpoints(factory, **options):
+    target = (
+        <s>"weaviate.connect.helpers."</s>
+        <s>"WeaviateClient"</s>
+    )
+    <b>with</b> patch(target) <b>as</b> make:
+        factory(**options)
+    kwargs = make.call_args.kwargs
+    params = kwargs[<s>"connection_params"</s>]
+    <b>for</b> p <b>in</b> (params.http, params.grpc):
+        print(p.host)
+        print(p.port, p.secure)
+
+local = weaviate.connect_to_local
+cloud = (
+    weaviate.connect_to_weaviate_cloud
+)
+url = <s>"https://abc.eu.weaviate.cloud"</s></code></pre>
+            <p>In the definition, <code>**options</code> gathers keyword arguments into a dictionary. At the call, it unpacks them. Our probe doesn't have to know which keywords each factory accepts.</p>
+          </details>
           <p>Compare the questions each factory asks. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L174-L182">Local</a> lets us change either port and leave credentials out. It <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236">always sets both secure flags to false</a>, even if we supply a key. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L86-L92">Cloud</a> requires a credentials argument and doesn't offer a port override. A string there <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L70-L83">becomes an API key</a>. Neither the key nor the number 443 turns on encryption by itself.</p>
         </section>
 
         <section id="which-options">
           <h2>One more option</h2>
           <p>Now suppose the import script needs a shorter query timeout. Would you add <code>query_timeout</code> to both helpers?</p>
-          <pre><code><b>from</b> weaviate.classes.init <b>import</b> AdditionalConfig, Timeout
+          <pre><code><b>from</b> weaviate.classes.init <b>import</b> (
+    AdditionalConfig, Timeout,
+)
 
-config = AdditionalConfig(timeout=Timeout(query=12))
-print(config.timeout.query, config.timeout.insert)
+config = AdditionalConfig(
+    timeout=Timeout(query=12)
+)
+t = config.timeout
+print(t.query, t.insert)
 <i># 12 90</i></code></pre>
-          <p>Pass <code>additional_config=config</code> to either helper. Both pass it on to the client. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L70-L86">shared initializer</a> reads the timeout settings, so we can change the query timeout without disturbing the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/config.py#L63-L71">insert default</a> or repeating that default in each helper's signature. The price is two more names to find, and <code>additional_config</code> gives a newcomer little clue that timeouts live there.</p>
+          <p>Pass <code>additional_config=config</code> to either helper. Both pass it on to the client. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L70-L86">shared initialiser</a> reads the timeout settings, so we can change the query timeout without disturbing the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/config.py#L63-L71">insert default</a> or repeating that default in each helper's signature. The price is two more names to find, and <code>additional_config</code> gives a newcomer little clue that timeouts live there.</p>
           <p>There's a third way to package a choice. Take the two numbers that tune BM25 keyword ranking when you create a collection:</p>
-          <pre><code><b>from</b> weaviate.classes.config <b>import</b> Configure
+          <pre><code><b>from</b> weaviate.classes.config <b>import</b> (
+    Configure,
+)
 
-index = Configure.inverted_index(bm25_b=0.75, bm25_k1=1.2)
+index = Configure.inverted_index(
+    bm25_b=0.75, bm25_k1=1.2
+)
 print(index.bm25.b, index.bm25.k1)
 <i># 0.75 1.2</i></code></pre>
           <p><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/config.py#L2990-L3023"><code>Configure.inverted_index</code></a> is a <code>@staticmethod</code>. Python supplies neither an instance nor a class as the first argument. <code>Configure</code> gives us somewhere to look for the factory. The factory checks that we supplied both numbers or neither, and builds the nested configuration. It doesn't make a <code>Configure</code>. It doesn't create a collection either.</p>
-          <p>What about the connection helpers? We could have put <code>WeaviateClient.local()</code> and <code>WeaviateClient.cloud(...)</code> on the class as alternative constructors. That would put both beside the constructor in an editor. I like the package functions here because the verb <code>connect</code> warns me that trying the example can contact a server. That's a judgment about the names, not a requirement of Python.</p>
+          <p>What about the connection helpers? We could have put <code>WeaviateClient.local()</code> and <code>WeaviateClient.cloud(...)</code> on the class as alternative constructors. That would put both beside the constructor in an editor. I like the package functions here because the verb <code>connect</code> warns me that trying the example can contact a server. That's a judgement about the names, not a requirement of Python.</p>
         </section>
 
         <section id="one-switch">

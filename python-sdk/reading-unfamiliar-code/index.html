@@ -62,8 +62,10 @@
           <p>Your editor prefers <code>pathlib</code> for examples that deal with files. The typo survives the edit.</p>
           <pre><code><b>from</b> pathlib <b>import</b> Path
 
-photos.query.near_image(Path(<s>"pufin.png"</s>))</code></pre>
-          <p>Assume there's no file by that name. Which version will complain about the missing file while preparing the image? Both? Neither? Don't run the queries. We can settle this without a collection, a server or even a puffin.</p>
+photos.query.near_image(
+    Path(<s>"pufin.png"</s>)
+)</code></pre>
+          <p>Assume there's no file by that name. Making a <code>Path</code> doesn't open a file. It gives us a Python object representing a path. Which version will complain about the missing file while preparing the image? Both? Neither? We can settle this without a collection, a server or even a puffin.</p>
           <p>Here's a way to read a large file when almost every line in it is news to you. Write the two inputs on imaginary tickets. Carry them together through the code until you find a line that sends them in different directions. Then follow each just far enough to fill in the blank on the back:</p>
           <blockquote>When the query needs the image data, this input produces ______.</blockquote>
           <p>The blank matters. If we'd written "How does image search work?", we'd have no way of knowing when to stop.</p>
@@ -71,36 +73,40 @@ photos.query.near_image(Path(<s>"pufin.png"</s>))</code></pre>
 
         <section id="follow-the-argument">
           <h2>Follow the argument</h2>
-          <p>Open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_image/query/executor.py#L42-L69">image query executor</a> and search for <code>def near_image</code>. There are fourteen matches. Try the first one. Can you find a line in its body that does anything to either ticket?</p>
+          <p>A search for <code>def near_image</code> in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_image/query/executor.py#L42-L69">image query executor</a> turns up fourteen matches. The first thirteen have a one-line body, <code>...</code>. Nothing there to do any work on either ticket.</p>
           <div class="pair">
             <div>
-              <p>It ends in <code>...</code>. So does the next one. Jump to the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_image/query/executor.py#L345-L378">last definition</a>. Here the argument has a description: it can be a Base64 string, a path or a file-like object. Suddenly the first ticket looks a little ambiguous.</p>
-              <p>Search forward for the argument name, <code>near_image</code>. You can sail right past a function called <code>resp</code> that handles replies. Here's the start of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_image/query/executor.py#L428-L446">call we want</a>:</p>
+              <p>In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_image/query/executor.py#L345-L378">last definition</a> the argument has a description: it can be a Base64 string, a path or a file-like object. Base64 is a way of writing the bytes of a picture as text. Suddenly the first ticket looks a little ambiguous. Is the string the name of a file or the picture itself?</p>
+              <p>The argument has the same name as the method, <code>near_image</code>. Following that name takes us straight past a function called <code>resp</code> that handles replies. Here's the start of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/near_image/query/executor.py#L428-L446">call we want</a>:</p>
               <pre><code>request = self._query.near_media(
-    media=parse_blob(near_image),
+    media=<mark>parse_blob(near_image)</mark>,
     type_=NearMediaType.IMAGE.value,</code></pre>
+              <p>There are two calls in that excerpt. Which do you open? Python has to finish evaluating <code>parse_blob(near_image)</code> before it can call <code>near_media</code> with the result. And the result is exactly what goes in our blank.</p>
             </div>
             <aside><h3>Those other thirteen</h3>The definitions marked <code>@overload</code> describe combinations of arguments and return types for a type checker. Keep their address. If the puzzle were about the result type your editor suggests, you'd want to come back here.</aside>
           </div>
-          <p>There are two calls in that excerpt. Which do you open? Python has to finish evaluating <code>parse_blob(near_image)</code> before it can call <code>near_media</code> with the result. And the result is exactly what goes in our blank. Pencil in a new name on both tickets: the value called <code>near_image</code> here arrives in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L153-L165"><code>parse_blob</code></a> as <code>media</code>.</p>
+          <p>Pencil in a new name on both tickets: the value called <code>near_image</code> here arrives in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L153-L165"><code>parse_blob</code></a> as <code>media</code>.</p>
         </section>
 
         <section id="the-fork">
           <h2>Where the tickets part</h2>
-          <p>Here's the relevant part of that helper, rewrapped and without the comment:</p>
+          <p>Read <code>isinstance(media, str)</code> as "is the thing on this ticket a string?" Here's the relevant part of the helper, rewrapped and without the comment. Which ticket gets as far as <code>file_encoder_b64</code>?</p>
           <pre><code><b>if</b> isinstance(media, str):
     <b>if</b> os.path.isfile(media):
         <b>return</b> file_encoder_b64(media)
     <b>else</b>:
-        <b>return</b> media
+        <b>return</b> <mark>media</mark>
 <b>elif</b> (
     isinstance(media, Path)
     <b>or</b> isinstance(media, io.BufferedReader)
 ):
     <b>return</b> file_encoder_b64(media)</code></pre>
           <p>Our string takes the first branch. The file check fails. Watch the indentation of <code>else</code>: it belongs to the file check, so our misspelling comes straight back out, letter for letter. The helper allows for callers who already encoded the picture as text. It never checks that this particular text is Base64.</p>
-          <p>The <code>Path</code> takes the <code>elif</code>. Now we do have to open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L119-L130"><code>file_encoder_b64</code></a>. Find the branch for <code>Path</code> and stop at the first <code>raise</code>. Our second blank gets a <code>ValueError</code> instead of image data. We can leave the rest of the function, including a rather interesting loop over chunks of bytes, for another day.</p>
-          <p>With the client installed, try this in a directory without <code>pufin.png</code>:</p>
+          <p>A <code>Path</code> isn't a string, so it skips that whole branch and takes the <code>elif</code>. Here's what happens in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/util.py#L119-L130"><code>file_encoder_b64</code></a> for a <code>Path</code>, shortening the argument name and leaving out the message:</p>
+          <pre><code><b>if not</b> path.is_file():
+    <b>raise</b> ValueError(...)</code></pre>
+          <p>That's our second blank filled in. An exception here means Python never gets to call <code>near_media</code>. We can leave the rest of the function, including a rather interesting loop over chunks of bytes, for another day.</p>
+          <p>We can check our reading by calling just the SDK helper. For this experiment we need the Python client installed and a directory without <code>pufin.png</code>:</p>
           <pre><code><b>from</b> pathlib <b>import</b> Path
 <b>from</b> weaviate.util <b>import</b> parse_blob
 
@@ -113,11 +119,15 @@ print(parse_blob(Path(name)))</code></pre>
         <section id="another-ticket">
           <h2>A third ticket</h2>
           <p>There's a tempting shortcut through this investigation. Search the tests for the missing file message and you'll find <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/test_util.py#L344-L355"><code>test_file_encoder_b64</code></a>. It expects a <code>ValueError</code> for a missing filename supplied as a <em>string</em>. Does that overturn our result?</p>
-          <p>Read the call inside <code>assertRaises</code>. Despite the test's name, it calls <code>image_encoder_b64</code>. And even a test that called <code>file_encoder_b64</code> directly would miss the important bit. Our first ticket never gets there.</p>
+          <p>Here's the call inside <code>assertRaises</code>, split over three lines:</p>
+          <pre><code><mark>image_encoder_b64</mark>(
+    <s>"non-existingfile.png"</s>
+)</code></pre>
+          <p>Despite the test's name, it calls <code>image_encoder_b64</code>. And even a test that called <code>file_encoder_b64</code> directly would miss the important bit. Our first ticket never gets there.</p>
           <p>For the guide, I'd keep the editor's <code>Path</code>. Now suppose we tried to do everyone the same favour by converting every string to a <code>Path</code> inside <code>near_image</code>. Find a third ticket that would make you reject that edit.</p>
           <details>
             <summary>Try six bytes of bird</summary>
-            <p><code>"cHVmZmlu"</code> is the Base64 encoding of the six bytes in <code>b"puffin"</code>. In a directory with no file called <code>cHVmZmlu</code>, try it as <code>name</code> in the same experiment. The string goes through unchanged. Wrapping it in <code>Path</code> makes the encoder go looking for a file that was never supposed to exist.</p>
+            <p><code>"cHVmZmlu"</code> is the Base64 encoding of the six bytes in <code>b"puffin"</code>. Suppose there's no file called <code>cHVmZmlu</code>. The string goes through <code>parse_blob</code> unchanged. Wrapping it in <code>Path</code> makes the encoder go looking for a file that was never supposed to exist.</p>
             <p>Six bytes won't make a photograph, but they're enough to show what we'd lose. In the guide we know the reader is supplying a filename. In the library we'd be guessing.</p>
           </details>
           <div class="endmark" aria-hidden="true">◆</div>

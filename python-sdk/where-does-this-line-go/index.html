@@ -65,16 +65,15 @@ client = weaviate.connect_to_local()</code></pre>
           <p>You might remember the number. Let's find the line of Python you'd send them so they can check for themselves.</p>
           <div class="pair">
             <div>
-              <p>First, take off the parentheses. In a Python session with <code>weaviate-client</code> installed, try this:</p>
+              <p>First, take off the parentheses. What does Python give us instead of a client?</p>
               <pre><code><b>import</b> weaviate
 
-local = weaviate.connect_to_local
-print(weaviate.__file__)</code></pre>
+local = weaviate.connect_to_local</code></pre>
+              <p>With the parentheses we ask Python to call the function and give us its result. Without them we get the function itself. We've saved it under a shorter name, <code>local</code>, so we can ask it a few questions before we let it anywhere near a server.</p>
             </div>
-            <aside><h3>Read along</h3>You won't need a database. You can also follow the source links without installing anything. They point to the same revision of the client throughout the book, <code>8c540052</code>.</aside>
+            <aside><h3>Read along</h3>The source links point to the same revision of the client throughout the book, <code>8c540052</code>. To try the examples yourself, install <code>weaviate-client</code> and start with <code>local</code> as shown here. You won't need a database.</aside>
           </div>
-          <p>With the parentheses we ask Python to call the function and give us its result. Without them we get the function itself. We've saved it under a shorter name, <code>local</code>, so we can ask it a few questions before we let it anywhere near a server.</p>
-          <p>The path printed by <code>__file__</code> ends in <code>weaviate/__init__.py</code>. Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L1-L62">that file</a> and search for <code>def connect_to_local</code>. Nothing. Now drop the <code>def</code>. Here are both matches, in order:</p>
+          <p>Where did Python find <code>weaviate</code>? The path we get from <code>print(weaviate.__file__)</code> ends in <code>weaviate/__init__.py</code>. A search of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L1-L62">that file</a> for <code>def connect_to_local</code> turns up nothing. Drop the <code>def</code> and we get two matches, in order:</p>
           <pre><code>    connect_to_local,
 
     <s>"connect_to_local"</s>,</code></pre>
@@ -97,63 +96,77 @@ print(weaviate.__file__)</code></pre>
           <p>Now follow the dots. Start in <code>weaviate/</code>, go into <code>connect/</code>, open <code>helpers.py</code>. Search for <code>def connect_to_local</code> again. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L174-L182">Line 174</a> begins:</p>
           <pre><code><b>def</b> connect_to_local(
     host: str = <s>"localhost"</s>,
-    port: int = 8080,
+    port: int = <mark>8080</mark>,
     grpc_port: int = 50051,</code></pre>
           <p>There's our answer, and a second port we hadn't bargained for. Read <code>port: int = 8080</code> as "the parameter is called <code>port</code>, we expect an integer, and if you leave it out we'll use 8080". The <code>: int</code> describes the expected type. It's the <code>=</code> that gives us the default.</p>
-          <p>Before sending a reply, scroll past the examples to the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236">body of the function</a>. Look for the two places it says <code>port=</code>. The right-hand sides tell us which number goes where. I've split the lines to make them easier to compare:</p>
+          <p>Which of the two ports does our caller need? In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236">body of the function</a> there are two places it says <code>port=</code>. I've split the lines to make them easier to compare:</p>
           <pre><code>http=ProtocolParams(
-    host=host, port=port, secure=<b>False</b>
+    host=host,
+    port=<mark>port</mark>,
+    secure=<b>False</b>
 ),
 grpc=ProtocolParams(
-    host=host, port=grpc_port, secure=<b>False</b>
+    host=host,
+    port=<mark>grpc_port</mark>,
+    secure=<b>False</b>
 ),</code></pre>
+          <p>In <code>port=port</code> the name on the left belongs to <code>ProtocolParams</code>. The value on the right comes from <code>connect_to_local</code>. Both calls want a <code>port</code>, but we give them different numbers.</p>
           <p>If it's the HTTP port they've changed, suggest <code>weaviate.connect_to_local(port=8081)</code>. That still leaves gRPC, the other way this client talks to Weaviate, on 50051. We can give a much better answer now than we could with just the number.</p>
         </section>
 
         <section id="same-function">
           <h2>How many functions?</h2>
-          <p>There's a quicker way to get to line 174. If your editor has a Go to Definition command, try it on <code>connect_to_local</code> in the quickstart. If it stops at the import, try again on the name there. Or let Python tell you where to look. We still have that function handy:</p>
+          <p>There's a quicker way to get to line 174. Remember <code>local</code>, the function we saved without calling it? Python can tell us which module defined it and on which line:</p>
           <div class="pair">
             <div>
               <pre><code><b>import</b> inspect
 
 print(local.__module__)
-print(inspect.getsourcelines(local)[1])</code></pre>
+source = inspect.getsourcelines(local)
+print(source[1])</code></pre>
               <pre><code>weaviate.connect.helpers
 174</code></pre>
             </div>
             <aside><h3>Why <code>[1]</code>?</h3>Python's <code>inspect</code> module can read the source for us. <code>getsourcelines</code> returns a pair: the lines of text and the starting line number. Python counts from zero, so <code>[1]</code> picks the number.</aside>
           </div>
-          <p>If you get a different line number, try <code>print(inspect.getsourcefile(local))</code>. It's easy to have an editor open on a fresh checkout and a Python session reading last month's installation from <code>site-packages</code>. Ask the session that's giving you trouble.</p>
+          <details>
+            <summary>My editor takes me somewhere else</summary>
+            <p>If Go to Definition stops at the import, try again on the name there. If the line numbers disagree, try <code>print(inspect.getsourcefile(local))</code>. It's easy to have an editor open on a fresh checkout and a Python session reading last month's installation from <code>site-packages</code>. Ask the session that's giving you trouble.</p>
+          </details>
           <p>We know where <code>local</code> came from. But what did that import in <code>__init__.py</code> do? Did we get a copy of the function? Does the package give us a little function that calls another one in <code>helpers.py</code>? Either could give us exactly the same result when we call it.</p>
-          <p>Let's make a prediction. If there's a second function, even one that forwards every argument perfectly, this should print <code>False</code>:</p>
+          <p>Python's <code>is</code> asks whether two expressions give us the very same object. What would this print if the package gave us a second function that forwarded every argument perfectly?</p>
           <pre><code><b>from</b> weaviate.connect <b>import</b> helpers
 
-print(local <b>is</b> helpers.connect_to_local)</code></pre>
+print(
+    local <b>is</b> helpers.connect_to_local
+)</code></pre>
           <details>
-            <summary>Compare the two functions</summary>
-            <p>It prints <code>True</code>. The <code>is</code> operator asks whether two expressions give us the very same object. We have three names for one function: <code>helpers.connect_to_local</code>, <code>weaviate.connect_to_local</code> and our own <code>local</code>. None of those steps called it.</p>
+            <summary>Compare the two names</summary>
+            <p>A second function would give us <code>False</code>. We get <code>True</code>. We have three names for one function: <code>helpers.connect_to_local</code>, <code>weaviate.connect_to_local</code> and our own <code>local</code>. None of those steps called it.</p>
           </details>
-          <p>The package did much the same thing we did when we wrote <code>local = weaviate.connect_to_local</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L52-L62">import statement</a> gave an existing function a name in another module. Providing that name for other people to use is called a <strong>re-export</strong>.</p>
+          <p>One function, then. The package did much the same thing we did when we wrote <code>local = weaviate.connect_to_local</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L52-L62">import statement</a> gave an existing function a name in another module. Providing that name for other people to use is called a <strong>re-export</strong>.</p>
           <p>Notice which name we skipped. Try <code>weaviate.connect.connect_to_local</code> and you'll get an <code>AttributeError</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/__init__.py#L1-L10">inner package</a> imports a few classes, but it doesn't give the function a name of its own. A directory on the way to a file doesn't automatically get all the names in that file.</p>
         </section>
 
         <section id="quoted-name">
           <h2>The name in quotes</h2>
           <p>So what was the second match doing? The string <code>"connect_to_local"</code> appears in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L73-L100">a list called <code>__all__</code></a>. It's tempting to read this as a list of everything we can get from <code>weaviate</code>. Here's a way to test that idea.</p>
-          <p>Just above our first match, the package <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L27-L34">imports <code>os</code></a>, part of Python's standard library. There's no <code>"os"</code> in <code>__all__</code>. Try bringing both names into a fresh script. Will Python let us get at <code>os</code> if we ask for it by name?</p>
+          <p>Just above our first match, the package <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L27-L34">imports <code>os</code></a>, part of Python's standard library. There's no <code>"os"</code> in <code>__all__</code>. Will Python let us get at <code>os</code> if we ask for it by name? What if we let Python pick the names for us with <code>import *</code>?</p>
           <figure class="lab">
             <details open><summary>Use the dot</summary>
               <pre><code><b>import</b> weaviate
 
-print(weaviate.connect_to_local.__name__)
+local = weaviate.connect_to_local
+print(local.__name__)
 print(weaviate.os.__name__)</code></pre>
               <pre><code>connect_to_local
 os</code></pre>
               <p>Both attributes exist. We asked each object for its name so we could see what we got without calling anything in either library.</p>
             </details>
             <details><summary>Ask by name</summary>
-              <pre><code><b>from</b> weaviate <b>import</b> connect_to_local, os
+              <pre><code><b>from</b> weaviate <b>import</b> (
+    connect_to_local, os
+)
 
 print(connect_to_local.__name__)
 print(os.__name__)</code></pre>
@@ -178,13 +191,17 @@ False</code></pre>
         <section id="keep-the-import">
           <h2>An unused import?</h2>
           <p>Imagine reviewing a change to <code>weaviate/__init__.py</code>. Someone points out that nothing in this file ever calls <code>connect_to_local</code>. They propose deleting the unquoted name from the import, leaving the quoted one in <code>__all__</code>. They've checked that this still works:</p>
-          <pre><code><b>from</b> weaviate.connect.helpers <b>import</b> connect_to_local</code></pre>
+          <pre><code><b>from</b> weaviate.connect.helpers <b>import</b> (
+    connect_to_local,
+)</code></pre>
           <p>Would you approve? What's the smallest check you'd ask them to run instead, without starting Weaviate?</p>
           <details>
             <summary>Try the caller's spelling</summary>
             <pre><code><b>import</b> weaviate
 
-<b>assert</b> callable(weaviate.connect_to_local)</code></pre>
+<b>assert</b> callable(
+    weaviate.connect_to_local
+)</code></pre>
             <p>I'd keep the import. Without it, looking up the attribute raises <code>AttributeError</code> before <code>callable</code> gets a turn. A string in a list can't fetch the function for us. The proposed check went straight to the file that defines the function, without checking whether the package still exposes it.</p>
             <p>The opposite edit, deleting only the string, would pass this check but change what a star import brings in. When the client <a href="https://github.com/weaviate/weaviate-python-client/commit/ad92247e6e46c5a810f614c07e3c63681abc24ee">added <code>use_async_with_local</code></a>, the change to <code>__init__.py</code> put the new name in both places.</p>
           </details>

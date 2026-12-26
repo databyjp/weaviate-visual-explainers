@@ -63,14 +63,16 @@
           <h2>Four spaces</h2>
           <div class="pair">
             <div>
-              <p>There are two lines in the Weaviate Python client's test suite that look like they ought to disagree.</p>
-              <pre><code><b>assert</b> len(col.batch.failed_objects) == <i>0</i>
+              <p>There are two assertions in the Weaviate Python client's test suite that look like they ought to disagree.</p>
+              <pre><code><b>assert</b> (
+    len(col.batch.failed_objects) == <i>0</i>
+)
 <b>assert</b> batch.number_errors == <i>1</i></code></pre>
             </div>
-            <aside><h3>Read along</h3>These assertions come from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L212-L240"><code>test_error_reset</code></a>. We'll work through the test in two halves. You won't need a running database.</aside>
+            <aside><h3>Read along</h3>They come from <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection_batch.py#L212-L240"><code>test_error_reset</code></a>. We'll work through the test in two halves. You won't need a running database.</aside>
           </div>
           <p>The test creates a collection with a text property called <code>name</code>. In the first import, it sends two objects. One has the number <code>1</code> where a name should be. The other has the string <code>"correct"</code>. We expect one failure, and the client agrees. So why can't we find the offending object?</p>
-          <p>Let's turn that test into a small import script. We'll use the synchronous client and fixed-size batches. Try moving the highlighted line out of the <code>with</code> block. Keep an eye on the last <code>print</code>.</p>
+          <p>Let's turn that test into a small import script. We'll use the synchronous client and fixed-size batches. The last <code>print</code> is already outside the <code>with</code> block. Can we change what it prints by moving just the highlighted line out to join it?</p>
 
           <figure class="experiment" id="indentation">
             <div class="editor">
@@ -83,7 +85,9 @@
               </div>
               <pre><code><b>with</b> col.batch.fixed_size(<i>1</i>) <b>as</b> batch:
     batch.add_object({<s>"name"</s>: <i>1</i>})
-    batch.add_object({<s>"name"</s>: <s>"correct"</s>})
+    batch.add_object(
+        {<s>"name"</s>: <s>"correct"</s>}
+    )
     batch.flush()
     <u>print</u>(batch.number_errors)
 <mark><span id="indent">    </span>errors = col.batch.failed_objects</mark>
@@ -94,10 +98,10 @@
                 <div><code id="reported">0</code> <span id="unit">objects</span> in <code>errors</code></div>
               </div>
             </div>
-            <figcaption><strong>Fig. 1</strong> A replay of the two outcomes, not a live server. The last line always runs <em>after</em> the block.</figcaption>
+            <figcaption><strong>Fig. 1</strong> A replay, not a live server. <code>number_errors</code> stays at one. <noscript>Moving the assignment outside changes the last printout from 0 to 1.</noscript></figcaption>
           </figure>
 
-          <p>That last detail rules out an easy explanation. We didn't print too soon. Even if we wait until tomorrow to print the length of the list we saved inside the block, it'll still be zero.</p>
+          <p>The position of that last <code>print</code> rules out an easy explanation. We didn't print too soon. Even if we wait until tomorrow to print the length of the list we saved inside the block, it'll still be zero.</p>
           <p>My first instinct was to suspect a slow network request. A batch importer does work in the background, after all. Let's see how far that theory gets us.</p>
         </section>
 
@@ -192,11 +196,13 @@ manager = wrapper.fixed_size(<i>1</i>)
         len(data.failed_objects)
         + len(data.failed_references)
     )</code></pre>
-            <aside><h3>Python · @property</h3>There's no integer counter to increment here. Reading <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L372-L377"><code>number_errors</code></a> runs this function. It counts failed references too, though our example has none.</aside>
+            <aside><h3>Python · @property</h3>In <a href="../one-query/#build-the-message">Chapter 4</a>, one property built a query object and <a href="../one-query/#play-the-server">another</a> checked the connection. Here a dot does arithmetic. Reading <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L372-L377"><code>number_errors</code></a> runs this function afresh. There's no integer counter to increment. Our example has no failed references.</aside>
           </div>
           <p>So the active batch has a list of failed objects. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L112-L119">wrapper's property</a> reads a list with exactly the same name. Are they the same list?</p>
           <p>The answer is tucked away in two assignments in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L309-L311">batch constructor</a>:</p>
-          <pre><code>self.__results_for_wrapper_backup = results
+          <pre><code>self.__results_for_wrapper_backup = (
+    results
+)
 self.__results_for_wrapper = (
     _BatchDataWrapper()
 )</code></pre>
@@ -211,8 +217,10 @@ self.__results_for_wrapper = (
           </details>
           <p id="shared-state">The workers <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L754-L756">record errors under a lock</a> in the batch's private tray. The lock keeps workers from updating those results at the same time. But what if the client handed your application that list? You could iterate over it, or even clear it, without ever taking the lock. The SDK keeps the working list private while the workers use it.</p>
           <p>When we leave the block, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L385-L402"><code>_shutdown()</code></a> flushes again, signals the background threads to stop and waits for the scheduler to finish. Then it does something wonderfully ordinary. With shorter names, the crucial line reads:</p>
-          <pre><code>public.failed_objects = private.failed_objects</code></pre>
-          <p>That's an assignment. It doesn't put an error into the empty list. It makes the public attribute point to a <em>different list</em>.</p>
+          <pre><code>public.failed_objects = (
+    private.failed_objects
+)</code></pre>
+          <p>That's an assignment. It doesn't put an error into the empty list. It makes the public attribute point to a <em>different list</em>. What happens to the name <code>errors</code> we saved inside the block?</p>
 
           <figure class="trace spread" id="trace">
             <div class="trace-frame">
@@ -271,7 +279,9 @@ self.__results_for_wrapper = (
 
 <b>with</b> col.batch.dynamic() <b>as</b> batch:
     batch.add_object({<s>"name"</s>: <i>2</i>})
-    batch.add_object({<s>"name"</s>: <s>"correct"</s>})
+    batch.add_object(
+        {<s>"name"</s>: <s>"correct"</s>}
+    )
 
 second = col.batch.failed_objects
 <b>for</b> report <b>in</b> (first, second):

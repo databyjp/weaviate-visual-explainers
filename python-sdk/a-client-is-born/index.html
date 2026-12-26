@@ -63,17 +63,33 @@
           <p>Near the end of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L225-L236"><code>connect_to_local</code></a> there's a call inside a call. With the arguments shortened, the return statement reads:</p>
           <pre><code><b>return</b> __connect(WeaviateClient(...))</code></pre>
           <p>Python has to make a <code>WeaviateClient</code> before it can pass one to <code>__connect</code>. That gives us a place to stop. Suppose we make the client ourselves and ask it for some information about the server. Will that first request open the connection for us?</p>
-          <div class="pair">
-            <div>
-              <p>Try this with the Python client installed. We're using the synchronous client on a regular desktop Python installation. You can leave Weaviate switched off.</p>
-              <pre><code><b>import</b> weaviate
-<b>from</b> weaviate.connect <b>import</b> ConnectionParams
-<b>from</b> weaviate.exceptions <b>import</b> WeaviateClosedClientError
+          <p>Here's our experiment with the synchronous client. The object called <code>params</code> holds the quickstart's two local addresses. We've left out <code>__connect</code>:</p>
+          <pre><code>client = weaviate.WeaviateClient(
+    connection_params=params
+)
+print(client.is_connected())
+print(client.get_meta())</code></pre>
+          <p>The first print works. For the second, I've kept just the name of the exception:</p>
+          <pre><code>False
+WeaviateClosedClientError</code></pre>
+          <p>We haven't even called <code>close()</code> yet. Running a database on those ports wouldn't change either line of output.</p>
+          <details>
+            <summary>Try it with Weaviate switched off</summary>
+            <p>Here's the whole script for desktop Python with <code>weaviate-client</code> installed. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/base.py#L77-L105"><code>from_url</code></a> takes the HTTP address and a separate gRPC port. It builds the same pair of local endpoints as the quickstart.</p>
+            <pre><code><b>import</b> weaviate
+<b>from</b> weaviate.connect <b>import</b> (
+    ConnectionParams,
+)
+<b>from</b> weaviate.exceptions <b>import</b> (
+    WeaviateClosedClientError,
+)
 
 params = ConnectionParams.from_url(
     <s>"http://localhost:8080"</s>, 50051
 )
-client = weaviate.WeaviateClient(connection_params=params)
+client = weaviate.WeaviateClient(
+    connection_params=params
+)
 <b>try</b>:
     print(client.is_connected())
     print(client.get_meta())
@@ -81,42 +97,49 @@ client = weaviate.WeaviateClient(connection_params=params)
     print(type(error).__name__)
 <b>finally</b>:
     client.close()</code></pre>
-            </div>
-            <aside><h3>Same two addresses</h3><a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/base.py#L77-L105"><code>from_url</code></a> takes the HTTP address and a separate gRPC port. It builds the same pair of local endpoints as the quickstart. The client's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_client.py#L412-L427">connect and close test</a> uses this shortcut too.</aside>
-          </div>
-          <pre><code>False
-WeaviateClosedClientError</code></pre>
-          <p>Look at the order. The only <code>close()</code> in our script is in <code>finally</code>, which Python runs on the way out, <em>after</em> we've printed the name of the exception. Running a database on those ports wouldn't change either line of output.</p>
-          <p>In the integration test, the authors get the same exception by calling <code>get_meta()</code> <em>after</em> closing a connected client. To see why a brand new one looks much the same, let's find out what the constructor gave us.</p>
+            <p>The <code>except</code> block catches the error and prints its name. Python runs <code>finally</code> on the way out, whether we got an answer or an exception. That's the only place we close the client.</p>
+          </details>
+          <p>In the client's own <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_client.py#L412-L427">connect and close test</a>, the authors get the same exception by calling <code>get_meta()</code> <em>after</em> closing a connected client. To see why a brand new one looks much the same, let's find out what the constructor gave us.</p>
         </section>
 
         <section id="inside-the-client">
           <h2>Inside the client</h2>
-          <p>Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L129-L166"><code>WeaviateClient.__init__</code></a>, the method Python runs to initialise the new object. There's quite a bit of code here. Pick one name to follow: <code>self._connection</code>. Here are a few lines in source order, with arguments to the parent class omitted:</p>
+          <p>In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L129-L166"><code>WeaviateClient.__init__</code></a>, the method Python runs to initialise the new client, <code>self</code> is that client. So an assignment to <code>self._connection</code> would put something on the very object we'll get back. Can you spot it? Here are a few lines in source order, rewrapped and with arguments to the parent class omitted:</p>
           <pre><code>self._connection_type = ConnectionSync
 super().__init__(...)
 
-collections = _Collections(self._connection)
-self.backup = _Backup(self._connection)
-self.cluster = _Cluster(self._connection)
+collections = _Collections(
+    self._connection
+)
+self.backup = _Backup(
+    self._connection
+)
+self.cluster = _Cluster(
+    self._connection
+)
 self.collections = collections</code></pre>
-          <p>Where's the assignment to <code>self._connection</code>? The first line only picks a <em>class</em>. Then, somehow, we have an object we can pass to <code>_Collections</code>, <code>_Backup</code> and <code>_Cluster</code>.</p>
+          <p>The first line only picks a <em>class</em>. Look at the end of the name: <code>_connection_type</code>. Then, somehow, we have an object we can pass to <code>_Collections</code>, <code>_Backup</code> and <code>_Cluster</code>.</p>
           <p>The missing step is <code>super().__init__</code>. It lets the parent class initialise its part of this same client. Follow it to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L70-L88"><code>_WeaviateClientExecutor</code></a> and you'll find the assignment. Here's its shape:</p>
-          <pre><code>self._connection = self._connection_type(...)</code></pre>
+          <pre><code>self._connection = (
+    self._connection_type(...)
+)</code></pre>
           <p>Substitute <code>ConnectionSync</code> for <code>self._connection_type</code> and we have another constructor call. So the client already has a connection <em>object</em>. All those other objects share it. If we want to know whether it's ready for requests, we need to look inside it.</p>
           <div class="pair">
             <div>
-              <p>In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L148-L175">connection initialiser</a>, look at the starting values. I've left out the type annotations and the intervening lines:</p>
+              <p>In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L148-L175">connection initialiser</a>, <code>self</code> now means the connection. Look at the starting values. I've left out the type annotations and the intervening lines:</p>
               <pre><code>self._client = <b>None</b>
 self._grpc_channel = <b>None</b>
 self._connected = <b>False</b></code></pre>
             </div>
             <aside><h3>Which client?</h3>Here <code>_client</code> will hold an HTTP client, a tool for sending requests. Our <code>WeaviateClient</code> is the object that owns the connection that will use that tool.</aside>
           </div>
-          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L282-L283">connection's <code>is_connected()</code></a> just reads that last value. No ping. And on the way to sending our request, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L728-L736"><code>_send</code> checks it</a> before it even builds the HTTP request:</p>
-          <pre><code><b>if</b> check_is_connected <b>and not</b> self.is_connected():
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L282-L283">connection's <code>is_connected()</code></a> just reads that last value. No ping. And on the way to sending our request, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L728-L736"><code>_send</code> checks it</a> before it even builds the HTTP request. Here's the check, rewrapped:</p>
+          <pre><code><b>if</b> (
+    check_is_connected
+    <b>and not</b> self.is_connected()
+):
     <b>raise</b> WeaviateClosedClientError()</code></pre>
-          <p>Nobody closed our client. That condition can't distinguish "never connected" from "connected and then closed". Both mean we can't send this request.</p>
+          <p>For our request, <code>check_is_connected</code> is true and <code>is_connected()</code> is false. Both halves of the test pass. Nobody closed our client. That condition can't distinguish "never connected" from "connected and then closed". Both mean we can't send this request.</p>
           <details>
             <summary>Is construction always local work?</summary>
             <p>We're supplying addresses for a separate server. If you supply <code>embedded_options</code> instead, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L90-L119">parent initialiser</a> can start an embedded database. That's a different answer to the same question about what happens before <code>connect()</code>.</p>
@@ -125,19 +148,23 @@ self._connected = <b>False</b></code></pre>
 
         <section id="metadata">
           <h2>Getting to metadata</h2>
-          <p>Now let the outer call run. Here's the whole of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L404"><code>__connect</code></a>:</p>
-          <pre><code><b>def</b> __connect(client: WeaviateClient) -&gt; WeaviateClient:
+          <p>Back in the quickstart, the outer call gets that brand new client. Here's the whole of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L404"><code>__connect</code></a>, with the first line split:</p>
+          <pre><code><b>def</b> __connect(
+    client: WeaviateClient
+) -&gt; WeaviateClient:
     <b>try</b>:
         client.connect()
         <b>return</b> client
     <b>except</b> Exception <b>as</b> e:
         client.close()
         <b>raise</b> e</code></pre>
-          <p>Keep a finger on that <code>except</code>. First follow <code>client.connect()</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L141-L156">client method</a> passes <code>self._connection.connect</code> to a function that calls it. We know the class of that connection, so we can go straight to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L958-L985"><code>ConnectionSync.connect</code></a>.</p>
-          <p>It sets up HTTP, then asks Weaviate for metadata, including the server version. Wait a minute. Didn't we just prove that asking for metadata on an unconnected client raises an exception?</p>
-          <pre><code>meta = executor.result(self.get_meta(<b>False</b>))</code></pre>
+          <p>Keep a finger on that <code>except</code>. First follow <code>client.connect()</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L141-L156">client method</a> passes <code>self._connection.connect</code> to a function that calls it. No parentheses, just as when we saved <code>connect_to_local</code> for inspection. We know the class of that connection, so we can go straight to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L958-L985"><code>ConnectionSync.connect</code></a>.</p>
+          <p>It sets up HTTP, then asks Weaviate for metadata, including the server version. Wait a minute. Didn't we just prove that asking for metadata on an unconnected client raises an exception? Here's the line, rewrapped:</p>
+          <pre><code>meta = executor.result(
+    self.get_meta(<mark><b>False</b></mark>)
+)</code></pre>
           <p>That <code>False</code> is worth chasing. The first argument after <code>self</code> in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L930-L941">connection's <code>get_meta</code></a> is <code>check_is_connected</code>. It defaults to <code>True</code>. During startup the connection turns off the very check that stopped our script. That lets it make the request it needs in order to finish connecting.</p>
-          <p>Here's a prediction to try against the source. If you set <code>skip_init_checks=True</code>, could you make <code>connect_to_local</code> work on a train with no server running?</p>
+          <p>If you set <code>skip_init_checks=True</code>, could you make <code>connect_to_local</code> work on a train with no server running?</p>
           <details>
             <summary>Find the condition</summary>
             <p>No. With no credentials, the flag <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L432-L437">skips a request for authentication settings</a>. It also skips the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L997-L1012">gRPC health check and Python package version check</a>. But the request to <code>/v1/meta</code> still has to succeed. The client uses the reply to configure gRPC and check whether it supports this server version.</p>
@@ -147,42 +174,49 @@ self._connected = <b>False</b></code></pre>
 
         <section id="failed-assignment">
           <h2>A failed assignment</h2>
-          <p>Go back to the quickstart and cover up everything to the left of the equals sign. Python has to finish the whole right-hand side before it assigns anything to <code>client</code>. If <code>connect()</code> raises, our script doesn't get the client. But <code>__connect</code> has had a name for it all along.</p>
+          <p>There are two names spelt <code>client</code> here. One belongs to our script:</p>
+          <pre><code><mark>client</mark> = weaviate.connect_to_local()</code></pre>
+          <p>Python has to finish the whole right-hand side before it assigns anything to that name. If <code>connect()</code> raises, our script doesn't get the client. But the other <code>client</code>, the parameter of <code>__connect</code>, has referred to the object all along.</p>
           <p>That's why the helper catches <code>Exception</code>. It calls <code>close()</code> and, if cleanup succeeds, raises the same exception again. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L785-L795">synchronous cleanup code</a> checks for the HTTP client and the gRPC stub separately. It doesn't take <code>_connected == False</code> as evidence that there's nothing to do.</p>
-          <p>Let's change just the version in the metadata reply, then change who calls <code>connect()</code>. These are the two versions in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L76-L93"><code>test_min_version</code></a>. The test sets <code>skip_init_checks=True</code>. We'll do the same and look at something the test doesn't assert: which resources are still open when control comes back to our script?</p>
+          <p>Let's give the real client a made-up metadata reply and a stand-in gRPC channel. We'll use the two versions in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L76-L93"><code>test_min_version</code></a> and set <code>skip_init_checks=True</code>, as the test does. This client accepts 1.32.0 and rejects 1.31.0.</p>
+          <p>Compare the two calls with 1.31.0. Before our script does any tidying up, which resources would you expect to find open if <em>we</em> called <code>connect()</code> instead of the helper?</p>
           <figure class="lab">
             <details open><summary>Helper, 1.32.0</summary>
               <pre><code>client = weaviate.connect_to_local(
     skip_init_checks=<b>True</b>
 )</code></pre>
-              <pre><code>GET /v1/meta    {"version": "1.32.0"}
-Result          WeaviateClient
-HTTP client     open
-gRPC channel    open</code></pre>
+              <pre><code>GET /v1/meta
+{"version": "1.32.0"}
+Returns  WeaviateClient
+HTTP     open
+gRPC     open</code></pre>
               <p>The helper returns the object it received. We can use it, and our script now has to close it. Closing it in the helper on success would hand us a closed client.</p>
             </details>
             <details><summary>Helper, 1.31.0</summary>
               <pre><code>client = weaviate.connect_to_local(
     skip_init_checks=<b>True</b>
 )</code></pre>
-              <pre><code>GET /v1/meta    {"version": "1.31.0"}
-Exception       WeaviateStartUpError
-HTTP client     closed
-gRPC channel    closed</code></pre>
+              <pre><code>GET /v1/meta
+{"version": "1.31.0"}
+Raises   WeaviateStartUpError
+HTTP     closed
+gRPC     closed</code></pre>
               <p>Same call, older server. The helper's <code>except</code> runs. Our assignment never completes. We can catch the startup error without needing access to the object that failed to connect.</p>
             </details>
             <details><summary>Direct, 1.31.0</summary>
               <pre><code>client = weaviate.WeaviateClient(
-    connection_params=params, skip_init_checks=<b>True</b>
+    connection_params=params,
+    skip_init_checks=<b>True</b>
 )
 client.connect()</code></pre>
-              <pre><code>GET /v1/meta    {"version": "1.31.0"}
-Exception       WeaviateStartUpError
-HTTP client     open
-gRPC channel    open</code></pre>
+              <pre><code>GET /v1/meta
+{"version": "1.31.0"}
+Raises   WeaviateStartUpError
+HTTP     open
+gRPC     open</code></pre>
               <p>Now the assignment finished before startup failed. We have the client, and we bypassed the helper's cleanup. Our script needs to call <code>client.close()</code> even though <code>client.is_connected()</code> is false.</p>
             </details>
-            <figcaption>Offline replay with the SDK, a simulated HTTP reply and a stand-in gRPC channel. The trace shows whether each resource was closed before the caller's own cleanup, not whether a server was reachable.</figcaption>
+            <figcaption>Offline replay. "Open" tells us the SDK hasn't closed the HTTP client or gRPC channel, not that a server was reachable.</figcaption>
           </figure>
           <p>The two failures give us the same exception and different jobs to do. That's what <strong>ownership</strong> means here: which piece of code has taken responsibility for closing the client? With the helper, that responsibility passes to us on return. With the constructor, it's ours before we try to connect.</p>
           <p>The particular cutoff belongs to this edition of the source. The <a href="https://github.com/weaviate/weaviate-python-client/commit/0f30737fb68884d52265a3823fe39386a42bbf97">change that raised the minimum from 1.27.0 to 1.32.0</a> also put those two replies into the test. If you're investigating another release, check its version comparison before trying to reproduce the failure.</p>
@@ -190,8 +224,10 @@ gRPC channel    open</code></pre>
 
         <section id="who-closes">
           <h2>Where to put the try</h2>
-          <p>Suppose we need to construct the client ourselves. Here's a proposed script for a running local instance. It looks after the client even if printing the version goes wrong. Would you ship it?</p>
-          <pre><code>client = weaviate.WeaviateClient(connection_params=params)
+          <p>Suppose we need to construct the client ourselves. Here's a proposed script for a running local instance. The addresses in <code>params</code> are the same as in our first experiment. This looks after the client even if printing the version goes wrong. Would you ship it?</p>
+          <pre><code>client = weaviate.WeaviateClient(
+    connection_params=params
+)
 client.connect()
 <b>try</b>:
     print(client.get_meta()[<s>"version"</s>])
@@ -199,10 +235,12 @@ client.connect()
     client.close()</code></pre>
           <details>
             <summary>Move one line</summary>
-            <p>I'd move <code>connect()</code> inside the <code>try</code>. In the proposed script, a startup error can take us out of the function before Python even reaches the <code>try</code>. Here's the version I'd use:</p>
-            <pre><code>client = weaviate.WeaviateClient(connection_params=params)
+            <p>I'd move <code>connect()</code> inside the <code>try</code>. As it stands, a startup error stops us before Python even reaches the <code>try</code>. Python only promises to run the <code>finally</code> block once it enters the <code>try</code>. Here's the version I'd use:</p>
+            <pre><code>client = weaviate.WeaviateClient(
+    connection_params=params
+)
 <b>try</b>:
-    client.connect()
+    <mark>client.connect()</mark>
     print(client.get_meta()[<s>"version"</s>])
 <b>finally</b>:
     client.close()</code></pre>
@@ -215,7 +253,7 @@ client.connect()
           <pre><code><b>if</b> self._connected <b>and not</b> force:
     <b>return None</b></code></pre>
           <p>The helper already connected, so the second call returns straight away. Leaving the block calls <code>close()</code>. If the helper fails, we never enter the block at all. That's the case where we needed the helper's own <code>except</code>.</p>
-          <p>Now we have a connected client with a <code>collections</code> attribute that existed before we sent a single request. Let's give it a name to look up: <code>client.collections.use("Article")</code>. If we get an object back, how much have we learned about what's on the server?</p>
+          <p>Inside the block we have a connected client with a <code>collections</code> attribute that existed before we sent a single request. Let's give it a name to look up: <code>client.collections.use("Article")</code>. If we get an object back, how much have we learned about what's on the server?</p>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>
       </article>

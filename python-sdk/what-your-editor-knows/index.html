@@ -68,17 +68,17 @@
 row: Article = {<s>"titel"</s>: <s>"News"</s>}
 print(row)
 print(row[<s>"title"</s>].upper())</code></pre>
-          <p>Save it as <code>typo.py</code>. Run <code>python -m mypy typo.py</code> first, then <code>python typo.py</code>. The two commands disagree about both the location and the number of errors.</p>
+          <p>Read <code>row: Article</code> as a note to the type checker: expect a dictionary with a string under <code>"title"</code>. Does Python consult that note when it assigns the dictionary to <code>row</code>?</p>
           <div class="pair">
             <div>
-              <p>Mypy reports two problems on the assignment. Here's the useful part of its output:</p>
-              <pre><code>Missing key "title" for TypedDict "Article"
-Extra key "titel" for TypedDict "Article"</code></pre>
+              <p>Mypy reads the file without running it. It reports two problems on the assignment, here abbreviated:</p>
+              <pre><code>Missing key "title"
+Extra key "titel"</code></pre>
               <p>Python makes it right past that assignment. We get a perfectly good printout of a perfectly bad row. Then the last line raises an exception:</p>
               <pre><code>{'titel': 'News'}
 KeyError: 'title'</code></pre>
             </div>
-            <aside><h3>Two readings</h3>These examples use Python 3.13 and mypy 2.4.1. An editor with a type checker can flag the assignment as you type. Running the file with Python doesn't run mypy first.</aside>
+            <aside><h3>Two readings</h3>To compare, save as <code>typo.py</code>. I used <code>python -m mypy typo.py</code> (mypy 2.4.1) and <code>python typo.py</code> (Python 3.13). The second command doesn't run the first.</aside>
           </div>
           <p>Look at the key in the exception. It's spelled correctly. If we followed the traceback and changed that line to read <code>row["titel"]</code>, the program would print <code>NEWS</code>. And we'd have made the typo part of the format that every producer of this dictionary has to remember.</p>
           <p>A <code>dict[str, str]</code> annotation wouldn't help much here. Both spellings are strings. <strong>TypedDict</strong> lets us describe the keys individually, including which value type belongs to each. By default the keys we declare are required. Mypy can compare the literal on the right with that description on the left.</p>
@@ -99,12 +99,14 @@ print(row[<s>"title"</s>].upper())
             <details><summary>A number</summary><pre><code>row: Article = {<s>"title"</s>: 72}
 print(row[<s>"title"</s>].upper())
 
-# AttributeError: 'int' object has no attribute 'upper'</code></pre><p>Mypy flags the integer at the assignment. At runtime the dictionary lookup succeeds. It's the next operation, finding <code>upper</code> on <code>72</code>, that fails.</p></details>
-            <details><summary>A view count</summary><pre><code>row: Article = {<s>"title"</s>: <s>"News"</s>, <s>"views"</s>: 1}
+# AttributeError</code></pre><p>Mypy flags the integer at the assignment. At runtime the dictionary lookup succeeds. It's the next operation, finding <code>upper</code> on <code>72</code>, that fails.</p></details>
+            <details><summary>A view count</summary><pre><code>row: Article = {
+    <s>"title"</s>: <s>"News"</s>, <s>"views"</s>: 1
+}
 print(row[<s>"title"</s>].upper())
 
 # NEWS</code></pre><p>Mypy reports an extra key, <code>"views"</code>, in this literal. Python prints the same output as before. Nothing in this program tries to use the extra entry.</p></details>
-            <figcaption>Three replacements for the end of <code>typo.py</code>. Comments show Python's result. The checker sees the dictionary literal in the context of <code>row: Article</code>.</figcaption>
+            <figcaption>Three replacements for the end of <code>typo.py</code>. Comments show Python's result or the exception name. The checker sees the dictionary literal in the context of <code>row: Article</code>.</figcaption>
           </figure>
           <p>That last detail matters. An error about an extra key when we write a literal doesn't mean every dictionary we can use as an <code>Article</code> must have exactly one entry. For example, we can give a function that reads an article a richer dictionary described by a compatible <code>TypedDict</code>:</p>
           <pre><code><b>class</b> PopularArticle(TypedDict):
@@ -114,14 +116,16 @@ print(row[<s>"title"</s>].upper())
 <b>def</b> heading(article: Article) -&gt; str:
     <b>return</b> article[<s>"title"</s>].upper()
 
-popular: PopularArticle = {<s>"title"</s>: <s>"News"</s>, <s>"views"</s>: 1}
+popular: PopularArticle = {
+    <s>"title"</s>: <s>"News"</s>, <s>"views"</s>: 1
+}
 print(heading(popular))</code></pre>
           <p>Mypy accepts this. We deliberately declared <code>views</code> on <code>PopularArticle</code>. It still has the required string title that <code>heading</code> expects, even though neither class inherits from the other.</p>
         </section>
 
         <section id="cast">
           <h2>A convincing mistake</h2>
-          <p>What if the row arrives from outside our program? A tempting fix for a type error is to tell the checker what we expect. Keep the definition of <code>Article</code> and replace the rest with:</p>
+          <p>What if the row arrives from outside our program? A tempting fix for a type error is to tell the checker what we expect. With the same <code>Article</code> as before, will this change what Python prints, what mypy reports, or both?</p>
           <pre><code><b>from</b> typing <b>import</b> cast
 
 raw = {<s>"titel"</s>: <s>"News"</s>}
@@ -136,44 +140,73 @@ print(article[<s>"title"</s>].upper())</code></pre>
         <section id="request">
           <h2>The class is a value</h2>
           <p>In <code>row: Article</code> we used the class as an annotation. In <code>data_model_properties=Article</code> we're passing it to a function. That's ordinary Python. The function can inspect the class, just as it can inspect any other argument.</p>
-          <p>Try this with the Weaviate client installed. We'll construct a client without connecting it. Keep the original <code>Article</code> definition and run this with Python, not mypy. We're going to call a private method to stop just before the query needs a server.</p>
-          <pre><code><b>from</b> weaviate <b>import</b> WeaviateClient
-<b>from</b> weaviate.connect <b>import</b> ConnectionParams
-
-<b>class</b> Typo(TypedDict):
-    titel: str
-
-params = ConnectionParams.from_url(
-    <s>"http://localhost:8080"</s>, grpc_port=50051
-)
-client = WeaviateClient(connection_params=params)
-<b>try</b>:
-    q = client.collections.use(
-        <s>"Article"</s>, data_model_properties=Article
-    ).query
-    print(q._parse_return_properties(None))
-    print(q._parse_return_properties(Typo))
-<b>finally</b>:
-    client.close()</code></pre>
-          <p>The first time we let the collection supply the model. The second time we supply a model just for this query. Here's what the client would pass along as property selections:</p>
-          <pre><code>['title']
+          <p>Let's leave the dictionary alone and put the typo in a second class instead:</p>
+          <pre><code><b>class</b> Typo(TypedDict):
+    titel: str</code></pre>
+          <p>On a disconnected client, I took the query object <code>q</code> from a collection handle with <code>Article</code> as its model. Here's its private parser for choosing which properties to request:</p>
+          <pre><code>parse = q._parse_return_properties</code></pre>
+          <p>With <code>None</code> it uses the collection's model. What will it ask for if we supply <code>Typo</code> just for this query?</p>
+          <pre><code>&gt;&gt;&gt; parse(None)
+['title']
+&gt;&gt;&gt; parse(Typo)
 ['titel']</code></pre>
-          <p>Didn't the client check the model? It did. By default <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L81"><code>_use</code></a> calls <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L135-L141"><code>_check_properties_generic</code></a>. Pass a plain class with <code>title: str</code> as <code>data_model_properties</code> to <code>use()</code> and you get <code>InvalidDataModelError</code>. Supply that same class as <code>return_properties</code> on the query instead and the parser raises <code>WeaviateInvalidInputError</code>. But both of our classes are perfectly good <code>TypedDict</code> classes. That check doesn't ask Weaviate whether a property exists.</p>
-          <p>Follow <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L603-L620">the two paths through the parser</a>. Both reach a helper that calls <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L650-L659"><code>get_type_hints</code></a>. For simple fields like ours, it takes the keys from those hints. We moved the spelling mistake into the model itself. As far as the client can tell, we just asked for a field called <code>titel</code>.</p>
+          <p>In the SDK, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L603-L620">both paths through the parser</a> reach a helper that calls <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L650-L659"><code>get_type_hints</code></a>. Here's what Python can tell that helper about our second class:</p>
+          <pre><code>&gt;&gt;&gt; <b>from</b> typing <b>import</b> get_type_hints
+&gt;&gt;&gt; get_type_hints(Typo)
+{'titel': &lt;class 'str'&gt;}</code></pre>
+          <p>For simple fields like ours, the helper takes the keys. We moved the spelling mistake into the model itself. As far as the client can tell, we just asked for a field called <code>titel</code>.</p>
+          <p>Which check did we pass? By default <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L81"><code>_use</code></a> calls <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L135-L141"><code>_check_properties_generic</code></a>. Pass a plain class with <code>title: str</code> as <code>data_model_properties</code> to <code>use()</code> and you get <code>InvalidDataModelError</code>. Supply that same class as <code>return_properties</code> on the query instead and the parser raises <code>WeaviateInvalidInputError</code>. Both <code>Article</code> and <code>Typo</code> pass their respective checks. Neither check asks Weaviate whether a property exists.</p>
           <p>There's a nice example in the integration suite. The collection has <code>int_</code> and <code>ints</code>. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1380-L1410">query model called <code>DataModel3</code></a> asks for <code>non_existant</code>, spelled just that way. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_collection.py#L1431-L1437">test expects a <code>WeaviateQueryError</code></a> when it runs the query. Our offline experiment stops earlier, at the list of names.</p>
         </section>
 
         <section id="reply">
           <h2>Read the reply</h2>
           <p>Now for the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L172-L187">cast in the response callback</a>. With the options calculation pulled out and the result given a name, it reads:</p>
-          <pre><code>result = self._result_to_query_return(res, options)
+          <pre><code>result = self._result_to_query_return(
+    res, options
+)
 <b>return</b> cast(Any, result)</code></pre>
           <p><code>Any</code> lets the callback return this expression without making the checker establish which particular model it fits. The caller still sees the more specific return type from the method's signature. If an integer arrives where we promised a string, the cast won't catch it.</p>
-          <p>We can test that claim about the decoder with a made-up reply. Put this inside the previous <code>try</code> block after the two prints. The SDK ships the Python classes for the messages it exchanges with Weaviate.</p>
-          <pre><code>    <b>from</b> weaviate.proto.v1 <b>import</b> search_get_pb2
-    <b>from</b> weaviate.collections.classes.internal <b>import</b> (
-        _QueryOptions,
-    )
+          <p>But what about the line <em>before</em> the cast? Back on the query with <code>Article</code> as its model, I gave the SDK's decoder a made-up reply. One hit, one field, the right spelling this time:</p>
+          <pre><code>fields[<s>"title"</s>].int_value = 72</code></pre>
+          <p>Will it refuse the number, turn it into text or hand it straight to us? Here's the first object's <code>properties</code>:</p>
+          <pre><code>{'title': 72}</code></pre>
+          <p>We didn't show that a server with a text property would send this reply. We showed what the client does with one. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484">result builder</a> makes an object for each hit. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L309-L316">dictionary comprehension</a> decodes each field according to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L269-L282">the kind of value in the message</a>. Here's the branch our reply takes:</p>
+          <pre><code><b>if</b> value.HasField(<s>"int_value"</s>):
+    <b>return</b> int(value.int_value)</code></pre>
+          <p>The model helped pick the names on the way out. It didn't check these values on the way back.</p>
+          <details>
+            <summary>Reproduce both experiments offline</summary>
+            <p>With the Weaviate client installed, start with the imports and class definitions below. The SDK supplies the message classes. We supply the reply and call the private parser and decoder directly, without sending a query.</p>
+            <pre><code><b>from</b> typing <b>import</b> TypedDict
+<b>from</b> weaviate <b>import</b> WeaviateClient
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+<b>from</b> weaviate.proto.v1 <b>import</b> search_get_pb2
+<b>from</b> weaviate.collections.classes.internal <b>import</b> (
+    _QueryOptions,
+)
+
+<b>class</b> Article(TypedDict):
+    title: str
+
+<b>class</b> Typo(TypedDict):
+    titel: str
+
+params = ConnectionParams.from_url(
+    <s>"http://localhost:8080"</s>,
+    grpc_port=50051,
+)
+client = WeaviateClient(
+    connection_params=params
+)
+<b>try</b>:
+    q = client.collections.use(
+        <s>"Article"</s>,
+        data_model_properties=Article,
+    ).query
+    parse = q._parse_return_properties
+    print(parse(None))
+    print(parse(Typo))
 
     reply = search_get_pb2.SearchReply()
     hit = reply.results.add()
@@ -182,9 +215,13 @@ client = WeaviateClient(connection_params=params)
     options = _QueryOptions.from_input(
         None, None, False, None, None
     )
-    result = q._result_to_query_return(reply, options)
-    print(result.objects[0].properties)</code></pre>
-          <p>It prints <code>{'title': 72}</code>. We didn't show that a server with a text property would send this reply. We showed what the client does with one. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484">result builder</a> makes an object for each hit. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L309-L316">dictionary comprehension</a> decodes each field according to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L269-L282">the kind of value in the message</a>. We set <code>int_value</code>, so it reads an integer. The model helped pick the names on the way out. It didn't check these values on the way back.</p>
+    result = q._result_to_query_return(
+        reply, options
+    )
+    print(result.objects[0].properties)
+<b>finally</b>:
+    client.close()</code></pre>
+          </details>
         </section>
 
         <section id="import">
@@ -192,10 +229,14 @@ client = WeaviateClient(connection_params=params)
           <p>You're reviewing an importer. Each incoming row is a <code>dict[str, object]</code>. The importer needs a string title and should discard unrelated fields. A contributor has written <code>return cast(Article, row)</code>. What would you put there instead?</p>
           <details>
             <summary>Check one field, then build the row</summary>
-            <pre><code><b>def</b> read_article(row: dict[str, object]) -&gt; Article:
+            <pre><code><b>def</b> read_article(
+    row: dict[str, object]
+) -&gt; Article:
     title = row.get(<s>"title"</s>)
     <b>if</b> <b>not</b> isinstance(title, str):
-        <b>raise</b> ValueError(<s>"expected a text title"</s>)
+        <b>raise</b> ValueError(
+            <s>"expected a text title"</s>
+        )
     <b>return</b> {<s>"title"</s>: title}</code></pre>
             <p>A missing key gives us <code>None</code>. An integer fails the same check. An empty string passes because we asked for text, not nonempty text. After the check, mypy also knows that <code>title</code> is a string. Building a new dictionary leaves <code>views</code> behind without touching the input.</p>
             <p>That last requirement alone rules out <code>cast</code>. Even if someone upstream has already checked every title, the identity test tells us exactly what would happen to the extra fields.</p>

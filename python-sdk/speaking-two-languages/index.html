@@ -66,10 +66,12 @@ col.data.insert_many([row])</code></pre>
           <p>Read those as alternatives. Here <code>col</code> is a synchronous handle to <code>Article</code>, with a text property called <code>title</code> and a text array called <code>tags</code>. The inspector stops the requests before they reach a database. We'll do the same, so we can take them apart without writing anything.</p>
           <div class="pair">
             <div>
-              <p>One reasonable prediction: the second request will look like the first, wrapped in a list. Try finding the loop in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L176-L218"><code>insert_many</code></a> that calls <code>insert</code>.</p>
-              <p>There's a loop all right. It numbers the rows and builds an internal <code>_BatchObject</code> for each. But follow the two <code>method=</code> arguments passed to <code>executor.execute</code>:</p>
-              <pre><code><b>method</b>=self._connection.post,
+              <p>One reasonable prediction: the second request will look like the first, wrapped in a list. Perhaps <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L176-L218"><code>insert_many</code></a> even calls <code>insert</code> in a loop?</p>
+              <p>There's a loop all right. It numbers the rows and builds an internal <code>_BatchObject</code> for each. But look at the methods the two calls hand to <code>executor.execute</code>:</p>
+              <pre><code># insert
+<b>method</b>=self._connection.post,
 
+# insert_many
 <b>method</b>=self.__batch_grpc.objects,</code></pre>
             </div>
             <aside><h3>Where to look</h3>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/sync.py#L5-L12">synchronous class</a> inherits both methods from <code>_DataCollectionExecutor</code>. That's where the choice is made. The length of the list doesn't enter into it.</aside>
@@ -87,18 +89,35 @@ col.data.insert_many([row])</code></pre>
 }</code></pre>
           <p>There's already a translation here. We say "collection" in our Python code. The HTTP endpoint gets a key called <code>class</code>. Each <code>**</code> unpacks a mapping into the new dictionary. Our article has no references, so <code>refs</code> contributes no keys.</p>
           <p>Even <code>props</code> isn't quite the dictionary we passed in. The client builds a new one by <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/data/executor.py#L669-L705">walking the values</a>. A UUID becomes a string. A nested mapping gets the same treatment as its parent. A sequence becomes a list of converted elements. For <code>tags</code> there are no elements, so we get an empty list back.</p>
-          <p>Notice that the function returns strings unchanged <em>before</em> testing for a sequence. Try <code>list("Birds")</code> in a Python prompt. A string is a sequence too. If we sent it down the recursive sequence branch, we'd reach <code>"B"</code>, then the first character of <code>"B"</code>, then the first character of that, until Python stopped us.</p>
-          <p>None of this has produced JSON yet. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L860-L879"><code>post</code> builds the URL</a> using the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L148-L151"><code>/v1</code> prefix</a> and <code>/objects</code>. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L731-L756"><code>_send</code></a>, the connection gives HTTPX the dictionary as <code>json=weaviate_object</code>. HTTPX encodes the body when it builds the request. You can try just that step with the SDK's dependencies installed. This example uses only the properties and never calls <code>send</code>.</p>
-          <pre><code><b>import</b> httpx, json
+          <p>Why return strings unchanged <em>before</em> testing for a sequence? A string is a sequence too:</p>
+          <pre><code>list(<s>"Birds"</s>)
+# ['B', 'i', 'r', 'd', 's']
+list(<s>"B"</s>)
+# ['B']</code></pre>
+          <p>If the converter called itself on each character, it would reach <code>"B"</code>, then the first character of <code>"B"</code>, then the first character of that, until Python stopped us.</p>
+          <p>None of this has produced JSON yet. <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L860-L879"><code>post</code> builds the URL</a> using the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L148-L151"><code>/v1</code> prefix</a> and <code>/objects</code>. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L731-L756"><code>_send</code></a>, the connection gives HTTPX the dictionary as <code>json=weaviate_object</code>. HTTPX encodes the body when it builds the request. Here's a compact example with just our properties, using <code>json=row</code>:</p>
+          <pre><code>b'{"title":"Birds","tags":[]}'</code></pre>
+          <p>There's the empty list. Suppose we help HTTPX by turning the dictionary into JSON text ourselves with <code>json.dumps(row)</code>. Both requests build. What does <code>json.loads</code> give us when we decode each body once?</p>
+          <pre><code># json=row
+{'title': 'Birds', 'tags': []}
+
+# json=json.dumps(row)
+'{"title": "Birds", "tags": []}'</code></pre>
+          <p>Mind the outer quotes. We encoded the dictionary, then HTTPX encoded the resulting string. We got the string back, not a dictionary we can ask for <code>tags</code>.</p>
+          <details><summary>Build both requests without sending them</summary>
+            <pre><code><b>import</b> httpx, json
 
 row = {<s>"title"</s>: <s>"Birds"</s>, <s>"tags"</s>: []}
 url = <s>"http://example.invalid/v1/objects"</s>
 <b>with</b> httpx.Client() <b>as</b> client:
-    req = client.build_request(<s>"POST"</s>, url, json=row)
-
-print(req.content)
-<b>assert</b> json.loads(req.content) == row</code></pre>
-          <p>Look for <code>"tags": []</code> in the bytes, give or take a space. Now try to help HTTPX by passing <code>json=json.dumps(row)</code>. The request still builds. But one decode now gives you a Python string containing JSON text. The assertion catches a perfectly legal JSON document with the wrong meaning.</p>
+    <b>for</b> value <b>in</b> (row, json.dumps(row)):
+        req = client.build_request(
+            <s>"POST"</s>, url, json=value
+        )
+        print(req.content)
+        print(repr(json.loads(req.content)))</code></pre>
+            <p>We use <code>repr</code> so we can see the quotes. Spacing in the bytes varies with the HTTPX version. A test of <code>json.loads(req.content) == row</code> catches the double encoding either way.</p>
+          </details>
         </section>
 
         <section id="where-tags-went">
@@ -113,13 +132,18 @@ print(req.content)
 non_ref_properties {
   fields {
     key: <s>"title"</s>
-    value { string_value: <s>"Birds"</s> }
+    value {
+      string_value: <s>"Birds"</s>
+    }
   }
 }</code></pre>
               <p>The property walker never encounters a key named <code>tags</code>. There's nothing to record for it.</p>
             </details>
             <details><summary>One tag</summary>
-              <pre><code>{<s>"title"</s>: <s>"Birds"</s>, <s>"tags"</s>: [<s>"python"</s>]}
+              <pre><code>{
+    <s>"title"</s>: <s>"Birds"</s>,
+    <s>"tags"</s>: [<s>"python"</s>],
+}
 
 text_array_properties {
   values: <s>"python"</s>
@@ -130,22 +154,34 @@ text_array_properties {
             <details><summary>No tags</summary>
               <pre><code>{<s>"title"</s>: <s>"Birds"</s>, <s>"tags"</s>: []}
 
-empty_list_props: <s>"tags"</s></code></pre>
+<mark>empty_list_props: <s>"tags"</s></mark></code></pre>
               <p>There's no first element to inspect. The name alone goes into a separate field. If both <code>tags</code> and <code>authors</code> were empty lists, that field could hold both names.</p>
             </details>
             <details><summary>Use None</summary>
-              <pre><code>{<s>"title"</s>: <s>"Birds"</s>, <s>"tags"</s>: <b>None</b>}
+              <pre><code>{
+    <s>"title"</s>: <s>"Birds"</s>,
+    <s>"tags"</s>: <b>None</b>,
+}
 
 non_ref_properties {
   fields {
     key: <s>"tags"</s>
-    value { null_value: NULL_VALUE }
+    value {
+      null_value: NULL_VALUE
+    }
   }
 }</code></pre>
               <p>Here's a case where <code>tags</code> does appear in the mapping. On the HTTP path this value encodes as JSON <code>null</code>.</p>
             </details>
             <figcaption>Replay of four offline request captures. Each panel shows Python input and a compact text view of the protobuf properties, omitting the unchanged title after the first panel. No server acceptance implied.</figcaption>
           </figure>
+          <p>An inspector that only reads <code>non_ref_properties</code> would report the same thing for a missing list, an empty list and a list containing a perfectly good tag. Here's the crucial <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L296-L326">branch</a>, reflowed:</p>
+          <pre><code><b>elif</b> (
+    isinstance(entry, list)
+    <b>and</b> len(entry) == 0
+):
+    empty_lists.append(<mark>key</mark>)</code></pre>
+          <p>That test comes before any branch that reads <code>entry[0]</code>. It both protects the lookup and preserves a distinction the caller made. We don't need to know how a database treats an empty array to see that the client sent its name.</p>
           <details><summary>Capture your own pair of requests</summary>
             <p>With this edition's client installed, construct it without calling <code>connect</code>. Substitute two functions on its private connection. They'll show us the arguments just before the connection would take over. Change <code>row</code> to any of the four inputs above.</p>
             <pre><code><b>import</b> httpx, weaviate
@@ -174,17 +210,13 @@ client._connection.grpc_batch_objects = batch
     client.close()</code></pre>
             <p>Here <code>**kwargs</code> collects the other keyword arguments, such as the timeout on the batch call. Our functions pretend both requests succeeded. The empty dictionary stands in for the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1070-L1075">connection's mapping of row numbers to errors</a>.</p>
           </details>
-          <p>Our inspector would report the same thing for a missing list, an empty list and a list containing a perfectly good tag. Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L296-L326">order of the branches</a> that fooled it:</p>
-          <pre><code><b>elif</b> isinstance(entry, list) <b>and</b> len(entry) == 0:
-    empty_lists.append(key)</code></pre>
-          <p>That test comes before any branch that reads <code>entry[0]</code>. It both protects the lookup and preserves a distinction the caller made. We don't need to know how a database treats an empty array to see that the client sent its name.</p>
         </section>
 
         <section id="six-bytes">
           <h2>Six bytes</h2>
           <div class="pair">
             <div>
-              <p>So far we've looked at a readable rendering of a message. What actually gets encoded? With the client installed, we can isolate the field that did all the work for our empty list:</p>
+              <p>So far we've looked at a readable rendering of a message. What actually gets encoded? Let's isolate the field that did all the work for our empty list:</p>
               <pre><code><b>from</b> weaviate.proto.v1 <b>import</b> batch_pb2
 
 Props = batch_pb2.BatchObject.Properties
@@ -196,30 +228,40 @@ print(type(raw), raw.hex(<s>" "</s>))
             <aside><h3>Which generated file?</h3>Print <code>batch_pb2.__file__</code>. Our examples use <code>v6300</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/__init__.py#L32-L49">selector</a> checks installed protobuf and grpcio versions. The <a href="https://github.com/weaviate/weaviate-python-client/commit/7cfa12e9e3f0643404b45f0cde0be2c0275b66b1">protobuf 7 change</a> added another set of generated files without replacing this one.</aside>
           </div>
           <p>Despite the name <code>SerializeToString</code>, we've got bytes. The last four are the UTF-8 spelling of <code>tags</code>. The <code>04</code> gives their length. Where's the much longer name <code>empty_list_props</code>?</p>
-          <pre><code>print(Props.EMPTY_LIST_PROPS_FIELD_NUMBER)  # 10
-print(raw[0] &gt;&gt; 3, raw[0] &amp; 7)              # 10 2</code></pre>
+          <pre><code>print(
+    Props.EMPTY_LIST_PROPS_FIELD_NUMBER
+)
+# 10
+print(raw[0] &gt;&gt; 3, raw[0] &amp; 7)
+# 10 2</code></pre>
           <p>For this small field number the whole protobuf tag fits in one byte, hexadecimal <code>52</code>. Shifting right three bits leaves field number 10. Masking off just the low three bits gives 2, the wire type for length-delimited data. The decoder needs the schema to know that field 10 holds strings and that there may be more than one.</p>
-          <p>You can read the fields in the <code>.pyi</code> file, but Python doesn't execute those declarations to make <code>Props</code>. Open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/v6300/v1/batch_pb2.py#L25-L34">generated <code>.py</code> file</a>. Skip to the end of the enormous byte literal. It describes the schema, not an article. The builder uses that description to create the message classes at import time.</p>
+          <p>You can read the fields in the <code>.pyi</code> type stub, but Python doesn't execute those declarations to make <code>Props</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/v6300/v1/batch_pb2.py#L25-L34">generated <code>.py</code> file</a> contains an enormous byte literal. It describes the schema, not an article. The builder uses that description to create the message classes at import time.</p>
         </section>
 
         <section id="both-directions">
           <h2>Who calls the encoder?</h2>
-          <p>The SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L172-L182">puts the objects into a <code>BatchObjectsRequest</code></a>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1054-L1075">synchronous connection</a> passes that message to <code>self.grpc_stub.BatchObjects</code>. There's no call to <code>SerializeToString</code> on either line. Here's the missing piece from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/v6300/v1/weaviate_pb2_grpc.py#L32-L50">generated stub</a>, with module prefixes and a registration option omitted:</p>
+          <p>The SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L172-L182">puts the objects into a <code>BatchObjectsRequest</code></a>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1054-L1075">synchronous connection</a> passes that message to <code>self.grpc_stub.BatchObjects</code>. There's no call to <code>SerializeToString</code> on either line. Here's the missing piece from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/v6300/v1/weaviate_pb2_grpc.py#L32-L50">generated gRPC stub</a>. I've shortened <code>BatchObjectsRequest</code> and <code>BatchObjectsReply</code> to <code>Request</code> and <code>Reply</code>, and left out a registration option:</p>
           <pre><code>self.BatchObjects = channel.unary_unary(
     <s>"/weaviate.v1.Weaviate/BatchObjects"</s>,
     request_serializer=(
-        BatchObjectsRequest.SerializeToString
+        Request.SerializeToString
     ),
-    response_deserializer=BatchObjectsReply.FromString,
+    response_deserializer=(
+        Reply.FromString
+    ),
 )</code></pre>
-          <p>Notice the missing parentheses after both method names. When the connection <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L409-L418">constructs the stub</a>, it gives gRPC two functions to use later. The call takes one request and yields one reply, hence <code>unary_unary</code>. The request itself can contain many objects.</p>
+          <p>Two more <a href="../two-clients/#one-question">callbacks</a>. Notice the missing parentheses after both method names. When the connection <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L409-L418">constructs the stub</a>, it gives gRPC two functions to use later. The call takes one request and yields one reply, hence <code>unary_unary</code>. The request itself can contain many objects.</p>
           <p>Back to the inspector. A contributor suggests checking that <code>b"tags" in raw</code>. Would you accept that as a regression test for our empty list?</p>
           <details><summary>Try to fool the test</summary>
-            <pre><code>other = Props(non_ref_properties={<s>"title"</s>: <s>"tags"</s>})
-<b>assert</b> <s>b"tags"</s> <b>in</b> other.SerializeToString()
+            <pre><code>other = Props(
+    non_ref_properties={<s>"title"</s>: <s>"tags"</s>}
+)
+body = other.SerializeToString()
+<b>assert</b> <s>b"tags"</s> <b>in</b> body
 
 restored = Props.FromString(raw)
-<b>assert</b> list(restored.empty_list_props) == [<s>"tags"</s>]</code></pre>
+names = restored.empty_list_props
+<b>assert</b> list(names) == [<s>"tags"</s>]</code></pre>
             <p>The first assertion passes for an article with no tags property at all. I'd decode the captured request as a <code>BatchObjectsRequest</code> and check <code>objects[0].properties.empty_list_props</code> as in the second assertion. Use the actual SDK output as input to that test. Our six-byte example by itself only checks the generated codec.</p>
           </details>
           <p>The inspector can now answer "What did we send?" Before you close it, take a look at the ID. If the reply never arrives, how else could you find out which ID the client chose?</p>

@@ -57,15 +57,17 @@
       <article id="chapter">
         <section id="proof-copy">
           <h2>The proof copy</h2>
-          <p>You're printing a catalogue. You'd like to see how the first entry looks on paper before you commit to printing the other nine thousand. So you take one object, print it, check the margins and let the loop take over.</p>
-          <pre><code>rows = articles.iterator(cache_size=2)
+          <p>You're printing a catalogue. You'd like to see how the first entry looks on paper before you commit to printing the other nine thousand. So you ask for one object with <code>next</code>, print it, check the margins and let the loop take over.</p>
+          <pre><code>rows = articles.iterator(
+    cache_size=2
+)
 first = next(rows)
 print(first.properties[<s>"title"</s>])
 input(<s>"Press Enter to continue"</s>)
 <b>for</b> row <b>in</b> rows:
     print(row.properties[<s>"title"</s>])</code></pre>
           <p>Suppose our synchronous <code>Article</code> collection has just three entries, which the server returns in the order Apple, Birch, Cedar. Nobody edits the collection while we print. We picked a tiny page size so we can count requests on our fingers.</p>
-          <p>Apple comes out twice. How many page requests did we make? Keep a finger spare for a request that brings back no articles at all.</p>
+          <p>We get two copies of Apple. What if we replaced the loop with a second <code>next(rows)</code>? Would we get Apple or Birch? And how many page requests did the original script make?</p>
           <p>It's tempting to blame the extra copy on all the machinery between <code>for</code> and the database. Let's do a small design review. We'll try taking the abstraction away, see what we'd miss, then decide how much of it to put back.</p>
         </section>
 
@@ -75,58 +77,70 @@ input(<s>"Press Enter to continue"</s>)
           <pre><code><b>def</b> entries(articles):
     after = None
     <b>while</b> True:
-        page = articles.query.fetch_objects(
+        query = articles.query
+        page = query.fetch_objects(
             limit=2, after=after
         )
         <b>if not</b> page.objects:
             <b>return</b>
         <b>yield from</b> page.objects
         after = page.objects[-1].uuid</code></pre>
-          <p><code>yield from</code> hands out the objects one at a time. Python suspends the function between deliveries. Once the caller has taken the whole page and asks for another entry, we use the last object's UUID as a <strong>cursor</strong>: the next request should start just beyond it. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_iterator.py#L213-L227">client's integration test</a> checks that starting after the sixth UUID gets you the seventh object.</p>
+          <p>The <code>yield</code> makes this a <strong>generator function</strong>. Calling <code>entries(articles)</code> gives us a generator. It hasn't fetched a thing yet. The first <code>next</code> starts it running. At <code>yield from</code>, Python hands out the objects one at a time, suspending the function between deliveries. Once the caller has taken the whole page and asks for another entry, we use the last object's UUID as a <strong>cursor</strong>: the next request should start just beyond it. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_iterator.py#L213-L227">client's integration test</a> checks that starting after the sixth UUID gets you the seventh object.</p>
           <p>Substitute <code>rows = entries(articles)</code> in our printing script and we get one copy of Apple. The generator remembers that Birch is next. But look what we've done to make the case for removing an abstraction. We've written one.</p>
           <p>That's the first question I'd ask in review: <em>what would callers have to agree on if we deleted this?</em> Every catalogue, backup script and migration would need a rule for choosing the next cursor and recognising the end. Get the cursor wrong and a beautifully formatted catalogue can be missing a page. I'd much rather test that rule once in the client.</p>
         </section>
 
         <section id="second-apple">
           <h2>The second Apple</h2>
-          <p>Now ask the reverse question. <em>Which decisions do callers still need to know about?</em> The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/iterator.py#L70-L92"><code>__next__</code></a> does roughly what our generator did. It fetches a page when the cache is empty, takes an object from the front and remembers its UUID. After our proof copy, Birch is sitting in the cache.</p>
+          <p>Now ask the reverse question. <em>Which decisions do callers still need to know about?</em> The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/iterator.py#L70-L92"><code>__next__</code></a> does roughly what our generator did. It fetches a page when the cache is empty, takes an object from the front and remembers its UUID. After our proof copy, Birch is sitting in the cache. Another <code>next(rows)</code> would give us Birch without a request.</p>
           <div class="pair">
             <div>
-              <p>But a <code>for</code> loop doesn't start with <code>next(rows)</code>. It starts with <code>iter(rows)</code>. Here's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/iterator.py#L62-L68">what that calls</a>, with shorter field names:</p>
+              <p>But a <code>for</code> loop first asks for an iterator. To get the first item for our loop, Python does the equivalent of:</p>
+              <pre><code>it = <mark>iter(rows)</mark>
+row = next(it)</code></pre>
+              <p>For our generator, <code>iter</code> just hands us back the generator, ready to yield Birch. Here's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/iterator.py#L62-L68">what <code>iter</code> calls on the SDK's iterator</a>, with shorter field names:</p>
               <pre><code><b>def</b> __iter__(self):
     self.exhausted = False
-    self.cache = deque()
-    self.last_uuid = _parse_after(self.inputs.after)
+    <mark>self.cache = deque()</mark>
+    self.last_uuid = _parse_after(
+        self.inputs.after
+    )
     <b>return</b> self</code></pre>
             </div>
             <aside><h3>Same object</h3><code>iter(rows) is rows</code> gives <code>True</code> for both versions. The difference is what happens to the contents of that object on the way to returning it.</aside>
           </div>
           <p>There goes Birch. The SDK replaces the cache with an empty queue and goes back to the starting cursor, in our case <code>None</code>. Here are the four replies, assuming the server fills each page when it can:</p>
-          <pre><code>Proof     from the start    Apple, Birch
-Loop      from the start    Apple, Birch
-          after Birch       Cedar
-          after Cedar       (empty)</code></pre>
+          <pre><code>Proof   start         Apple, Birch
+Loop    start         Apple, Birch
+        after Birch   Cedar
+        after Cedar   (empty)</code></pre>
           <p>The short page containing Cedar doesn't end the scan. The empty reply does. And that distinction is worth keeping even in a review about duplicate apples. A <a href="https://github.com/weaviate/weaviate-python-client/commit/17760da3d376d8b988c68d99af0f7f6ed4c3367d">change to both iterators</a> added a flag to remember that empty reply. Without it, one more <code>next()</code> could send another request. With it, a hundred more calls to <code>next()</code> can all raise <code>StopIteration</code> locally. One call to <code>iter()</code> clears the flag.</p>
           <p>We've saved callers the trouble of learning the server's paging rules. We've also given them a new rule to learn about a familiar Python loop.</p>
         </section>
 
         <section id="one-pass-or-two">
           <h2>One pass or two?</h2>
-          <p>One last question before we recommend our little generator: <em>who would notice the substitution?</em> Try this on a nonempty collection of articles with titles. What would the second line of output tell you after the change?</p>
+          <p>One last question before we recommend our little generator: <em>who would notice the substitution?</em> Apple, Birch and Cedar each have five letters. The first line of output is <code>3</code> either way. What about the second?</p>
           <pre><code>rows = articles.iterator()
 print(sum(1 <b>for</b> row <b>in</b> rows))
-print(sum(len(row.properties[<s>"title"</s>]) <b>for</b> row <b>in</b> rows))</code></pre>
+print(sum(
+    len(row.properties[<s>"title"</s>])
+    <b>for</b> row <b>in</b> rows
+))</code></pre>
           <details>
             <summary>Read the review</summary>
-            <p>Today the second pass counts characters across a fresh scan. With a single generator it prints zero. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_iterator.py#L34-L58">unit test</a> explicitly restarts the same object and checks the original cursor. A change that fixes our proof copy would break a tested use of the client.</p>
+            <p>Today the second pass prints <code>15</code>. The second <code>for</code> calls <code>iter(rows)</code> again and starts a fresh scan. With a single generator it prints <code>0</code>. We've already used up all three entries. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_iterator.py#L34-L58">unit test</a> explicitly restarts the same object and checks the original cursor. A change that fixes our proof copy would break a tested use of the client.</p>
             <p>There's even a trap in testing the substitution. Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_iterator.py#L73-L87">checks for vectors and metadata</a> that use <code>all(... for obj in iter_)</code> after an initial pass. Every one of those checks could still pass with a spent generator. Python's <code>all()</code> returns <code>True</code> on an empty input. That's why I'd want a second pass that positively accounts for an object.</p>
             <p>I'd keep paging in the SDK and decline the drop-in replacement. If we were designing from scratch, I'd separate a reusable description of the scan from the one-way iterator it produces. You could ask the description for a fresh pass, or hand a partly consumed pass to a loop without rewinding it. The price is having to distinguish those two things at the call site.</p>
           </details>
           <p>For the printer, I'd keep the proof inside the one pass. Now the pause says exactly what we mean, and we can change the page size without thinking about the stationery.</p>
-          <pre><code><b>for</b> n, row <b>in</b> enumerate(articles.iterator()):
+          <pre><code>rows = articles.iterator()
+<b>for</b> n, row <b>in</b> enumerate(rows):
     print(row.properties[<s>"title"</s>])
     <b>if</b> n == 0:
-        input(<s>"Press Enter to continue"</s>)</code></pre>
+        input(
+            <s>"Press Enter to continue"</s>
+        )</code></pre>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>
       </article>

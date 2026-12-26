@@ -59,7 +59,7 @@
           <h2>The surviving thread</h2>
           <p>Imagine a test for the synchronous batch importer. Take a census of the threads in the Python process, import an article, leave the <code>with</code> block and take another census. Fail the test if any new thread is still running.</p>
           <p>It's an appealing test. No poking about in private attributes. It could even catch a leak we hadn't thought of. There's just one difficulty. We'd need to know which threads were supposed to die.</p>
-          <p>Take two imports on the same collection wrapper:</p>
+          <p>Consider two imports on the same collection wrapper. Could the same thread send Apple and Birch?</p>
           <pre><code>imports = articles.batch
 <b>with</b> imports.fixed_size(1) <b>as</b> batch:
     batch.add_object({<s>"title"</s>: <s>"Apple"</s>})
@@ -69,30 +69,52 @@
           <p>For each block, a scheduler takes work from the queues and submits it to a pool of worker threads. The scheduler belongs to one batch. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L207-L215">wrapper creates the pool</a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/collection.py#L241-L253">passes it to each new batch</a>. So the thread that sent Apple can be sitting idle between the blocks, ready to send Birch.</p>
           <div class="pair">
             <div>
-              <p>The distinction is easy to miss in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L385-L393"><code>_shutdown()</code></a>. Read this excerpt literally. How many threads does the last loop watch?</p>
+              <p>The distinction is easy to miss in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L385-L393"><code>_shutdown()</code></a>. I've shortened the name of the stop flag. How many threads does the last loop watch?</p>
               <pre><code>self.flush()
-self.__shut_background_thread_down.set()
+stop.set()
 <b>while</b> self.__bg_threads.is_alive():
     time.sleep(0.01)</code></pre>
+              <p>One. Despite the plural, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L499-L530"><code>__start_bg_threads()</code></a> returns just the thread named <code>BgBatchScheduler</code>. It also starts a thread to adjust the batch rate, but in fixed-size mode that <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L483-L491">loop returns straight away</a>. Neither one is a pool worker.</p>
             </div>
             <aside><h3>An old comment</h3>The comment above <code>set()</code> mentions ending an event loop. The <a href="https://github.com/weaviate/weaviate-python-client/commit/229b4af655c5f0b47ff00979e0a2f7904e83c781">sync connection refactor</a> replaced the event loop argument here with a thread pool. Follow the value rather than the comment.</aside>
           </div>
-          <p>One. Despite the plural, <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L499-L530"><code>__start_bg_threads()</code></a> returns just the thread named <code>BgBatchScheduler</code>. It also starts a thread to adjust the batch rate, but in fixed-size mode that <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L483-L491">loop returns straight away</a>. Neither one is a pool worker.</p>
         </section>
 
         <section id="last-job">
           <h2>Who can still help?</h2>
           <p>Read those three operations backwards. Before we can leave, the scheduler must finish. Before it can finish normally, someone must ask it to stop. And before we ask it to stop, we need its help.</p>
-          <p>Suppose Apple is still in the queue. Move <code>set()</code> above <code>flush()</code> and the scheduler could see the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L404-L409">stop signal at the top of its loop</a> and return without dispatching Apple. A <code>threading.Event</code> is a flag. Setting it doesn't deliver any work, and it doesn't interrupt a thread that's already partway through an iteration. The outcome would depend on where we caught the scheduler.</p>
+          <p>Suppose Apple is still in the queue. Move <code>set()</code> above <code>flush()</code> and the scheduler could see the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L404-L409">stop signal at the top of its loop</a> and return without dispatching Apple. As with <a href="../producer-and-consumer/#hold-the-reply">our two-thread experiment</a>, a <code>threading.Event</code> is a flag. Setting it doesn't deliver any work, and it doesn't interrupt a thread that's already partway through an iteration. The outcome would depend on where we caught the scheduler.</p>
           <p>That's why the order matters even when every request succeeds. Now suppose we leave the order alone but try to satisfy our census test by shutting down the pool at the end of the first block. Predict where Birch fails: at <code>add_object()</code>, in a worker, or on the way out?</p>
         </section>
 
         <section id="closed-pool">
           <h2>Close the pool</h2>
-          <p>We can try this without a database. This is a fault injection experiment using private classes from this edition of the SDK. The stand-ins supply just enough configuration to construct a batch. We can leave the first block empty because all we need from it is a pool to close.</p>
-          <pre><code><b>from</b> types <b>import</b> SimpleNamespace
+          <p>For the experiment we'll use a real SDK wrapper and scheduler, but no database. We leave the first block empty, then reach inside <code>imports</code> and close its pool. The next batch gets a new scheduler and the same, now useless, pool.</p>
+          <p>Let's give the caller a problem of its own. Birch is fine, but we can't parse the next row. The only exception we raise here is a <code>ValueError</code>. Will either <code>print</code> run?</p>
+          <pre><code><b>try</b>:
+    <b>with</b> imports.fixed_size(1) <b>as</b> batch:
+        row = {<s>"title"</s>: <s>"Birch"</s>}
+        batch.add_object(row)
+        <b>raise</b> ValueError(<s>"bad row"</s>)
+<b>except</b> RuntimeError <b>as</b> error:
+    print(error)
+    print(error.__context__)</code></pre>
+          <p>In one run on CPython 3.13, we saw this, with the scheduler's own logging left out and the first message split over two lines:</p>
+          <pre><code>cannot schedule new futures
+    after shutdown
+bad row</code></pre>
+          <p>Both ran. We caught a <code>RuntimeError</code>. Python keeps the exception it was already handling in <code>error.__context__</code>. That's our bad row. Where did the new exception come from?</p>
+          <p>Birch made it into the queue. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L429-L479">scheduler</a> counted one active request, removed Birch and called <code>submit()</code>. The closed pool refused. No worker ever got the job, so no worker could <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L796-L808">subtract that one</a>. By the time the scheduler died the queue was empty and the active count was stuck at one.</p>
+          <p>Why did we get an exception rather than an endless wait? The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L516-L530">scheduler's wrapper</a> saves the exception. While <code>flush()</code> waits, it <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L890-L894">checks whether the scheduler is alive</a>. Once it finds the thread dead, it raises the saved exception in our thread.</p>
+          <p>In this run that happened during <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L518-L528"><code>__exit__</code></a>, while Python was already handling the bad row. An outer <code>except ValueError</code> alone would miss the whole affair. And since <code>flush()</code> raised, we never reached <code>set()</code>. This scheduler stopped because it crashed, not because we asked it to.</p>
+          <p>Will we always see both messages? As we saw in <a href="../one-error-zero-failures/#queue">Chapter 22</a>, the active count and the queue lengths are separate reads. If <code>flush()</code> reads zero active requests just before the scheduler increments the count, then sees an empty queue after the scheduler removes Birch, the loop can skip the health check. Don't turn those two messages into a test that depends on winning that race.</p>
+          <details>
+            <summary>Reproduce the closed pool with no server</summary>
+            <p>Use a fresh Python process with this edition of the SDK installed. Don't do this to a live client. Run this setup before the <code>try</code> block above. The stand-ins supply just enough configuration to construct a batch.</p>
+            <pre><code><b>from</b> types <b>import</b> SimpleNamespace
 <b>from</b> weaviate.collections.batch.collection <b>import</b> (
-    _BatchCollection, _BatchCollectionWrapper,
+    _BatchCollection,
+    _BatchCollectionWrapper,
 )
 <b>from</b> weaviate.util <b>import</b> _ServerVersion
 
@@ -112,22 +134,8 @@ imports = _BatchCollectionWrapper(
     <b>pass</b>
 pool = imports._BatchCollectionWrapper__executor
 pool.shutdown()</code></pre>
-          <p>That long name after <code>imports.</code> is how Python stores <code>__executor</code> on this particular class. We're reaching inside the wrapper to simulate our proposed change. Don't do this to a live client.</p>
-          <p>For good measure, let's give the caller a problem of its own. Birch is fine, but we can't parse the next row.</p>
-          <pre><code><b>try</b>:
-    <b>with</b> imports.fixed_size(1) <b>as</b> batch:
-        batch.add_object({<s>"title"</s>: <s>"Birch"</s>})
-        <b>raise</b> ValueError(<s>"bad row"</s>)
-<b>except</b> RuntimeError <b>as</b> error:
-    print(error)
-    print(error.__context__)</code></pre>
-          <p>In one run on CPython 3.13, apart from the scheduler's own logging, we saw:</p>
-          <pre><code>cannot schedule new futures after shutdown
-bad row</code></pre>
-          <p>Birch made it into the queue. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L429-L479">scheduler</a> counted one active request, removed Birch and called <code>submit()</code>. The closed pool refused. No worker ever got the job, so no worker could <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L796-L808">subtract that one</a>. By the time the scheduler died the queue was empty and the active count was stuck at one.</p>
-          <p>Why did we get an exception rather than an endless wait? The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L516-L530">scheduler's wrapper</a> saves the exception. While <code>flush()</code> waits, it <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L890-L894">checks whether the scheduler is alive</a>. Once it finds the thread dead, it raises the saved exception in our thread.</p>
-          <p>That last step depends on the schedule. As we saw in Chapter 22, the active count and the queue lengths are separate reads. If <code>flush()</code> reads zero active requests just before the scheduler increments the count, then sees an empty queue after the scheduler removes Birch, the loop can skip the health check. Don't turn our two lines of output into a test that depends on winning that race.</p>
-          <p>That happens during <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/batch_wrapper.py#L518-L528"><code>__exit__</code></a>, while Python is already handling the bad row. The new exception escapes the block. Python keeps the earlier one in <code>__context__</code>. An outer <code>except ValueError</code> alone would miss the whole affair. And since <code>flush()</code> raised, we never reached <code>set()</code>. This scheduler stopped because it crashed, not because we asked it to.</p>
+            <p>Inside the wrapper's class definition, Python rewrites <code>__executor</code> to include the class name. That's why we need the long spelling to reach the same pool from outside.</p>
+          </details>
         </section>
 
         <section id="the-missing-decrement">
@@ -135,7 +143,7 @@ bad row</code></pre>
           <p>One last variation. Imagine <code>submit()</code> succeeds but a new line of bookkeeping in the worker raises an unexpected exception just before the subtraction. Would the same check rescue us?</p>
           <details>
             <summary>Follow the missing decrement</summary>
-            <p>No. The pool records the exception on the <code>Future</code> returned by <code>submit()</code>. The scheduler doesn't keep that return value. It can stay perfectly healthy while <code>flush()</code> waits indefinitely for a count that nobody will change. This is a hypothetical edit, distinct from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L629-L662">send errors the worker already catches</a>.</p>
+            <p>No. The pool records the exception on the <code>Future</code> returned by <code>submit()</code>. Calling <code>result()</code> on that object would raise the worker's exception in the calling thread. But the scheduler doesn't keep the <code>Future</code>. It can stay perfectly healthy while <code>flush()</code> waits indefinitely for a count that nobody will change. This is a hypothetical edit, distinct from the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/base.py#L629-L662">send errors the worker already catches</a>.</p>
             <p>I'd ask for two things in that review: make sure the worker releases its count even on failure, and make the unexpected failure visible to the waiting caller before it can mistake zero for success. A <code>finally</code> that only subtracts one would solve the wait by concealing the error.</p>
           </details>
           <p>I'd retire the thread census. Instead I'd take each place we wait, write down who can release us, then cross that name out. In the case of Birch, the most interesting thread was the one that never got hired.</p>
