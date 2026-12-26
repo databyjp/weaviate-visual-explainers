@@ -174,10 +174,17 @@ self._connected = <b>False</b></code></pre>
 
         <section id="failed-assignment">
           <h2>A failed assignment</h2>
-          <p>There are two names spelt <code>client</code> here. One belongs to our script:</p>
-          <pre><code><mark>client</mark> = weaviate.connect_to_local()</code></pre>
-          <p>Python has to finish the whole right-hand side before it assigns anything to that name. If <code>connect()</code> raises, our script doesn't get the client. But the other <code>client</code>, the parameter of <code>__connect</code>, has referred to the object all along.</p>
-          <p>That's why the helper catches <code>Exception</code>. It calls <code>close()</code> and, if cleanup succeeds, raises the same exception again. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L785-L795">synchronous cleanup code</a> checks for the HTTP client and the gRPC stub separately. It doesn't take <code>_connected == False</code> as evidence that there's nothing to do.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Who has the half-open client?</h3>
+            <p>The news desk can live with <code>c = pocket.local()</code>. Inside our sketch, <code>conn</code> is an already prepared connection object. We can make the helper look deceptively easy:</p>
+            <pre><code><b>def</b> local():
+    c = Client(conn)
+    <mark>c.connect()</mark>
+    <b>return</b> c</code></pre>
+            <p>Suppose <code>connect()</code> opens one resource and fails on the next. Which <code>c</code> can still close the first? Python finishes the right-hand side of an assignment before it binds the name on the left. The desk hasn't received the new client. The helper's local <code>c</code> already refers to it.</p>
+            <p>A factory that returns a ready client has to handle a failed start too. Constructing first lets the caller choose when to connect, but leaves startup cleanup to the caller.</p>
+          </div>
+          <p>In Weaviate, both names are spelt <code>client</code>: the one in <code>client = weaviate.connect_to_local()</code> and the parameter of <code>__connect</code>. Read that helper's <code>except</code> again. The parameter still refers to the half-open client, so the helper can call <code>close()</code> and, if cleanup succeeds, raise the same exception again. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L785-L795">synchronous cleanup code</a> checks for the HTTP client and the gRPC stub separately. It doesn't take <code>_connected == False</code> as evidence that there's nothing to do.</p>
           <p>Let's give the real client a made-up metadata reply and a stand-in gRPC channel. We'll use the two versions in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L76-L93"><code>test_min_version</code></a> and set <code>skip_init_checks=True</code>, as the test does. This client accepts 1.32.0 and rejects 1.31.0.</p>
           <p>Compare the two calls with 1.31.0. Before our script does any tidying up, which resources would you expect to find open if <em>we</em> called <code>connect()</code> instead of the helper?</p>
           <figure class="lab">
@@ -218,7 +225,7 @@ gRPC     open</code></pre>
             </details>
             <figcaption>Offline replay. "Open" tells us the SDK hasn't closed the HTTP client or gRPC channel, not that a server was reachable.</figcaption>
           </figure>
-          <p>The two failures give us the same exception and different jobs to do. That's what <strong>ownership</strong> means here: which piece of code has taken responsibility for closing the client? With the helper, that responsibility passes to us on return. With the constructor, it's ours before we try to connect.</p>
+          <p>The two failures give us the same exception and different jobs to do. That's what <strong>ownership</strong> means here: which piece of code is responsible for closing the client?</p>
           <p>The particular cutoff belongs to this edition of the source. The <a href="https://github.com/weaviate/weaviate-python-client/commit/0f30737fb68884d52265a3823fe39386a42bbf97">change that raised the minimum from 1.27.0 to 1.32.0</a> also put those two replies into the test. If you're investigating another release, check its version comparison before trying to reproduce the failure.</p>
         </section>
 

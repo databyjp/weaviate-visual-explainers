@@ -126,7 +126,7 @@ articles = client.collections.use(
           <pre><code><b>def</b> first(items: list[str]) -&gt; str:
     <b>return</b> items[0]</code></pre>
           <p>There are two kinds of square brackets here. In the body, pick an item from this particular list. In the annotation, describe the kind of items a list holds. A list is a <strong>generic</strong> type: we can fill in the brackets with <code>str</code>, <code>int</code> or even the type of a Weaviate object.</p>
-          <p>The body already works for a list of page numbers. The annotations rule it out. We could use <code>Any</code> for both the element and the answer, but then mypy would let us call <code>first([10, 20]).upper()</code>. The fact we want to express is that the answer has the <em>same type as an element of the input list</em>.</p>
+          <p>The body already works for a list of page numbers, but the annotations rule it out. Can we say that the answer has the <em>same type as an element of the input list</em>, whatever that element type is?</p>
           <pre><code><b>from</b> typing <b>import</b> TypeVar
 
 T = TypeVar(<s>"T"</s>)
@@ -145,22 +145,87 @@ reveal_type(first([10, 20]))
         <section id="page">
           <h2>Keep it for later</h2>
           <p>Our SDK problem has one more wrinkle. We supply the class to <code>use</code> now and get the objects from a different method later. How do we describe that relationship across calls?</p>
-          <p>Here's a small class of our own, using the same <code>T</code>. This time we'll give it a list when we construct it, then ask for the first item whenever we like.</p>
-          <pre><code><b>from</b> typing <b>import</b> Generic
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Keep the row type on the page</h3>
+            <p>Our pocket client's <code>decode</code> returns a page of rows. Articles and numeric scores need the same <code>first</code> method. Neither <code>-&gt; Article</code> nor <code>-&gt; Any</code> is right: mypy would reject returning a score with the first but let us call <code>.upper()</code> on a score with the second.</p>
+            <pre><code><b>from</b> typing <b>import</b> Generic
 
 <b>class</b> Page(Generic[T]):
     <b>def</b> __init__(
-        self, items: list[T]
+        self, items: list[<mark>T</mark>]
     ) -&gt; None:
         self.items = items
 
-    <b>def</b> first(self) -&gt; T:
-        <b>return</b> self.items[0]
+    <b>def</b> first(self) -&gt; <mark>T</mark>:
+        <b>return</b> self.items[0]</code></pre>
+            <p><code>Generic[T]</code> makes the <code>T</code> from above a parameter of the class. The first highlighted <code>T</code> describes what goes in; the second promises the same type comes back. On a <code>Page[Article]</code>, mypy sees <code>first()</code> as returning <code>Article</code>, even though this call takes no list.</p>
+            <p>One class works for both desks. That extra type parameter earns its keep by tying the two calls together. It tells us the type of a row, not whether there's one at index zero.</p>
+            <details id="pocket-example">
+              <summary>Put the pocket client together</summary>
+              <p>In <a href="../one-query/#pocket">Chapter 4</a> we asked whether every desk had to supply a sender. Let's choose it once, when we set up the client <code>c</code>. Here's all the desks need to write:</p>
+              <p><code>news = c.use("Article")</code><br>
+                <code>sport = c.use("Score")</code><br>
+                <code>a = news.query.fetch(limit=1)</code><br>
+                <code>b = sport.query.fetch(limit=1)</code></p>
+              <p>Expect <code>a.first()</code> to give <code>Night trains</code> and <code>b.first()</code> to give <code>7</code>. The <a href="../the-missing-collection/#two-handles">handles</a> share a connection, not a name. Each query keeps <code>conn.send</code>, a method already bound to that connection. One <a href="../the-empty-class/#pocket">query class</a> is enough here.</p>
+              <p>If you want to try it, this runs on Python 3.11 or newer. Our fake connection needs no startup and returns just a title or a score. Only <code>Page</code> is typed here: a checker can't infer the row type from the collection name.</p>
+              <pre><code>from typing import Generic, TypeVar
 
-titles = Page([<s>"News"</s>, <s>"Reviews"</s>])
-reveal_type(titles.first())  # str</code></pre>
-          <p><code>Generic[T]</code> makes <code>T</code> a parameter of the class. Now we can write <code>Page[str]</code> just as we wrote <code>list[str]</code>. Mypy works out that <code>titles</code> is a <code>Page[str]</code> from the constructor argument. That's where the <code>str</code> in the answer comes from, even though <code>first()</code> takes no list this time.</p>
-          <p>The SDK needs two parameters. An article might have properties of its own, like a title, and references to other objects, like its authors. We can describe those independently. Here's the relevant part of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.pyi#L114-L120">signature of <code>use</code></a>, condensed:</p>
+T = TypeVar("T")
+
+class Page(Generic[T]):
+    def __init__(
+        self, items: list[T]
+    ) -&gt; None:
+        self.items = items
+    def first(self) -&gt; T:
+        return self.items[0]
+
+def decode(rows):
+    return Page(rows)
+
+class Query:
+    def __init__(self, name, send):
+        self.name = name
+        self.send = send
+    def fetch(self, limit):
+        req = {"name": self.name}
+        req["limit"] = limit
+        rows = self.send(req)
+        return decode(rows)
+
+class Collection:
+    def __init__(self, conn, name):
+        self.conn = conn
+        self.name = name
+        self.query = Query(
+            name, conn.send)
+
+class Client:
+    def __init__(self, conn):
+        self.conn = conn
+    def use(self, name):
+        return Collection(
+            self.conn, name)
+
+class Offline:
+    def send(self, req):
+        news = ["Night trains"]
+        data = {"Article": news,
+                "Score": [7]}
+        rows = data[req["name"]]
+        return rows[:req["limit"]]
+
+c = Client(Offline())
+news = c.use("Article")
+sport = c.use("Score")
+a = news.query.fetch(limit=1)
+b = sport.query.fetch(limit=1)
+print(a.first())
+print(b.first())</code></pre>
+            </details>
+          </div>
+          <p>The SDK's <code>use</code> begins a similar journey, but it keeps two types: properties of the article itself, like its title, and references to other objects, like its authors. Here's the relevant part of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.pyi#L114-L120">signature of <code>use</code></a>, condensed:</p>
           <pre><code><b>def</b> use(
     self, name: str,
     data_model_properties: Optional[

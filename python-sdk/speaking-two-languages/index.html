@@ -124,7 +124,18 @@ url = <s>"http://example.invalid/v1/objects"</s>
           <h2>Where did tags go?</h2>
           <p>Back in <code>insert_many</code>, follow one internal object into <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L77-L95"><code>grpc_object</code></a>. It makes a second object with an almost identical name: <code>batch_pb2.BatchObject</code>. This one has fields defined by a protobuf schema. The collection goes into <code>collection</code>, the ID into <code>uuid</code>. Where would you put <code>title</code>?</p>
           <p>There's no <code>title</code> field in the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/proto/v1/v6300/v1/batch_pb2.pyi#L128-L152">generated description of the properties</a>. There couldn't reasonably be one for every property name you and I might invent. Instead, the SDK <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L240-L254">starts with a protobuf <code>Struct</code></a>, a mapping that can hold values under names chosen at runtime. It <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/batch/grpc_batch.py#L344-L362">puts our title in that mapping</a> and assigns it to <code>non_ref_properties</code>.</p>
-          <p>Try changing just <code>tags</code>. Predict which inputs you'll be able to tell apart if your inspector only reads <code>non_ref_properties</code>.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>An empty list is information</h3>
+            <p>The newsroom now writes articles too. Let's tidy the pocket client's request inspector by hiding empty fields. Can you still tell which desk supplied <code>tags</code>?</p>
+            <pre><code>news = {<s>"title"</s>: <s>"Birds"</s>}
+web = {
+    <s>"title"</s>: <s>"Birds"</s>,
+    <mark><s>"tags"</s>: []</mark>,
+}</code></pre>
+            <p>With <code>if row.get("tags"):</code>, neither row gets a line for tags. A missing key gives <code>None</code>; a present but empty list gives <code>[]</code>. Both are false in an <code>if</code>. Use <code>if <mark>"tags" in row</mark>:</code> to check for the key instead of testing the value.</p>
+            <p>JSON and protobuf can feed the same report, but each needs an adapter that knows how its format records a supplied field. If we're debugging the bytes themselves, I'd keep the raw dump.</p>
+          </div>
+          <p>Now try changing just <code>tags</code> in Weaviate's batch request. Which inputs could the inspector tell apart if it only reads <code>non_ref_properties</code>?</p>
           <figure class="lab">
             <details open><summary>Omit tags</summary>
               <pre><code>{<s>"title"</s>: <s>"Birds"</s>}

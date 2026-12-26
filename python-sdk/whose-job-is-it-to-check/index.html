@@ -159,13 +159,21 @@ unchecked = use(
 # WeaviateInvalidInputError</code></pre>
           <p>This option tunes how the vector index searches. The builder can encode one settings object for the whole search, or a mapping from vector names to settings. It has to decide which request field to fill. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/grpc/query.py#L602-L647">conversion function</a> checks those shapes even when we skip the earlier checks. Otherwise it might try to ask the number <code>64</code> for its dictionary entries.</p>
           <p>So if you come across what looks like a duplicate type check here, keep it. There's even a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_vector_index_params.py#L454-L480">test with argument validation disabled</a> that expects this specific SDK error.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Two policies for a zero</h3>
+            <p>The news desk has room for ten headlines. Reject <code>limit &gt; <mark>10</mark></code> in our <code>Query.fetch</code> and we've also rejected the ticker's request for twenty. The cap belongs to the display.</p>
+            <p>When there are no slots, the display helper can return an empty list of headlines without making a request:</p>
+            <pre><code><b>if</b> slots == 0:
+    <b>return</b> []</code></pre>
+            <p>Weaviate's <code>fetch_objects</code> documents <a href="../the-empty-class/#who-has-it"><code>limit=0</code></a> as a request for the server default, not an empty page. An unsigned field can't carry <code>-1</code> on any deployment; a server can set a narrower range of its own. What does the person writing the request know for certain, whichever server answers?</p>
+          </div>
         </section>
 
         <section id="who-knows">
           <h2>Who knows the limit?</h2>
           <div class="pair">
             <div>
-              <p>Let's give the builder the settings object it wants. The HNSW index searches a graph of objects. The setting <code>ef</code> controls how many candidates it keeps in play during part of that search. With <code>64</code>, the last line prints <code>64</code>. If we change it to <code>-1</code>, which line fails?</p>
+              <p>Let's ask that question of <code>ef</code>, a setting for the HNSW index. The index searches a graph of objects, and <code>ef</code> controls how many candidates it keeps in play during part of that search. Give the builder the settings object it wants. With <code>64</code>, the last line prints <code>64</code>. If we change it to <code>-1</code>, which line fails?</p>
               <pre><code><b>from</b> weaviate.classes.query <b>import</b> (
     VectorIndexParams,
 )

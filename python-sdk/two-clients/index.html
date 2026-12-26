@@ -90,7 +90,22 @@ print(inspect.iscoroutinefunction(fn))
 
         <section id="one-question">
           <h2>A question for HTTP</h2>
-          <p>Give <code>exists</code> the name <code>"article"</code>. It capitalises the first letter and builds the path <code>"/schema/Article"</code>. Here's the rest of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L384-L398">method</a>, condensed to show the two functions it hands to <code>execute</code>. I've left out the error message and expected status codes for a moment.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>What would we have to fix twice?</h3>
+            <p>The nightly script can block for a headline. The live scoreboard has other work to do while it waits. Let's give the pocket client a second <a href="../one-query/#pocket">sender</a>, one whose reply needs an <code>await</code>.</p>
+            <pre><code><b>def</b> fetch(limit, send):
+    request = build(limit)
+    rows = send(request)
+    <b>return</b> decode(rows)
+
+<b>async def</b> fetch_later(limit, send):
+    request = build(limit)
+    rows = <mark><b>await</b></mark> send(request)
+    <b>return</b> decode(rows)</code></pre>
+            <p>Both reuse <code>build</code> for the request dictionary and <code>decode</code> for the page. But add a check before <code>build</code> in one body and the other still accepts the bad input. Two explicit paths are clear for one call; with many calls, sharing the decision about waiting may pay off.</p>
+            <p>Calling <code>fetch_later</code> only creates a coroutine. Even the call to <code>build</code> waits for it to run. In <a href="../functions-that-write-functions/#the-missing-print">Chapter 6</a> we built the request in an ordinary <code>def</code> and got an error straight away. A test that only expects an error from <code>await fetch_later(...)</code> won't tell those designs apart.</p>
+          </div>
+          <p>Back in Weaviate, <code>exists</code> turns an HTTP status into a boolean, not rows into a page. Give it <code>"article"</code> and it capitalises the first letter to build <code>"/schema/Article"</code>. Here's the rest of the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L384-L398">method</a>, condensed to show the two functions it hands to <code>execute</code>. I've left out the error message and expected status codes for a moment.</p>
           <pre><code><b>def</b> resp(res: Response) -&gt; bool:
     <b>return</b> res.status_code == 200
 
@@ -99,10 +114,7 @@ print(inspect.iscoroutinefunction(fn))
     method=self._connection.get,
     path=path,
 )</code></pre>
-          <p>There's <code>resp</code> again, just as in <a href="../one-query/#call-search">our first query</a>. No parentheses: we're handing over a function, not calling it. With <code>get</code> for the connection method, the synchronous path boils down to:</p>
-          <pre><code>reply = get(path=path)
-<b>return</b> resp(reply)</code></pre>
-          <p>Why bother passing <code>resp</code> as a <strong>callback</strong> if we can simply call it on the next line? Watch what <code>get</code> returns.</p>
+          <p>There's <code>resp</code> again, just as in <a href="../one-query/#call-search">our first query</a>. No parentheses: we're handing over a function, not calling it. Why pass it as a <strong>callback</strong> instead of calling <code>resp(reply)</code> right after <code>get</code>? Watch what <code>get</code> returns.</p>
           <p>We'll give the SDK's real <code>exists</code> a substitute connection called <code>Reply</code>. Its <code>get</code> prints the path, then calls whichever function we gave it. Our first choice, <code>now</code>, supplies an HTTP 404 straight away.</p>
           <pre><code><b>from</b> httpx <b>import</b> Response
 
@@ -136,7 +148,7 @@ result False</code></pre>
     print(<s>"send"</s>)
     <b>await</b> asyncio.sleep(0)
     <b>return</b> Response(404)</code></pre>
-          <p>What would our two-line version do now? <code>get</code> prints the path, calls <code>later()</code> and returns a coroutine object. We haven't even printed <code>send</code> yet. Pass that object to <code>resp</code> and we'd ask a coroutine for its <code>status_code</code>.</p>
+          <p>Could we call <code>resp</code> right after <code>get</code> now? <code>get</code> prints the path, calls <code>later()</code> and returns a coroutine object. We haven't even printed <code>send</code> yet. Pass that object to <code>resp</code> and we'd ask a coroutine for its <code>status_code</code>.</p>
           <p>Here's the decision inside <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L99"><code>executor.execute</code></a>. This is the success path, shortened for our synchronous response callback:</p>
           <pre><code>call = method(*args, **kwargs)
 <b>if</b> isinstance(call, Awaitable):

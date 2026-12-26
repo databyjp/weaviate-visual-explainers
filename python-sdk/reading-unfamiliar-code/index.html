@@ -130,6 +130,14 @@ print(parse_blob(Path(name)))</code></pre>
             <p><code>"cHVmZmlu"</code> is the Base64 encoding of the six bytes in <code>b"puffin"</code>. Suppose there's no file called <code>cHVmZmlu</code>. The string goes through <code>parse_blob</code> unchanged. Wrapping it in <code>Path</code> makes the encoder go looking for a file that was never supposed to exist.</p>
             <p>Six bytes won't make a photograph, but they're enough to show what we'd lose. In the guide we know the reader is supplying a filename. In the library we'd be guessing.</p>
           </details>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client · Review</span>Which call makes the choice?</h3>
+            <p>The picture desk suggests <code>send_photo(value)</code> for our pocket client. A filename and an encoded photo can both be strings. What small change would let us stop guessing?</p>
+            <pre><code>send_<mark>file</mark>(path)
+send_<mark>base64</mark>(text)</code></pre>
+            <p>The caller names the function it wants; neither function has to guess what kind of string it got. We'd have two entry points to maintain, and a migration to plan if we retired a public <code>send_photo</code>.</p>
+          </div>
+          <p>That doesn't change what <code>near_image</code> accepts today. There, the choice happened inside <code>parse_blob</code>. In <a href="../the-empty-class/">Chapter 5</a>, a method could come from more than one class. Where does Python first choose which one a call means?</p>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>
       </article>

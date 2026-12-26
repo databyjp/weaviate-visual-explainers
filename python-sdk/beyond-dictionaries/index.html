@@ -140,7 +140,17 @@ again = MetadataReturn(distance=0.0)
 
         <section id="check-the-settings">
           <h2>Check the settings</h2>
-          <p>Go back to the switch. The first clue is what's missing above <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L77-L87"><code>MetadataQuery</code></a>. There's no decorator. Follow its parent class to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L5-L12"><code>types.py</code></a> and put the two definitions together, abridged:</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Would you accept “yes”?</h3>
+            <p>For our pocket client's settings file, we could allow exactly two spellings. Look up the text from the file rather than testing whether it's truthy:</p>
+            <pre><code>switches = {
+    <s>"true"</s>: True, <s>"false"</s>: False
+}
+show_distance = switches[text]</code></pre>
+            <p>A colleague calling a Python method can pass <code>True</code> directly. Should <code>"yes"</code> count in the file? Would you want the same rule for a measured distance in a search result?</p>
+            <p>The lookup makes a tiny grammar easy to read. Any other spelling raises <code>KeyError</code>, which isn't much of a message. We'd still have to explain bad values, decide what to do with missing settings and check for extra keys. A validation model puts those rules together; it still has to choose which spellings count.</p>
+          </div>
+          <p>Where does the SDK put those rules for the switch? The first clue is what's missing above <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L77-L87"><code>MetadataQuery</code></a>. There's no decorator. Follow its parent class to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/types.py#L5-L12"><code>types.py</code></a> and put the two definitions together, abridged:</p>
           <pre><code><b>class</b> _WeaviateInput(BaseModel):
     model_config = ConfigDict(
         extra=<s>"forbid"</s>
@@ -186,7 +196,7 @@ again = MetadataReturn(distance=0.0)
     <b>else</b>:
         print(repr(ask.distance))</code></pre>
           </details>
-          <p>So the conversion we saw is more selective than calling <code>bool()</code>. I'd still write <code>MetadataQuery(distance=False)</code> in Python. What Pydantic accepts at runtime from a file is a wider set of inputs than the <code>bool</code> your editor expects in source code.</p>
+          <p>And <code>"yes"</code>? Our two-entry lookup raises <code>KeyError</code>. I tried <code>MetadataQuery(distance="yes")</code> and got <code>True</code> for <code>distance</code>. Pydantic accepts more spellings than our lookup, but it's more selective than <code>bool()</code>. I'd still write <code>MetadataQuery(distance=False)</code> in Python. What Pydantic accepts at runtime from a file is a wider set of inputs than the <code>bool</code> your editor expects in source code.</p>
           <p>It would be easy to come away with a rule: Pydantic for inputs, dataclasses for outputs. But just below <code>MetadataQuery</code> is <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/grpc.py#L125-L165"><code>_MetadataQuery</code></a>. It's a dataclass, and it's still on the way <em>out</em> to Weaviate. Its <code>from_public</code> method copies the Boolean from the public model and adds information such as which vectors to return. At that point there's no settings string left to parse.</p>
         </section>
 

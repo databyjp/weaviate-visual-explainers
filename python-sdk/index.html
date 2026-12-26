@@ -70,7 +70,9 @@
       </div>
       <div class="front-matter">
         <p><span class="label">Preface</span> <a href="from-user-to-maintainer/">From user to maintainer</a></p>
-        <p><span class="label">Introduction</span> <a href="reading-the-code/">How to read this book and its code</a></p>
+        <p><span class="label">Introduction</span> <a href="reading-the-code/">How to read this book and its code</a>
+          <a class="pocket-jump" href="#pocket-choices">Follow the pocket client</a>
+        </p>
       </div>
 
       <div class="part" id="part-1">
@@ -188,6 +190,44 @@
         <h2>By concept</h2>
         <p>Find the example that explains a particular piece of Python, the client's design or a maintenance decision.</p>
       </div>
+      <details class="pocket-choices" id="pocket-choices">
+        <summary>Follow the pocket client · 17 design choices</summary>
+        <p>The news desk asks for one headline. Give it a tiny Python client and see what changes when another desk calls. Jump back to any of the choices we made along the way.</p>
+        <div class="pocket-choice-groups">
+          <div>
+            <h3>Part I · Finding your way around</h3>
+            <ol>
+              <li><a href="where-does-this-line-go/#pocket">Which import can stay put?</a></li>
+              <li><a href="a-client-is-born/#pocket">Who owns the half-open client?</a></li>
+              <li><a href="the-missing-collection/#pocket">Can two desks share one client?</a></li>
+              <li><a href="one-query/#pocket">Who chooses the sender?</a></li>
+            </ol>
+          </div>
+          <div>
+            <h3>Part II · Reading production Python</h3>
+            <ol start="5">
+              <li><a href="the-empty-class/#pocket">Where should the next method live?</a></li>
+              <li><a href="functions-that-write-functions/#pocket">Can two methods share a trace?</a></li>
+              <li><a href="inside-the-square-brackets/#pocket">How does a page keep its row type?</a></li>
+              <li><a href="seven-definitions/#pocket">One method or two?</a></li>
+              <li><a href="what-your-editor-knows/#pocket">Where should we check a title?</a></li>
+              <li><a href="beyond-dictionaries/#pocket">Would you accept “yes”?</a></li>
+              <li><a href="the-machinery-of-with/#pocket">Who gets the last use?</a></li>
+            </ol>
+          </div>
+          <div>
+            <h3>Part III · Designing a library other people use</h3>
+            <ol start="12">
+              <li><a href="why-not-the-constructor/#pocket">Where does the address belong?</a></li>
+              <li><a href="a-natural-api/#pocket">Can <code>fetch</code> mean two things?</a></li>
+              <li><a href="whose-job-is-it-to-check/#pocket">Who decides what zero means?</a></li>
+              <li><a href="two-clients/#pocket">What would we have to fix twice?</a></li>
+              <li><a href="speaking-two-languages/#pocket">What does an empty list tell us?</a></li>
+              <li><a href="when-requests-fail/#pocket">Can the library try again for you?</a></li>
+            </ol>
+          </div>
+        </div>
+      </details>
       <div class="lookup">
         <div>
           <h3>Python</h3>

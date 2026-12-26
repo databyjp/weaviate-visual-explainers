@@ -89,8 +89,16 @@ anon = author.by_property(<s>"name"</s>).equal(<s>"Anonymous"</s>)</code></pre>
 print(FilterReturn <b>is</b> _Filters)</code></pre>
           <p>Both imports work. Better still, the comparison prints <code>True</code>. At the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/filters.py#L678-L684">foot of the implementation file</a>, the client gives the very same class another name:</p>
           <pre><code>FilterReturn: TypeAlias = _Filters</code></pre>
-          <p>One leading underscore tells fellow programmers that the author considers a name internal. It doesn't lock the door. Here the distinction is especially fine: the name you choose determines which part of the library you're depending on, even though Python hands you the same object today.</p>
+          <p>One leading underscore tells fellow programmers that a name is internal. It doesn't lock the door: neither of those explicit imports is blocked.</p>
           <p>There is one place where Python pays attention. By default, <code>from module import *</code> skips names beginning with an underscore. A module can supply <code>__all__</code> to say exactly which names the star should bring in, even ones with leading underscores. The query module <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/classes/query.py#L1-L3">imports both <code>Filter</code> and <code>FilterReturn</code></a> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/classes/query.py#L29-L34">lists both in <code>__all__</code></a>. I'd import <code>FilterReturn</code> explicitly in the tutorial.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client · Review</span>Whose spelling is it?</h3>
+            <p>A desk imports our <a href="../the-empty-class/#pocket"><code>Query</code> class</a> from the file where it lives. Then we move the class. Did we break a promise, or just a script?</p>
+            <pre><code><b>from</b> pocket<mark>._queries</mark> <b>import</b> Query
+<b>from</b> pocket <b>import</b> Query</code></pre>
+            <p>Both imports can name the same class today. The first can break when the file moves. The second uses the spelling we document, and a <a href="../where-does-this-line-go/#pocket">re-export</a> lets us keep it working. But if our own tutorial used <code>_queries</code>, we'd have taught callers to depend on it. Check the docs before calling the move harmless.</p>
+          </div>
+          <p>The SDK's <code>FilterReturn</code> alias gives callers a spelling to depend on without changing the class. For the next underscore, it's Python that changes the spelling.</p>
         </section>
 
         <section id="a-longer-name">

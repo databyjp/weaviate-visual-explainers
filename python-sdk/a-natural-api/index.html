@@ -104,11 +104,21 @@ articles = client.collections.use(
         <b>if</b> n.startswith(<s>"fetch"</s>)
     ]</code></pre>
           </details>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Two meanings of fetch</h3>
+            <p>With one desk, I'd have put <code>fetch</code> directly on our collection. Now the subeditor wants shorter headlines. We could add an optional <code>prompt</code> to <code>articles.fetch(limit=3)</code>. Does leaving it out mean the same thing as passing an empty string?</p>
+            <pre><code>articles.<mark>query</mark>.fetch(limit=3)
+articles.<mark>generate</mark>.fetch(
+    limit=3, prompt=<s>"Shorten title"</s>
+)</code></pre>
+            <p>Here the reader chooses the job with the middle name. Python looks up <code>fetch</code> on that object before checking arguments. The two methods can take different inputs and return different results without the <a href="../the-empty-class/#one-name-two-jobs">name collision we saw in Chapter 5</a>.</p>
+            <p>That's another dot to discover. For just two jobs, <code>fetch</code> and <code>summarise</code> on the collection might be easier to find.</p>
+          </div>
         </section>
 
         <section id="two-fetches">
           <h2>Whose method?</h2>
-          <p>Let's give the two methods the same job. Fetch three articles and ask a language model to shorten each title. Before we worry about credentials, there's a smaller question we can answer offline. Will Python even accept the arguments?</p>
+          <p>Weaviate spells both methods <code>fetch_objects</code>. Let's see which one takes a prompt to shorten each title. We can check whether the arguments fit before we worry about credentials.</p>
           <p>Leave the parentheses off <code>fetch_objects</code> and we can hand the method itself to Python's <code>signature</code>. Its <code>bind</code> method tries to match our arguments to the parameters without running the search.</p>
           <pre><code><b>from</b> inspect <b>import</b> signature
 
@@ -133,7 +143,7 @@ generate.fetch_objects
     <i># ...</i>
 ),</code></pre>
           <p>They also make different promises about the reply. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L299-L304"><code>QueryReturn</code></a> holds ordinary objects. A <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L231-L250"><code>GenerativeReturn</code></a> has room for a generated result for the whole group and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/classes/internal.py#L193-L207">one on each object</a>. Whether a model actually supplies text is another question.</p>
-          <p>We could keep plain <code>articles.fetch_objects()</code> for retrieval and invent <code>articles.fetch_objects_and_generate()</code> for the other job. That might be easier to find. Now try naming the two versions of <code>near_text</code>, <code>hybrid</code> and <code>bm25</code> the same way. At some point it's handy to be able to choose the whole family in one go.</p>
+          <p>Two verbs on the collection might work for <code>fetch_objects</code> alone. Now try naming the two versions of <code>near_text</code>, <code>hybrid</code> and <code>bm25</code> the same way. At some point it's handy to be able to choose the whole family in one go.</p>
         </section>
 
         <section id="middle-dot">

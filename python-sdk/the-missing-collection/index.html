@@ -96,7 +96,22 @@ print(client.is_connected())  # False</code></pre>
 
         <section id="two-handles">
           <h2>Two handles, one name</h2>
-          <p>Let's find out what we got back. On the same disconnected client we call <code>use</code> twice with the same name. Do we get the same Python object twice?</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>What does the news desk get?</h3>
+            <p>Two desks share a client from <code>pocket.local()</code>. Suppose <code>use</code> saves the name and returns the client. What does <code>news.name</code> say after the second call?</p>
+            <pre><code># On Client
+<b>def</b> use(self, name):
+    self.name = name
+    <b>return</b> <mark>self</mark>
+
+# At the two desks
+news = client.use(<s>"Article"</s>)
+sport = client.use(<s>"Score"</s>)</code></pre>
+            <p><code>news.name</code> goes from <code>Article</code> to <code>Score</code>. Two names, one object: the last assignment wins. We want to share the connection, not the collection name. Replace the method body with one line:</p>
+            <pre><code><b>return</b> <mark>Collection(self.conn, name)</mark></code></pre>
+            <p>A new handle keeps its own name and shares the connection. That costs an object per call; it doesn't tell us if the collection exists. For a one-off, pass the name directly.</p>
+          </div>
+          <p>What does Weaviate share? We don't need a running server to check. On the same disconnected client from the first experiment, call <code>use</code> twice with the same name. As in <a href="../where-does-this-line-go/#same-function">Chapter 1</a>, <code>is</code> checks whether two expressions refer to the very same object. Which comparison should give us <code>True</code>?</p>
           <pre><code>collections = client.collections
 first = collections.use(<s>"Article"</s>)
 second = collections.use(<s>"Article"</s>)
@@ -108,7 +123,7 @@ print(
 )</code></pre>
           <pre><code>False
 True</code></pre>
-          <p>As in <a href="../where-does-this-line-go/#same-function">Chapter 1</a>, <code>is</code> asks whether two expressions refer to one and the same object. The second line of output is the interesting one. We've found something the two Python objects share, and we can trace it all the way back to the client.</p>
+          <p>Two objects, one connection. We can trace that shared reference all the way back to the client.</p>
           <p>Start in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client.py#L148-L161"><code>WeaviateClient.__init__</code></a>. The client makes <code>_Collections(self._connection)</code> and puts it on <code>self.collections</code>. That's the object on the left of <code>.use</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/sync.py#L13-L28"><code>use</code> method</a> passes our arguments to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L69-L96"><code>_use</code></a>. Here's the synchronous path through that helper, condensed to the parts we need:</p>
           <pre><code><b>if not</b> skip_argument_validation:
     _validate_input([
@@ -123,7 +138,7 @@ name = _capitalize_first_letter(name)
 <b>return</b> Collection(
     self._connection, name, ...
 )</code></pre>
-          <p>Each call constructs a fresh <strong>handle</strong>, a Python object your program can keep and use to address a collection by name. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/base.py#L9-L22">handle stores the name and a reference to the connection</a>. That's why reading <code>articles.name</code> costs us no request. The constructor also <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L139">passes both values to <code>articles.query</code></a>, ready for the day we ask for a headline.</p>
+          <p>Each call makes a fresh <code>Collection</code>. That object is our handle: it <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/base.py#L9-L22">stores the name and a reference to the connection</a>. That's why reading <code>articles.name</code> costs us no request. The constructor also <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collection/sync.py#L128-L139">passes both values to <code>articles.query</code></a>, ready for the day we ask for a headline.</p>
           <div class="pair">
             <div>
               <p>Your program decides how long to keep each handle. The client manages the shared connection. If a helper function returns <code>articles</code> from inside a client <code>with</code> block, the caller can still read the name. But the block has already <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/client_executor.py#L131-L139">closed the connection</a> the caller needs to query it. Let the caller keep the client open for as long as it needs the handle.</p>

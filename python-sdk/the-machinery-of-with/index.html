@@ -253,7 +253,17 @@ params = ConnectionParams.from_url(
         <section id="borrowed-client">
           <h2>A borrowed client</h2>
           <p>Back to <code>search</code>. There's a reason we checked the connection instead of just correcting the typo and calling <code>search</code> again. Another trip through the inner <code>with</code> would call <code>connect()</code> on a closed client. It could quietly reconnect, and we'd never spot the extra work.</p>
-          <p>A colleague suggests moving the <code>MetadataQuery</code> line above the inner <code>with</code>. Would you take that fix? Which two calls would you make to check it?</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Who gets the last use?</h3>
+            <p>Our <code>pocket.local()</code> helper takes care of a client it can't hand over. Does that make every function that receives a client responsible for closing it? Here the caller already has a connected client <code>c</code> and two jobs for it:</p>
+            <pre><code><b>try</b>:
+    print_menu(c)
+    <mark>print_scores(c)</mark>
+<b>finally</b>:
+    c.close()</code></pre>
+            <p>Put the <code>finally</code> inside <code>print_menu</code> instead and Python runs it even on a normal return. Now the scores report starts with a closed client. For one self-contained report, opening and closing the client there can be simpler. For a shared client, the owner decides where the last use falls. Using <code>with</code> doesn't make that decision for us.</p>
+          </div>
+          <p>Back in our Weaviate example, a colleague suggests moving the <code>MetadataQuery</code> line above the inner <code>with</code>. Would you take that fix? Which two calls would you make to check it?</p>
           <details>
             <summary>Try a failure and a success</summary>
             <p>That change saves the connection when validation fails. A successful search still closes it on the way out through <code>return</code>. I'd remove the inner <code>with</code> entirely and let <code>search</code> borrow the caller's client. Here's the check I'd run. It uses the opening imports and <code>bad</code> dictionary, and needs a local <code>Article</code> collection with two-dimensional vectors:</p>
@@ -284,6 +294,7 @@ local = weaviate.connect_to_local
 <b>assert not</b> client.is_connected()</code></pre>
             <p>The extra request after success is deliberate. Like the SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_client.py#L449-L462">context manager test</a>, we care whether we can still do work at a particular line. Here it's the caller that knows when the last request has finished. That's where I'd leave the one remaining <code>with</code>.</p>
           </details>
+          <p>Here the caller gets to decide when the client is no longer needed. In <a href="../a-client-is-born/#failed-assignment">Chapter 2's failed-start case</a>, there's nothing for the caller to close. The helper never handed it a client.</p>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>
       </article>

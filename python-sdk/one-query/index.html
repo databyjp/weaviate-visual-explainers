@@ -75,7 +75,24 @@ result = articles.query.fetch_objects(
 )
 <b>for</b> obj <b>in</b> result.objects:
     print(obj.properties[<s>"title"</s>])</code></pre>
-          <p>Follow just the number <code>1</code> for now. On the way out, does it get as far as the request? On the way back, does Python use it again to shorten the list? We can answer both questions without a database.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Can we choose who answers?</h3>
+            <p>To see who stops at one, we need a server willing to ignore us. Let's strip the pocket client's <code>articles.query.fetch(limit=1)</code> down to a function: <code>send</code> supplies rows; <code>decode</code> makes a page.</p>
+            <pre><code><b>def</b> fetch(limit):
+    request = {<s>"limit"</s>: limit}
+    reply = send(request)
+    <b>return</b> decode(reply)</code></pre>
+            <p>Who picked <code>send</code>? We did, when we wrote the module. Change just the first line:</p>
+            <pre><code><b>def</b> fetch(limit<mark>, send</mark>):</code></pre>
+            <p>Now the caller supplies the function:</p>
+            <pre><code><b>def</b> both(request):
+    <b>return</b> [<s>"Night trains"</s>,
+            <s>"Day trains"</s>]
+
+fetch(1, both)</code></pre>
+            <p>We pass <code>both</code>, not its result. Supplying the sender from outside is called <strong>dependency injection</strong>. Could we pick a sender once, when we make the client, instead of asking every desk to pick? What work would we skip by faking <code>fetch</code> itself?</p>
+          </div>
+          <p>Where could we change who answers in Weaviate? We can run the experiment without a database. First let's follow the <code>1</code> into the request.</p>
         </section>
 
         <section id="find-the-method">
@@ -172,7 +189,7 @@ resp_call = response_callback(call)</code></pre>
         <section id="play-the-server">
           <h2>Play the server</h2>
           <p>Does Python trim the reply to one article? Let's give it <em>two</em> and find out.</p>
-          <p>We have a client and an <code>articles</code> handle, but we haven't called <code>connect()</code>. A Python object called <code>Replay</code> will answer in place of Weaviate. The SDK still builds the request and reads the reply.</p>
+          <p>We have a client and an <code>articles</code> handle, but we haven't called <code>connect()</code>. A stand-in called <code>Replay</code> answers in place of Weaviate. The SDK still builds the request and reads the reply.</p>
           <p>The request says <code>limit=1</code>. Predict how many titles you'll see, then choose <strong>Two articles</strong>.</p>
           <figure class="lab">
             <details open><summary>One article</summary>
@@ -204,13 +221,13 @@ result.objects
           </figure>
           <h3 class="subhead" id="swap">How did a disconnected client get a reply?</h3>
           <p>Even reading <code>self.grpc_stub</code> runs a <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L384-L388">property that normally checks whether we're connected</a>. We'd get a <code>WeaviateClosedClientError</code> before we reached <code>Search</code>.</p>
-          <p>We could replace <code>fetch_objects</code>, but then we'd be skipping the very code we want to investigate. Instead, for one query, we make the lookup of <code>grpc_stub</code> give us <code>Replay()</code>. The rest of <code>self.grpc_stub.Search</code> hasn't changed. So Python now finds <em>our</em> <code>Search</code> method:</p>
+          <p>Faking <code>fetch_objects</code> would skip both the request builder and the code that reads the reply. Our sketch let us pass in a sender. The SDK's public method takes no <code>send</code> argument, so for one query we make <code>grpc_stub</code> give us <code>Replay()</code>. Now <code>self.grpc_stub.Search</code> finds <em>our</em> method:</p>
           <p class="label">Experiment · our replacement</p>
           <pre><code><b>class</b> Replay:
     <b>def</b> Search(self, request, **kwargs):
         print(request.limit)
         <b>return</b> reply</code></pre>
-          <p>It prints <code>1</code>, then hands back the reply we prepared, deliberately ignoring the limit. <code>**kwargs</code> collects the other named arguments, such as the timeout. Our method doesn't need them.</p>
+          <p><code>Search</code> prints <code>1</code> and ignores it, returning a prepared <code>SearchReply</code> instead of the plain rows from <code>both</code>. The real <code>resp</code> callback turns that reply into the query result. <code>**kwargs</code> collects unused arguments such as the timeout.</p>
           <p>The temporary swap is called a <strong>patch</strong>. Here's the essential part, using <code>patch</code> from <code>unittest.mock</code>. We've given <code>articles.query.fetch_objects</code> the short name <code>fetch</code> and left out the property selection:</p>
           <pre><code>conn = client._connection
 connection_cls = type(conn)

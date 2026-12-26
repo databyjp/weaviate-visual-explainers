@@ -171,7 +171,14 @@ print(article[<s>"title"</s>].upper())</code></pre>
           <pre><code>fields[<s>"title"</s>].int_value = 72</code></pre>
           <p>Will it refuse the number, turn it into text or hand it straight to us? Here's the first object's <code>properties</code>:</p>
           <pre><code>{'title': 72}</code></pre>
-          <p>We didn't show that a server with a text property would send this reply. We showed what the client does with one. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484">result builder</a> makes an object for each hit. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L309-L316">dictionary comprehension</a> decodes each field according to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L269-L282">the kind of value in the message</a>. Here's the branch our reply takes:</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Where should we fix the title?</h3>
+            <p>The menu expects a <code>Page[Article]</code> with text titles. The copy desk wants our pocket client's <code>decode</code> to turn <code>72</code> into text so the menu can call <code>upper()</code>. What would an audit count?</p>
+            <pre><code>raw_title = 72
+coerced_title = <mark>str(</mark>raw_title<mark>)</mark></code></pre>
+            <p>Convert it in <code>decode</code> and the audit counts zero bad titles on this one-row page: <code>"72"</code> is a string. I'd give the audit the raw rows and check each title before promising the menu a <code>Page[Article]</code>. That costs us a check per row, but preserves the evidence. A <code>cast</code> would neither convert nor check the value.</p>
+          </div>
+          <p>Now follow the integer through Weaviate's decoder. We didn't show that a server with a text property would send this reply, only what the client does with one. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L473-L484">result builder</a> makes an object for each hit. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L309-L316">dictionary comprehension</a> decodes each field according to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/base_executor.py#L269-L282">the kind of value in the message</a>. Here's the branch our reply takes:</p>
           <pre><code><b>if</b> value.HasField(<s>"int_value"</s>):
     <b>return</b> int(value.int_value)</code></pre>
           <p>The model helped pick the names on the way out. It didn't check these values on the way back.</p>
@@ -226,20 +233,22 @@ client = WeaviateClient(
 
         <section id="import">
           <h2>Before the import</h2>
-          <p>You're reviewing an importer. Each incoming row is a <code>dict[str, object]</code>. The importer needs a string title and should discard unrelated fields. A contributor has written <code>return cast(Article, row)</code>. What would you put there instead?</p>
-          <details>
-            <summary>Check one field, then build the row</summary>
-            <pre><code><b>def</b> read_article(
-    row: dict[str, object]
+          <p>The importer is one place that needs a string title. Each incoming row is a <code>dict[str, object]</code>, and the importer should discard unrelated fields. Would <code>return cast(Article, row)</code> do either job? Instead, check the value and build a new dictionary. Pass the row number in so we can find the bad input.</p>
+          <pre><code><b>def</b> read_article(
+    row: dict[str, object],
+    row_no: int,
 ) -&gt; Article:
     title = row.get(<s>"title"</s>)
     <b>if</b> <b>not</b> isinstance(title, str):
         <b>raise</b> ValueError(
+            <s>f"row {row_no}: "</s>
             <s>"expected a text title"</s>
         )
     <b>return</b> {<s>"title"</s>: title}</code></pre>
-            <p>A missing key gives us <code>None</code>. An integer fails the same check. An empty string passes because we asked for text, not nonempty text. After the check, mypy also knows that <code>title</code> is a string. Building a new dictionary leaves <code>views</code> behind without touching the input.</p>
-            <p>That last requirement alone rules out <code>cast</code>. Even if someone upstream has already checked every title, the identity test tells us exactly what would happen to the extra fields.</p>
+          <p>A missing key gives us <code>None</code>, and an integer fails the same <code>isinstance</code> check. Once the check passes, mypy also knows that <code>title</code> is a string. The new dictionary leaves <code>views</code> behind without touching the input. A cast would keep those extra fields even if someone upstream had checked every title.</p>
+          <details>
+            <summary>Would an empty title pass?</summary>
+            <p>Yes. We asked for text, not nonempty text. If the importer needs a nonempty title, that's a separate rule to write down and check here.</p>
           </details>
           <p>For one field, the check fits comfortably beside the import. If we had a dozen fields with different rules, it would be worth asking what a model class could check for us each time we construct it.</p>
           <div class="endmark" aria-hidden="true">◆</div>
