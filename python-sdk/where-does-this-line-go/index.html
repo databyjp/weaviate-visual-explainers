@@ -78,11 +78,21 @@ local = weaviate.connect_to_local</code></pre>
 
     <s>"connect_to_local"</s>,</code></pre>
           <p>One has quotes. One doesn't. Which of those lines makes our quickstart work?</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Which name can stay put?</h3>
+            <p>For the next few chapters we'll build a client small enough to keep in our heads. We'll call it <code>pocket</code>. It's our sketch, not another package to install. The news desk wants one headline. Here's the first line we send them:</p>
+            <pre><code># In the desk's script
+<b>from</b> pocket<mark>.helpers</mark> <b>import</b> local</code></pre>
+            <p>On Friday we move <code>local</code> to <code>connections.py</code>. Whose code do we have to edit on Monday? What if we'd sent them this line instead?</p>
+            <pre><code># In the same script
+<b>from</b> pocket <b>import</b> local</code></pre>
+            <p>Now the desk asks the package for <code>local</code>, not the module that defines it. We have one place to redirect the name, but we've promised to keep that spelling working. What would we have to put in <code>pocket/__init__.py</code>?</p>
+          </div>
         </section>
 
         <section id="two-files">
           <h2>Two files named alike</h2>
-          <p>Back up a few lines from the first match. There's a left parenthesis up there. It belongs to an import statement that extends over eleven lines. Here it is with the other eight names left out:</p>
+          <p>Let's borrow the answer from Weaviate. Back up a few lines from the first match in its <code>__init__.py</code>. There's a left parenthesis up there. It belongs to an import statement that extends over eleven lines. Here it is with the other eight names left out:</p>
           <pre><code><b>from</b> .connect.helpers <b>import</b> (
     connect_to_local,
 )</code></pre>
@@ -144,7 +154,9 @@ print(
             <summary>Compare the two names</summary>
             <p>A second function would give us <code>False</code>. We get <code>True</code>. We have three names for one function: <code>helpers.connect_to_local</code>, <code>weaviate.connect_to_local</code> and our own <code>local</code>. None of those steps called it.</p>
           </details>
-          <p>One function, then. The package did much the same thing we did when we wrote <code>local = weaviate.connect_to_local</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L52-L62">import statement</a> gave an existing function a name in another module. Providing that name for other people to use is called a <strong>re-export</strong>.</p>
+          <p>One function, then. The package did much the same thing we did when we wrote <code>local = weaviate.connect_to_local</code>. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/__init__.py#L52-L62">import statement</a> gave an existing function a name in another module. Providing that name for other people to use is called a <strong>re-export</strong>. After Friday's move, we'd put this in <code>pocket/__init__.py</code>:</p>
+          <pre><code><b>from</b> .connections <b>import</b> local</code></pre>
+          <p>The desk can keep <code>from pocket import local</code>, or use <code>pocket.local()</code> after <code>import pocket</code>. Either way, the file that defines the function is our business, not theirs.</p>
           <p>Notice which name we skipped. Try <code>weaviate.connect.connect_to_local</code> and you'll get an <code>AttributeError</code>. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/__init__.py#L1-L10">inner package</a> imports a few classes, but it doesn't give the function a name of its own. A directory on the way to a file doesn't automatically get all the names in that file.</p>
         </section>
 
@@ -205,7 +217,7 @@ False</code></pre>
             <p>I'd keep the import. Without it, looking up the attribute raises <code>AttributeError</code> before <code>callable</code> gets a turn. A string in a list can't fetch the function for us. The proposed check went straight to the file that defines the function, without checking whether the package still exposes it.</p>
             <p>The opposite edit, deleting only the string, would pass this check but change what a star import brings in. When the client <a href="https://github.com/weaviate/weaviate-python-client/commit/ad92247e6e46c5a810f614c07e3c63681abc24ee">added <code>use_async_with_local</code></a>, the change to <code>__init__.py</code> put the new name in both places.</p>
           </details>
-          <p>For an example to publish, I'd stick with <code>weaviate.connect_to_local</code>. It's the spelling the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_export.py#L36-L42">client's own export tests</a> use. It also leaves the maintainers free to move the function out of <code>helpers.py</code> without asking everyone to edit their quickstarts.</p>
+          <p>For an example to publish, I'd stick with <code>weaviate.connect_to_local</code>. It's the spelling the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_export.py#L36-L42">client's own export tests</a> use.</p>
           <p>Now put the parentheses back, at least on paper. The first word after <code>return</code> in the function we found is <code>__connect</code>. Inside its parentheses sits a call to <code>WeaviateClient</code>. Which of those two calls needs a running database?</p>
           <div class="endmark" aria-hidden="true">◆</div>
         </section>
