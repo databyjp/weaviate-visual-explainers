@@ -130,9 +130,16 @@ client.close()</code></pre>
 
         <section id="catch-the-call">
           <h2>Catch the call</h2>
-          <p>Let's find out what the two connection helpers know. They're <strong>factories</strong>: functions that make an object for us. Both call <code>WeaviateClient(...)</code> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L404">connect it</a>. We want to see exactly what goes into the constructor, before anyone tries to open a connection.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client</span>Where does the address belong?</h3>
+            <p>The news desk has used <code>pocket.local()</code> since Chapter 1. Now the evening edition runs on another installation. We could add a switch, but what would <code>local(cloud=True, port=8080)</code> mean? Does the recipe choose the port, or does the caller?</p>
+            <pre><code>day = pocket.<mark>local</mark>()
+evening = pocket.<mark>cloud</mark>(url)</code></pre>
+            <p>Each named recipe picks its own settings and makes a <code>Client(conn)</code>. Both can call one helper to open the client and <a href="../a-client-is-born/#pocket">clean up if startup fails</a>. That's two public names to keep in step. For an unusual installation, I'd still want to construct the client with explicit settings.</p>
+          </div>
+          <p>Weaviate's two helpers are factories too: both call <code>WeaviateClient(...)</code> and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/helpers.py#L398-L404">connect it</a>. Which host, port and secure flag does each hand to the constructor for HTTP and for gRPC?</p>
           <p>I replaced the constructor with a recorder. My <code>endpoints</code> function prints the real settings each factory handed it. Here <code>local</code> is <code>connect_to_local</code>, <code>cloud</code> is <code>connect_to_weaviate_cloud</code> and <code>url</code> is our original <code>https://abc.eu.weaviate.cloud</code>.</p>
-          <p>Compare the local and cloud hosts. Then predict where the letters <code>grpc</code> will go if the name ends in <code>.network</code>.</p>
+          <p>Before opening the last tab, predict where the letters <code>grpc</code> will go if the name ends in <code>.network</code>.</p>
           <figure class="lab">
             <details open><summary>Local</summary>
               <pre><code>endpoints(local)

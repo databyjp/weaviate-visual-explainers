@@ -131,9 +131,19 @@ print(sum(
             <summary>Read the review</summary>
             <p>Today the second pass prints <code>15</code>. The second <code>for</code> calls <code>iter(rows)</code> again and starts a fresh scan. With a single generator it prints <code>0</code>. We've already used up all three entries. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/test/collection/test_iterator.py#L34-L58">unit test</a> explicitly restarts the same object and checks the original cursor. A change that fixes our proof copy would break a tested use of the client.</p>
             <p>There's even a trap in testing the substitution. Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/integration/test_iterator.py#L73-L87">checks for vectors and metadata</a> that use <code>all(... for obj in iter_)</code> after an initial pass. Every one of those checks could still pass with a spent generator. Python's <code>all()</code> returns <code>True</code> on an empty input. That's why I'd want a second pass that positively accounts for an object.</p>
-            <p>I'd keep paging in the SDK and decline the drop-in replacement. If we were designing from scratch, I'd separate a reusable description of the scan from the one-way iterator it produces. You could ask the description for a fresh pass, or hand a partly consumed pass to a loop without rewinding it. The price is having to distinguish those two things at the call site.</p>
           </details>
-          <p>For the printer, I'd keep the proof inside the one pass. Now the pause says exactly what we mean, and we can change the page size without thinking about the stationery.</p>
+          <div class="pocket" id="pocket">
+            <h3><span>Pocket client · Review</span>A desk and its print run</h3>
+            <p>One last change to the pocket client: give the print desk a reusable scan plan and give each run its own cursor.</p>
+            <pre><code>plan = articles.scan()
+run = iter(plan)
+proof = next(run)
+<b>for</b> row <b>in</b> <mark>run</mark>:
+    ...</code></pre>
+            <p>What would you put after <code>in</code> to include Apple again? In this proposed design, <code>iter(run)</code> returns the same run without rewinding, so the loop starts at Birch. Put <code>plan</code> there and <code>iter(plan)</code> starts a fresh run at Apple.</p>
+            <p>As with the <a href="../the-missing-collection/#pocket">two collection handles</a>, decide what to share: the scan settings, not the position. Now callers must know when they have a plan and when they have a run. That's a bargain we could make before release, not a reason to silently change a loop people already use.</p>
+          </div>
+          <p>I'd keep Weaviate's paging and its tested restart behaviour. For the printer, keep the proof inside a single pass. Now the pause says exactly what we mean, and we can change the page size without thinking about the stationery.</p>
           <pre><code>rows = articles.iterator()
 <b>for</b> n, row <b>in</b> enumerate(rows):
     print(row.properties[<s>"title"</s>])
