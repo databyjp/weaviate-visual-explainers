@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Would this test catch the bug? | After the Quickstart</title>
+  <meta name="description" content="The test passes. Change the number it expects and it still passes. Which line did we miss?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../index.html">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 5</span> The executor</div>
+        <h1 class="compact">Would this test <em>catch the bug?</em></h1>
+        <p>The test passes. Change the number it expects and it still passes. Which line did we miss?</p>
+        <div class="meta"><a href="../index.html#contents">Table of contents</a><span>5 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/plates/magnifier.svg" width="560" height="412" alt="A brass magnifier follows a red thread to a line of code in a stack of folders.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#two-promises" aria-current="location">Two claims in three lines</a></li>
+          <li><a href="#make-it-lie">Make the assertion lie</a></li>
+          <li><a href="#where-next">Where does Python go next?</a></li>
+          <li><a href="#the-review">What would you change?</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="two-promises">
+          <h2>Two claims in three lines</h2>
+          <p>You're reviewing a change to the way the client reports HTTP errors. A colleague asks about <code>client.collections.exists("Article")</code>:</p>
+          <blockquote>Suppose the server sends a 500. We still raise the right exception, but now its <code>status_code</code> says 503. Would our test fail?</blockquote>
+          <p>That's a hypothetical bug. The test is real.</p>
+          <p>Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L592-L610"><code>test_collection_exists</code></a>. It sets up a mock HTTP server to return a 500 for a collection called <code>ErroringCollection</code>. Here are the last three lines, with the exception's module prefix left off:</p>
+          <pre><code><b>with</b> pytest.raises(UnexpectedStatusCodeError) <b>as</b> e:
+    client.collections.exists(erroring)
+    <b>assert</b> e.value.status_code == <i>500</i></code></pre>
+          <p>I'd expect the first line to check the kind of exception and the last to check the number. The distinction matters. A program might retry a 503, "service unavailable", but report a 500 to an operator.</p>
+          <p>How could we find out whether the test checks both, without introducing a bug in the client?</p>
+        </section>
+        <section id="make-it-lie">
+          <h2>Make the assertion lie</h2>
+          <p>Keep the 500 response. Change just the number in the assertion to <code>503</code>. If the test checks the status, we've given it an excellent reason to fail.</p>
+          <p>I ran this smaller version against the pinned SDK. It calls the real <code>collections.exists</code> with our familiar <code>Article</code>. Instead of starting a mock server, I gave HTTPX a function that returns a 500 for that request.</p>
+          <details>
+            <summary>Run the experiment without a server</summary>
+            <p>Save this setup as <code>test_status.py</code> next to a checkout of the <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">pinned client</a>. The file and the directory <code>weaviate-python-client</code> should have the same parent.</p>
+            <pre><code><b>import</b> httpx
+<b>import</b> pytest
+<b>import</b> weaviate
+<b>from</b> weaviate.connect <b>import</b> ConnectionParams
+<b>from</b> weaviate.exceptions <b>import</b> (
+    UnexpectedStatusCodeError,
+)
+
+<b>def</b> reply(request):
+    <b>assert</b> request.method == <s>"GET"</s>
+    <b>assert</b> request.url.path == <s>"/v1/schema/Article"</s>
+    <b>return</b> httpx.Response(<i>500</i>, json={})
+
+@pytest.fixture
+<b>def</b> client():
+    params = ConnectionParams.from_url(
+        <s>"http://localhost:8080"</s>, <i>50051</i>
+    )
+    client = weaviate.WeaviateClient(
+        connection_params=params
+    )
+    client._connection._client = httpx.Client(
+        transport=httpx.MockTransport(reply)
+    )
+    client._connection._connected = True
+    <b>try</b>:
+        <b>yield</b> client
+    <b>finally</b>:
+        client.close()</code></pre>
+            <p>Append the <code>test_status</code> function shown below this note. From the directory containing the file, run:</p>
+            <pre class="message"><code>uv run --with ./weaviate-python-client --with pytest pytest -q test_status.py</code></pre>
+            <p>Only the test setup reaches into the client's private connection. It skips startup and replaces the network transport, leaving the SDK's request building, status check and both executor calls intact. This is specific to the pinned revision. Don't set those attributes in application code.</p>
+          </details>
+          <pre><code><b>def</b> test_status(client):
+    <b>with</b> pytest.raises(
+        UnexpectedStatusCodeError
+    ) <b>as</b> e:
+        client.collections.exists(
+            <s>"Article"</s>
+        )
+        <b>assert</b> e.value.status_code == <mark>503</mark></code></pre>
+          <pre><code>1 passed</code></pre>
+          <p>That's odd. Perhaps the exception really does carry a 503? Change the assertion back to 500 and run it again.</p>
+          <pre><code>1 passed</code></pre>
+          <p>Try replacing the whole assertion with <code>raise AssertionError("got here")</code>. Still green. We can stop looking at the number.</p>
+        </section>
+        <section id="where-next">
+          <h2>Where does Python go next?</h2>
+          <p>Put your finger on <code>client.collections.exists("Article")</code>. The connection gets a 500. Which of the two functions called <code>resp</code> runs?</p>
+          <p>It's the one in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L745-L756"><code>_send</code></a>. It calls the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L706-L716">status check</a>, which raises <code>UnexpectedStatusCodeError</code>. The exception gets all the way back to the test. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L389-L398">other <code>resp</code></a> never gets to turn a response into a boolean.</p>
+          <p>Now follow that same exception one line further. It interrupts the test too. Python skips the rest of the <code>with</code> block and gives its context manager, <code>pytest.raises</code>, a chance to handle the exception.</p>
+          <p>The exception is the kind we asked for. Pytest records it and lets execution continue <strong>after the block</strong>. It doesn't send us back inside to finish the lines we skipped.</p>
+          <p>Put the deliberately wrong assertion back. Move it four spaces left and run the test again. Here's what changes:</p>
+          <figure class="lab">
+            <details open>
+              <summary>Inside the block</summary>
+              <pre><code><b>with</b> pytest.raises(
+    UnexpectedStatusCodeError
+) <b>as</b> e:
+    client.collections.exists(
+        <s>"Article"</s>
+    )
+<mark>    <b>assert</b> e.value.status_code == <i>503</i></mark></code></pre>
+              <p class="label">Skipped when the call raises</p>
+              <pre><code>1 passed</code></pre>
+            </details>
+            <details open>
+              <summary>After the block</summary>
+              <pre><code><b>with</b> pytest.raises(
+    UnexpectedStatusCodeError
+) <b>as</b> e:
+    client.collections.exists(
+        <s>"Article"</s>
+    )
+<mark><b>assert</b> e.value.status_code == <i>503</i></mark></code></pre>
+              <p class="label">Runs after pytest catches the error</p>
+              <pre><code>AssertionError: assert 500 == 503</code></pre>
+            </details>
+            <figcaption>Two runs with the same simulated HTTP 500. Only the indentation changes. The output is abridged.</figcaption>
+          </figure>
+          <p>Now the comparison fails: <code>500 == 503</code>. We can finally see the number the exception carried. Put the expected value back to 500, leave the assertion outside and the test passes.</p>
+          <div class="pair">
+            <div>
+              <p>There's a reason for that spelling, <code>e.value</code>. In <code>except UnexpectedStatusCodeError as e</code>, <code>e</code> would be the exception itself. Here <code>as e</code> runs <em>before</em> we call the client. What could it possibly hold at that point?</p>
+              <p>Pytest gives us an object to hold information about the exception it expects to catch. After the block, <code>e.value</code> is the actual exception. Its <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/exceptions.py#L33-L46">constructor</a> copied the status from the HTTP response.</p>
+            </div>
+            <aside><h3>What if nothing raises?</h3>With the assertion outside, try returning a 404 from <code>reply</code>. Now <code>exists</code> returns <code>False</code>. Pytest fails the test on leaving the block: <code>DID NOT RAISE</code>. The status assertion never needs to run.</aside>
+          </div>
+        </section>
+        <section id="the-review">
+          <h2>What would you change?</h2>
+          <p>Back in <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L602-L610">the original test</a>, there's another <code>with</code> around these lines. It manages the lifetime of the client. I'd leave the assertion inside that one. Here's the entire change I'd propose, relative to the <code>pytest.raises</code> block:</p>
+          <pre class="diff"><code><span class="remove">-     assert e.value.<wbr>status_code == 500</span>
+<span class="add">+ assert e.value.<wbr>status_code == 500</span></code></pre>
+          <p>For comparison, scroll down to the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L613-L630">next test</a>. Its assertion is already outside. Look carefully before calling it the async version of our test, though. It calls <code>collections.use(erroring).exists()</code>, a different method.</p>
+          <p>So would the original test catch our hypothetical bug? No. It checks that the call raises the expected kind of exception. It doesn't check the number. I'd ask for the indentation change and leave the executor alone.</p>
+          <p>When we first asked whether a 500 could look like a missing collection, we found a line of Python that seemed to settle it: <code>return res.status_code == 200</code>. Here we found another: <code>assert e.value.status_code == 500</code>. On a 500, the connection raises before either line runs. That's exactly what we want for the first line.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../who-checks-the-call/index.html"><span>← Chapter 4</span>How does Python know what I can pass?</a>
+    <a href="../index.html#contents"><span>End of Study I</span>Back to contents ↑</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../index.html#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="../sdk-license.txt">SDK licence</a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

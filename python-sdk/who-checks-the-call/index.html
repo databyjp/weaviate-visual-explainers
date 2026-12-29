@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How does Python know what I can pass? | After the Quickstart</title>
+  <meta name="description" content="Take one letter out of a keyword argument. Can we catch the mistake before we run the code?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../index.html">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 4</span> The executor</div>
+        <h1 class="compact">How does Python know <em>what I can pass?</em></h1>
+        <p>Take one letter out of a keyword argument. Can we catch the mistake before we run the code?</p>
+        <div class="meta"><a href="../index.html#contents">Table of contents</a><span>6 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/plates/plug-gauge.svg" width="560" height="412" alt="A hexagonal plug fits the brass gauge. A round plug does not.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#one-letter" aria-current="location">One letter short</a></li>
+          <li><a href="#borrow-a-signature">Borrow the parameter list</a></li>
+          <li><a href="#read-the-overload">Find the same three places</a></li>
+          <li><a href="#the-real-typo">Would it catch our typo in the client?</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="one-letter">
+          <h2>One letter short</h2>
+          <p>In <a href="../how-path-gets-there/index.html#two-stars">Chapter 3</a> we got rid of the <code>path</code> parameter in <code>execute</code>. That let us forward <code>request</code> to a search. It also let us write this:</p>
+          <pre><code>found = execute(
+    method=get,
+    response_callback=resp,
+    <mark>pat</mark>=<s>"/schema/Article"</s>,
+)</code></pre>
+          <p>Python will take <code>pat</code> all the way to <code>get</code> before it complains. I'd like my editor to underline it <em>here</em>, while I'm still typing. But how could a type checker know that <code>pat</code> is wrong if <code>execute</code> doesn't even mention <code>path</code>?</p>
+          <p>Let's try it with mypy, a tool that checks Python code against its type annotations. We'll keep the immediate reply and the boolean callback. Our one extra argument is a string, so we'll start with <code>**kwargs: str</code>.</p>
+          <div class="pair">
+            <div>
+              <p>Save this as <code>check_call.py</code>. Leave the typo in.</p>
+              <pre><code><b>from</b> typing <b>import</b> Callable
+<b>from</b> httpx <b>import</b> Response
+
+<b>def</b> get(path: str) -&gt; Response:
+    <b>return</b> Response(<i>404</i>)
+
+<b>def</b> resp(res: Response) -&gt; bool:
+    <b>return</b> res.status_code == <i>200</i>
+
+<b>def</b> execute(
+    method: Callable[<mark>...</mark>, Response],
+    response_callback: Callable[
+        [Response], bool
+    ],
+    **kwargs: <mark>str</mark>,
+) -&gt; bool:
+    call = method(**kwargs)
+    <b>return</b> response_callback(<wbr>call)
+
+found = execute(
+    method=get,
+    response_callback=resp,
+    <mark>pat</mark>=<s>"/schema/Article"</s>,
+)</code></pre>
+            </div>
+            <aside><h3>Reading Callable</h3>Read <code>Callable[[Response], bool]</code> as "takes one response and returns a boolean". The inner brackets hold the parameter types. In <code>Callable[..., Response]</code>, the three dots are actual Python. We've left the parameters unspecified.</aside>
+          </div>
+          <p>Try two commands in the same directory. The first asks mypy to check the file without running it. The second runs it.</p>
+          <pre class="message"><code>uv run --with httpx --with mypy==2.4.1 mypy check_call.py
+uv run --with httpx python check_call.py</code></pre>
+          <p>Here's what I got, with the traceback shortened:</p>
+          <pre class="message"><code>Success: no issues found in 1 source file
+
+TypeError: get() got an unexpected keyword argument 'pat'</code></pre>
+          <p>Try <code>path=42</code> instead. Now the results reverse. Mypy objects to the integer, but Python runs the file without complaint. Our stand-in for <code>get</code> returns a 404 without ever looking at the value.</p>
+          <p><code>**kwargs: str</code> says that each extra keyword's <strong>value</strong> must be a string. It says nothing about the <strong>names</strong>. And the dots in <code>Callable[..., Response]</code> mean mypy has no names to check inside the executor either.</p>
+        </section>
+        <section id="borrow-a-signature">
+          <h2>Borrow the parameter list</h2>
+          <p>We already wrote down the rule we want. It's right at the top of the file:</p>
+          <pre><code><b>def</b> get(<mark>path: str</mark>) -&gt; Response:</code></pre>
+          <p>We could copy <code>path: str</code> into the definition of <code>execute</code>. But then we'd be back to editing the executor to accommodate a search. What we want to say is, "Check the extra arguments as if I'd called <em>that particular method</em> directly."</p>
+          <p>Put the typo back. Replace just the definition of <code>execute</code> with this block, including the import:</p>
+          <pre><code><b>from</b> typing <b>import</b> ParamSpec
+
+P = ParamSpec(<s>"P"</s>)
+
+<b>def</b> execute(
+    method: Callable[<mark>P</mark>, Response],
+    response_callback: Callable[
+        [Response], bool
+    ],
+    *args: <mark>P.args</mark>,
+    **kwargs: <mark>P.kwargs</mark>,
+) -&gt; bool:
+    call = method(*args, **kwargs)
+    <b>return</b> response_callback(<wbr>call)</code></pre>
+          <p><code>ParamSpec</code> gives us a name, <code>P</code>, for a parameter list. The trick is using that name three times.</p>
+          <p>Read <code>method: Callable[P, Response]</code> first. We've supplied <code>method=get</code>, so for this call mypy can fill in <code>P</code> with <code>(path: str)</code>. That includes the name <code>path</code>, not just the type <code>str</code>.</p>
+          <p>Now read <code>*args: P.args</code> and <code>**kwargs: P.kwargs</code>. They tell mypy to check the remaining positional and keyword arguments against <em>that same list</em>. The executor keeps <code>method</code> and <code>response_callback</code> for itself, so the only argument left to check is our misspelled one.</p>
+          <p>Why did <code>*args</code> come back? <code>get("/schema/Article")</code> and <code>get(path="/schema/Article")</code> are both legal. The same parameter can be supplied either way. Python's typing rules require <code>P.args</code> and <code>P.kwargs</code> together so the checker can consider the whole call. In our example the positional part is empty.</p>
+          <p>Run mypy again. This time it points to the call to <code>execute</code>:</p>
+          <pre class="message"><code>Unexpected keyword argument "pat" for "execute"; did you mean "path"?</code></pre>
+          <figure>
+            <table class="replies" aria-label="Mypy results for the same calls with each version of execute">
+              <thead><tr><th scope="col">Extra argument</th><th scope="col"><code>**kwargs: str</code></th><th scope="col"><code>ParamSpec</code></th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>path=path</code></th><td>OK</td><td>OK</td></tr>
+                <tr><th scope="row"><code>path=42</code></th><td>Error</td><td>Error</td></tr>
+                <tr><th scope="row"><code>pat=path</code></th><td>OK</td><td><strong>Error</strong></td></tr>
+              </tbody>
+            </table>
+            <figcaption>In all three calls, <code>method=get</code>. Here <code>path</code> on the right stands for the string <code>"/schema/Article"</code>. Only the last result changes.</figcaption>
+          </figure>
+          <p>Run the file with <code>pat</code> still in it and Python fails in exactly the same place as before. The annotations changed what mypy could predict, not how Python forwards the arguments.</p>
+          <p>Change <code>pat</code> to <code>path</code> and the error goes away. Now rename just the parameter in <code>def get</code> to <code>request</code>. Which line will mypy complain about?</p>
+          <p>The call to <code>execute</code> again. This time <code>P</code> is <code>(request: str)</code>. We didn't edit the executor at all.</p>
+        </section>
+        <section id="read-the-overload">
+          <h2>Find the same three places</h2>
+          <p>Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L41-L80"><code>weaviate/connect/executor.py</code></a>. It looks as though someone defined <code>execute</code> four times. The first three definitions, marked <code>@overload</code>, describe different ways to call it for a type checker. The fourth is the code that runs.</p>
+          <p>Take the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L51-L58">second signature</a>. Here are the lines we need:</p>
+          <pre><code>method: Callable[<mark>P</mark>, R],
+response_callback: Callable[[R], T],
+# exception_callback omitted
+*args: <mark>P.args</mark>,
+**kwargs: <mark>P.kwargs</mark>,</code></pre>
+          <p>For our small example, read <code>R</code> as <code>Response</code> and <code>T</code> as <code>bool</code>. The SDK lets those types vary too. We can leave the other signatures alone for now: all three use <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L17-L22">the same <code>P</code></a> to connect the method to the forwarded arguments.</p>
+        </section>
+        <section id="the-real-typo">
+          <h2>Would it catch our typo in the client?</h2>
+          <p>In a disposable copy of <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L389-L398"><code>exists</code></a>, I changed <code>path=path</code> to <code>pat=path</code>. The file already had mypy errors. The typo added <em>none</em>.</p>
+          <p>Look back at the first highlighted <code>P</code>. Everything depends on what mypy knows about <code>method</code>. To ask it, I put this line inside <code>exists</code> and ran mypy again:</p>
+          <pre><code>reveal_type(self._connection.get)</code></pre>
+          <pre class="message"><code>Revealed type is "Any"</code></pre>
+          <p><code>Any</code> means mypy allows us to call this method without knowing its signature. There's no parameter list to borrow. We can open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L898-L913"><code>get</code></a> and see <code>path: str</code>, but mypy hasn't connected this particular expression to that definition.</p>
+          <div class="pair">
+            <div>
+              <p>One of the existing errors was a clue: <code>Need type annotation for "_connection"</code>. In the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L65-L67">constructor</a>, I tried giving the attribute the same type as the argument it came from:</p>
+              <pre class="diff"><code><span class="remove">- self._connection = connection</span>
+<span class="add">+ self._connection: ConnectionType = connection</span></code></pre>
+            </div>
+            <aside><h3>Trying the probe</h3>Run mypy, not Python, with <code>reveal_type</code> in the file. I used mypy 2.4.1 on the pinned revision. Other checkers or versions may infer a different type.</aside>
+          </div>
+          <p>Now mypy showed a signature starting with <code>path: str</code>. The correct call added no error. With <code>pat</code>, it reported that no overload of <code>execute</code> matched. The only annotation I changed was in the collections code.</p>
+          <details>
+            <summary>Repeat the check on the pinned SDK</summary>
+            <p>Use a disposable checkout of <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">8c540052</a>. Put <code>reveal_type(self._connection.get)</code> before the call to <code>executor.execute</code> in <code>exists</code>. From the root, run:</p>
+            <pre class="message"><code>uv run --no-project --with . --with mypy==2.4.1 mypy weaviate/collections/collections/executor.py</code></pre>
+            <p>Compare <code>path=path</code> and <code>pat=path</code>, first as written and then with the attribute annotation. Look at the revealed type and any <em>new</em> error at the call, not the overall error count. Leave the constructor argument alone: <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L1404"><code>ConnectionType</code></a> is already the SDK's name for the choice between a sync and an async connection.</p>
+          </details>
+          <p>Before promising a reviewer that <code>ParamSpec</code> will catch a mistake, I'd check both ends of the call. Can the executor carry the signature through? Does the checker have a signature to start with?</p>
+          <p>Even with a perfect signature, <code>500</code> and <code>503</code> are both integers. How do we know the client reports the one the server actually sent? There's a test for that. Or at least, it looks like there is.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../how-path-gets-there/index.html"><span>← Chapter 3</span>How does path get there?</a>
+    <a rel="next" href="../would-this-test-catch-it/index.html"><span>Chapter 5 →</span>Would this test catch the bug?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../index.html#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="../sdk-license.txt">SDK licence</a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

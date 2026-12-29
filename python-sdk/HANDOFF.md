@@ -1,20 +1,20 @@
 # After the Quickstart: working outline and handoff
 
-**Paused for reader feedback after Chapter 3.** The revised examples passed on Python 3.12 and 3.13. The four pages passed Chromium and WebKit checks. The open question is pacing: does Chapter 2 make a convincing case for the executor without introducing too much at once?
-
-Read [AGENTS.md](AGENTS.md) for the writing and review criteria, then [the local draft](index.html). Wait for JP's reading feedback before extending the study. No further chapters are agreed.
+**Study I is ready for JP's reading review.** Read [AGENTS.md](AGENTS.md) and [the five-chapter draft](index.html). Wait for feedback on the whole study before extending the book. No Study II chapters are agreed.
 
 JP can teach the Weaviate API. The goal is to open an unfamiliar production file, predict what a change will do and decide how to test it. Two earlier editions introduced too many concepts together. One also made the reader learn a second, miniature SDK. Keep the problem-first progression JP liked in *Architecture Patterns with Python*, but work inside the actual client.
 
 ## Study I: The executor
 
-The three local chapters follow `client.collections.exists("Article")`:
+The five chapters follow `client.collections.exists("Article")`:
 
 1. [Who decides what's true?](who-decides/index.html) Giving a 500 to `resp` produces `False`. Giving it to the client raises `UnexpectedStatusCodeError`. Which code gets the first look?
 2. [Who calls `resp`?](who-calls-resp/index.html) `resp(get())` works until `get()` returns a coroutine. Compare two implementations with one executor that calls `resp` when the reply is ready.
 3. [How does `path` get there?](how-path-gets-there/index.html) Requiring `path` breaks `fetch_objects`, which passes `request`. Derive `**kwargs`, try the real executor and distinguish the two callbacks named `resp`.
+4. [How does Python know what I can pass?](who-checks-the-call/index.html) `ParamSpec` lets mypy flag `pat=` for a typed `get`. Does mypy actually know the signature of `self._connection.get` in `exists`?
+5. [Would this test catch the bug?](would-this-test-catch-it/index.html) Challenge the SDK test with a deliberately wrong expected status. Trace the exception past the unreachable assertion, then move the assertion outside `pytest.raises`.
 
-**Possible next step, not agreed:** finish the study with a maintenance exercise. In [the SDK's test](https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L592-L610), which assertion would catch the right exception carrying the wrong status? The status assertion is inside `pytest.raises`, after the call that raises. Let the reader predict which lines execute before showing the fix. If Chapter 2 felt rushed, revise it first. There's no obligation to cover `ParamSpec`, overloads or every executor branch here.
+The last two chapters distinguish what the tools can check from what they checked here. On the pin, mypy 2.4.1 revealed `Any` for `self._connection.get` and added no error for `pat=`. Annotating the attribute in a disposable copy exposed the typo. The SDK already had other mypy errors. The pytest experiment used the real public method and an HTTPX mock, not the SDK's server fixture. The wrong status failed only after moving the assertion.
 
 ## Proposed later studies
 
@@ -31,7 +31,7 @@ Use testing and maintenance throughout. End a study with a real change or regres
 
 ## Resuming work
 
-- The reset is local and uncommitted. The old pages deleted since `92d0d0a` were retired deliberately. Don't restore them or add the book to the repository root index. Commit or publish only when explicitly asked.
+- The three-chapter reset is in `b7f9d14`. The pages from the previous edition at `92d0d0a` were retired deliberately. Don't restore them or add the book to the repository root index. Commit or publish only when explicitly asked.
 - The SDK checkout at `~/code/weaviate/weaviate-python-client` is read-only and may be ahead of the book. Inspect the pin, not the checkout's `HEAD`:
 
   ```sh

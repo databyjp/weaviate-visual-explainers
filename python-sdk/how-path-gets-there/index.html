@@ -185,7 +185,7 @@ False</code></pre>
             <div>
               <p>The SDK can forward positional arguments too. That's <code>*args</code>. I checked all 126 direct calls to <code>executor.execute</code> in this revision of the client. Every one uses only keyword arguments, so <code>args</code> is empty in all of them.</p>
             </div>
-            <aside><h3>Where does a typo fail?</h3>Put the stars back, then try <code>pat=path</code>. Our executor accepts the typo. Python only complains when it calls <code>get</code>. The SDK's <code>P.args</code> and <code>P.kwargs</code> let a type checker compare the arguments with the method's signature earlier. We don't need the typing rules to trace this call.</aside>
+            <aside><h3>Where does a typo fail?</h3>Put the stars back, then try <code>pat=path</code>. Our executor accepts the typo. Python only complains when it calls <code>get</code>. Could a type checker catch it earlier? We'll try that with the SDK's <code>P.args</code> and <code>P.kwargs</code> in <a href="../who-checks-the-call/index.html">Chapter 4</a>.</aside>
           </div>
           <p>Let's use the SDK's own <code>execute</code> and make our substitute fussier. This time it'll reject the wrong path. We'll also keep a record of when <code>resp</code> runs. Here's the complete experiment for a <a href="../index.html#examples">session with the client installed</a>.</p>
           <pre><code><b>from</b> httpx <b>import</b> Response
@@ -221,6 +221,7 @@ False</code></pre>
   </main>
   <nav class="turn-page wrap" aria-label="Book navigation">
     <a rel="prev" href="../who-calls-resp/index.html"><span>← Chapter 2</span>Who calls resp?</a>
+    <a rel="next" href="../who-checks-the-call/index.html"><span>Chapter 4 →</span>How does Python know what I can pass?</a>
   </nav>
   <footer class="wrap">
     <a href="../index.html#contents">← Table of contents</a>

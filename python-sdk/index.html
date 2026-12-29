@@ -50,7 +50,7 @@
     <nav class="browse" aria-label="Browse the book">
       <a href="#contents" aria-current="location">Contents</a>
       <a href="#examples">Run the examples</a>
-      <span>3 chapters</span>
+      <span>5 chapters</span>
     </nav>
 
     <div id="contents" class="directory">
@@ -65,6 +65,8 @@
           <li class="published"><a href="who-decides/index.html">Who decides what's true?<small>Can a server error trick <code>collections.exists()</code> into reporting a missing collection?</small></a></li>
           <li class="published"><a href="who-calls-resp/index.html">Who calls <code>resp</code>?<small>Try the simplest two lines of Python. Now make them work for the async client too.</small></a></li>
           <li class="published"><a href="how-path-gets-there/index.html">How does <code>path</code> get there?<small>Fix the executor for <code>exists</code>, then see what your change would break in <code>fetch_objects</code>.</small></a></li>
+          <li class="published"><a href="who-checks-the-call/index.html">How does Python know what I can pass?<small>Can a type checker spot a misspelled keyword when the executor accepts <code>**kwargs</code>?</small></a></li>
+          <li class="published"><a href="would-this-test-catch-it/index.html">Would this test catch the bug?<small>Give a passing test the wrong answer. Follow the exception to find out why it still passes.</small></a></li>
         </ol>
       </div>
     </div>
@@ -73,11 +75,12 @@
       <div class="opening">
         <h2>Run the examples</h2>
         <div>
-          <p>Read straight through or try the examples at a Python prompt. We supply the replies, so there's no database to start. For the small examples, all you need is <a href="https://www.python-httpx.org/">HTTPX</a>. With <a href="https://docs.astral.sh/uv/">uv</a>, start here:</p>
+          <p>Read straight through or try the examples yourself. We supply the replies, so there's no database to start. For the small examples in Chapters 1 to 3, all you need is <a href="https://www.python-httpx.org/">HTTPX</a>. With <a href="https://docs.astral.sh/uv/">uv</a>, start here:</p>
           <pre><code>uv run --with httpx python</code></pre>
           <p>For the optional class comparison in Chapter 2 and the SDK's own executor in Chapter 3, use the <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">client at 8c540052</a> instead. From the root of a checkout at that revision, this command starts Python with the local package and its dependencies:</p>
           <pre><code>uv run --no-project --with . python</code></pre>
-          <p>Keep the session open between chapters. The lines with <code>client</code> and <code>async_client</code> show how an application uses the SDK. Start typing at <code>from httpx import Response</code> in Chapter 1. When an example deliberately raises an exception, continue at the next prompt.</p>
+          <p>Keep the session open through Chapter 3. The lines with <code>client</code> and <code>async_client</code> show how an application uses the SDK. Start typing at <code>from httpx import Response</code> in Chapter 1. When an example deliberately raises an exception, continue at the next prompt.</p>
+          <p><a href="who-checks-the-call/index.html#one-letter">Chapter 4</a> uses mypy to check a file. <a href="would-this-test-catch-it/index.html#make-it-lie">Chapter 5</a> runs a pytest experiment against the pinned SDK. Both include setup instructions.</p>
         </div>
       </div>
     </div>

@@ -147,7 +147,7 @@ summary::before { content: '+'; font: 1.5rem/1 var(--mono); }
 details[open] summary::before { content: '−'; }
 details p { font-size: .94em; }
 details pre { margin-top: 1em; }
-details p:first-of-type { margin-top: .25em; }
+details summary + p { margin-top: .25em; }
 details p:last-child { margin-bottom: 1.25em; }
 .endmark { color: var(--accent); text-align: center; margin: 2.75rem 0 4rem; font-size: .95rem; }
 footer { border-top: 1px solid var(--rule); gap: 1.25rem; padding-block: 2rem; color: var(--quiet); font: .8rem/1.65 var(--sans); }
@@ -396,7 +396,8 @@ figcaption strong { color: var(--green); margin-right: .4rem; font-weight: 680; 
   section + section { margin-top: 2.6em; }
   section > h2 { font-size: 1.77em; }
   pre { padding: 1rem .7rem; }
-  section > pre, .pair pre, details pre { margin-inline: -.45rem; }
+  section > pre, .pair pre, section > details pre { margin-inline: -.45rem; }
+  .diff span { padding-inline: 3ch .5ch; text-indent: -2.5ch; }
   .editor .toolbar { flex-direction: column; gap: .5rem; padding: .8rem; }
   .choices { width: 100%; }
   .choices button { flex: 1; padding-inline: .1rem; }
