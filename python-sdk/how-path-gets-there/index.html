@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How does path get there? | After the Quickstart</title>
+  <meta name="description" content="The connection needs a path. How do we pass it through the executor without making every other caller supply one?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../index.html">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 3</span> The executor</div>
+        <h1>How does <em><code>path</code> get there?</em></h1>
+        <p>The connection needs a path. How do we pass it through the executor without making every other caller supply one?</p>
+        <div class="meta"><a href="../index.html#contents">Table of contents</a><span>6 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/plates/parcel.svg" width="560" height="412" alt="A parcel tied with green twine carries an address label and a stamp.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#a-third-name" aria-current="location">The third argument</a></li>
+          <li><a href="#name-it-twice">Give it a place to land</a></li>
+          <li><a href="#two-stars">Two stars, twice</a></li>
+          <li><a href="#the-real-call">Let the SDK take over</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="a-third-name">
+          <h2>The third argument</h2>
+          <p>There's a good way to tell what our executor is missing. Ask it about <code>Book</code> instead of <code>Article</code>. Which line would you change?</p>
+          <p>We never gave the collection name a way in. The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L384-L398">real <code>exists</code></a> builds a path from the name. Let's give our stand-in for <code>get</code> the same path and have it print what it receives.</p>
+          <details>
+            <summary>Starting here? Get the code from Chapter 2</summary>
+            <pre><code><b>from</b> collections.abc <b>import</b> Awaitable
+<b>from</b> httpx <b>import</b> Response
+
+<b>def</b> resp(res: Response) -&gt; bool:
+    <b>return</b> res.status_code == <i>200</i>
+
+<b>def</b> execute(
+<span class="indent">    </span>method, response_callback
+):
+<span class="indent">    </span>call = method()
+<span class="indent">    </span><b>if</b> isinstance(call, Awaitable):
+<span class="indent">        </span><b>async def</b> _execute():
+<span class="indent">            </span>res = <b>await</b> call
+<span class="indent">            </span><b>return</b> response_callback(<wbr>res)
+<span class="indent">        </span><b>return</b> _execute()
+<span class="indent">    </span><b>return</b> response_callback(<wbr>call)</code></pre>
+            <p>We'll use the immediate reply from <a href="../who-calls-resp/index.html#swap-the-question">Chapter 2</a>.</p>
+          </details>
+          <pre><code><b>def</b> get(path):
+    print(<s>"GET"</s>, path)
+    <b>return</b> Response(<i>404</i>)
+
+path = <s>"/schema/Article"</s>
+reply = get(path=path)
+# GET /schema/Article</code></pre>
+          <p>Now put the executor back in the middle. Before you run this, whose name do you expect in the error message?</p>
+          <pre><code>found = execute(
+    response_callback=resp,
+    method=get,
+    <mark>path=path,</mark>
+)</code></pre>
+          <pre class="message"><code>TypeError: execute() got an unexpected keyword argument 'path'</code></pre>
+          <p>We taught <code>get</code> to accept <code>path</code>, but the first function that has to accept it is <code>execute</code>. We haven't even reached the line that calls <code>get</code>.</p>
+        </section>
+        <section id="name-it-twice">
+          <h2>Give it a place to land</h2>
+          <p>Let's give <code>execute</code> a parameter called <code>path</code> and pass its value to <code>method</code>. I'll leave out the waiting branch for this run because our <code>get</code> returns a response straight away.</p>
+          <pre><code><b>def</b> execute(
+    method, response_callback, <mark>path</mark>
+):
+    call = method(<mark>path=path</mark>)
+    <b>return</b> response_callback(<wbr>call)</code></pre>
+          <p>Run the same call again, then <code>print(found)</code>:</p>
+          <pre><code>GET /schema/Article
+False</code></pre>
+          <p>That works for our example. Before submitting it, though, take a look at <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/queries/fetch_objects/query/executor.py#L199-L203">these five lines at the end of <code>fetch_objects</code></a>:</p>
+          <pre><code><b>return</b> executor.execute(
+    response_callback=resp,
+    method=self.<wbr>_connection.grpc_search,
+    <mark>request=request,</mark>
+)</code></pre>
+          <p>Our fix has made <code>path</code> compulsory for a search that doesn't supply one. And the search has an argument of its own, <code>request</code>, that we have no place for.</p>
+          <p>We could add both names, make them optional and decide which one to pass along. But then every new operation would have to check whether the executor knew its vocabulary. All we really need from the executor is to keep the names the caller chose.</p>
+        </section>
+        <section id="two-stars">
+          <h2>Two stars, twice</h2>
+          <p>In the definition, <code>**kwargs</code> <strong>collects</strong> the extra keyword arguments into a dictionary. In the call, <code>**kwargs</code> <strong>unpacks</strong> them again. We can put the waiting branch back unchanged. By the time we get to it, we've already passed the arguments along.</p>
+          <pre><code><b>def</b> execute(
+<span class="indent">    </span>method, response_callback, <mark>**kwargs</mark>
+):
+<span class="indent">    </span>call = method(<mark>**kwargs</mark>)
+<span class="indent">    </span><b>if</b> isinstance(call, Awaitable):
+<span class="indent">        </span><b>async def</b> _execute():
+<span class="indent">            </span>res = <b>await</b> call
+<span class="indent">            </span><b>return</b> response_callback(<wbr>res)
+<span class="indent">        </span><b>return</b> _execute()
+<span class="indent">    </span><b>return</b> response_callback(<wbr>call)</code></pre>
+          <p>Put <code>print(kwargs)</code> just before the call to <code>method</code> and run our example again. You'll see <code>{'path': '/schema/Article'}</code>. The call to <code>method(**kwargs)</code> does exactly what <code>get(path="/schema/Article")</code> did.</p>
+          <p>Let's put back all the arguments from the SDK. Switch callers below. The line that calls <code>method</code> stays the same. Can you predict the keys in the dictionary for each call?</p>
+          <figure class="lab">
+            <details open>
+              <summary>exists</summary>
+              <p class="label">What the caller supplies</p>
+              <pre><code>executor.execute(
+    response_callback=resp,
+    method=self._connection.get,
+    <mark>path=path,</mark>
+    <mark>error_msg=message,</mark>
+    <mark>status_codes=codes,</mark>
+)</code></pre>
+              <p class="label">Inside execute</p>
+              <pre><code>call = method(**kwargs)
+# keys: path, error_msg, status_codes</code></pre>
+              <p class="label">The resulting call</p>
+              <pre><code>self._connection.get(
+    path=path,
+    error_msg=message,
+    status_codes=codes,
+)</code></pre>
+            </details>
+            <details open>
+              <summary>fetch_objects</summary>
+              <p class="label">What the caller supplies</p>
+              <pre><code>executor.execute(
+    response_callback=resp,
+    method=self.<wbr>_connection.grpc_search,
+    <mark>request=request,</mark>
+)</code></pre>
+              <p class="label">Inside execute</p>
+              <pre><code>call = method(**kwargs)
+# keys: request</code></pre>
+              <p class="label">The resulting call</p>
+              <pre><code>self._connection.grpc_search(
+    request=request,
+)</code></pre>
+            </details>
+            <figcaption>Two SDK calls through our simplified executor. In <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L392-L398"><code>exists</code></a>, <code>message</code> stands for the error text and <code>codes</code> for the accepted statuses from Chapter 1. Each caller supplies its own <code>resp</code>.</figcaption>
+          </figure>
+          <p>Neither dictionary contains <code>method</code> or <code>response_callback</code>. Those names already have jobs in <code>execute</code>. That's also a limit on our design: if a future operation needs a keyword called <code>method</code>, we can't send it through this interface under that name.</p>
+          <p>Remove <code>print(kwargs)</code> and go back to our call with just <code>path</code> to forward. Take the stars off the call to <code>method</code> but keep them in the definition. What will <code>get</code> print?</p>
+          <pre><code>call = method(kwargs)</code></pre>
+          <p>We still see <code>False</code>. Look at the line above it, though:</p>
+          <pre><code>GET {'path': '/schema/Article'}
+False</code></pre>
+          <p>We passed one positional argument. Python put the <em>whole dictionary</em> into <code>get</code>'s <code>path</code> parameter. Our stand-in will print anything and return a 404. A test that checked only the boolean would happily pass.</p>
+        </section>
+        <section id="the-real-call">
+          <h2>Let the SDK take over</h2>
+          <p>Open the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L71-L80">real executor</a>. Here's the line we just derived:</p>
+          <pre><code>call = method(*args, <mark>**kwargs</mark>)</code></pre>
+          <div class="pair">
+            <div>
+              <p>The SDK can forward positional arguments too. That's <code>*args</code>. I checked all 126 direct calls to <code>executor.execute</code> in this revision of the client. Every one uses only keyword arguments, so <code>args</code> is empty in all of them.</p>
+            </div>
+            <aside><h3>Where does a typo fail?</h3>Put the stars back, then try <code>pat=path</code>. Our executor accepts the typo. Python only complains when it calls <code>get</code>. The SDK's <code>P.args</code> and <code>P.kwargs</code> let a type checker compare the arguments with the method's signature earlier. We don't need the typing rules to trace this call.</aside>
+          </div>
+          <p>Let's use the SDK's own <code>execute</code> and make our substitute fussier. This time it'll reject the wrong path. We'll also keep a record of when <code>resp</code> runs. Here's the complete experiment for a <a href="../index.html#examples">session with the client installed</a>.</p>
+          <pre><code><b>from</b> httpx <b>import</b> Response
+<b>from</b> weaviate.connect <b>import</b> executor
+
+<b>def</b> get(path):
+    <b>assert</b> path == <s>"/schema/Article"</s>
+    print(<s>"GET"</s>, path)
+    <b>return</b> Response(<i>404</i>)
+
+<b>def</b> resp(res):
+    print(<s>"resp"</s>, res.status_code)
+    <b>return</b> res.status_code == <i>200</i>
+
+print(executor.execute(
+    response_callback=resp,
+    method=get,
+    path=<s>"/schema/Article"</s>,
+))</code></pre>
+          <pre><code>GET /schema/Article
+resp 404
+False</code></pre>
+          <p>For one last run, replace <code>return Response(404)</code> with <code>raise RuntimeError("no reply")</code>. Which line of output survives?</p>
+          <pre><code>GET /schema/Article</code></pre>
+          <p>Then the exception escapes. The executor's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L95-L99">error path</a> uses a callback too, and <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/executor.py#L37-L38">the default one</a> raises the exception again. Neither <code>resp</code> nor the final print gets a turn.</p>
+          <p>Our invented error shows the order of the calls. In the real 500 case, the server <em>did</em> reply. The executor forwarded <code>status_codes</code> to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L898-L913"><code>get</code></a>. It built the URL with <code>/v1/schema/Article</code> and passed the same <code>status_codes</code> object along to <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L745-L756"><code>_send</code></a>. The connection <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L706-L716">rejected the 500</a> before <code>get</code> could return it.</p>
+          <p>There's a second <code>executor.execute</code> inside <code>_send</code>. It also takes a callback called <code>resp</code>. If you put a breakpoint in each <code>resp</code> and sent back a 500, which one would you hit?</p>
+          <p>Only the one in <code>_send</code>. That's the callback that asks the connection to check the status. The one in <code>exists</code> never gets a reply to turn into <code>False</code>.</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="prev" href="../who-calls-resp/index.html"><span>← Chapter 2</span>Who calls resp?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../index.html#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="../sdk-license.txt">SDK licence</a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>

@@ -106,7 +106,8 @@ if (contents) {
     try {
       const saved = JSON.parse(localStorage.getItem(bookmarkKey));
       if (!saved || !/^[a-z0-9-]+$/.test(saved.section)) return;
-      const page = Array.from(document.querySelectorAll('#contents a')).find(a => a.pathname === saved.path);
+      const page = Array.from(document.querySelectorAll('#contents a')).find(a =>
+        a.pathname.replace(/index\.html$/, '') === saved.path);
       if (!page) return;
       resume.href = page.href + '#' + saved.section;
       resume.textContent = `Resume ${saved.chapter} · ${saved.title} →`;

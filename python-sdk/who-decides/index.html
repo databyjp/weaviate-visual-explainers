@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Who decides what's true? | After the Quickstart</title>
+  <meta name="description" content="A missing collection and a server error both look like False to one small function. What does the caller see?">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../book.js" defer></script>
+</head>
+<body id="top" class="leaf">
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <div class="progress" aria-hidden="true"></div>
+  <header class="mast wrap">
+    <a class="brand" href="../index.html">
+      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
+        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
+        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
+      </svg>
+      After the Quickstart
+    </a>
+    <div class="tools">
+      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
+      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
+      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="cover">
+      <div class="cover-copy">
+        <div class="eyebrow"><span>Chapter 1</span> The executor</div>
+        <h1>Who decides <em>what's true?</em></h1>
+        <p>A missing collection and a server error both look like <code>False</code> to one small function. What does the caller see?</p>
+        <div class="meta"><a href="../index.html#contents">Table of contents</a><span>3 min read</span></div>
+      </div>
+      <img class="cover-art" src="../art/plates/circuit-tester.svg" width="560" height="412" alt="An analogue meter tests a circuit with a break between the probes.">
+    </div>
+
+    <div class="layout">
+      <nav class="contents" aria-label="In this chapter">
+        <h2 class="label">In this chapter</h2>
+        <ol>
+          <li><a href="#the-question" aria-current="location">Can we trust a no?</a></li>
+          <li><a href="#three-replies">Borrow two lines</a></li>
+          <li><a href="#what-we-tested">Who gets the first look?</a></li>
+        </ol>
+      </nav>
+
+      <article id="chapter">
+        <section id="the-question">
+          <h2>Can we trust a no?</h2>
+          <p>The <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/README.md#L38-L40">Weaviate quickstart</a> checks for a collection called <code>Article</code> before deleting it. Let's borrow the check and leave the collection alone.</p>
+          <pre><code>found = client.collections.exists(<s>"Article"</s>)</code></pre>
+          <p>Suppose you're writing a setup script. If the collection is missing, you'll create it. If the server is having trouble answering the question, you'd rather stop.</p>
+          <p>If the server replies with HTTP 500, an internal server error, could <code>exists</code> give you <code>False</code>?</p>
+          <div class="pair">
+            <div>
+              <p>Open <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L370-L398">the method</a>. Its docstring says it can raise <code>UnexpectedStatusCodeError</code> if Weaviate reports a "non-OK status". Seven lines later, here's the function that decides the answer:</p>
+              <pre><code><b>def</b> resp(res: Response) -&gt; bool:
+    <b>return</b> res.status_code == <i>200</i></code></pre>
+              <p>That looks like a rather different promise. Where's the exception?</p>
+            </div>
+            <aside><h3>Finding the method</h3>With a client handy, print <code>client.<wbr>collections.<wbr>exists.<wbr>__module__</code>. It gives you <code>weaviate.<wbr>collections.<wbr>collections.<wbr>executor</code>. The repeated name is real: inside the collections package there's a directory for operations on collections as a group. Look for <code>def exists</code> in its <code>executor.py</code>.</aside>
+          </div>
+        </section>
+        <section id="three-replies">
+          <h2>Borrow two lines</h2>
+          <p>We can put that question to <code>resp</code> without waiting for a server to fail. The client uses <a href="../index.html#examples">HTTPX</a>, which lets us make a response with any status code we like.</p>
+          <pre><code><b>from</b> httpx <b>import</b> Response
+
+<b>def</b> resp(res: Response) -&gt; bool:
+    <b>return</b> res.status_code == <i>200</i>
+
+<b>for</b> code <b>in</b> (<i>200</i>, <i>404</i>, <i>500</i>):
+    print(code, resp(Response(code)))</code></pre>
+          <p>In the client, <code>resp</code> is defined inside <code>exists</code>. We can lift it out like this because it reads no local variables from the enclosing method. It doesn't even need the collection name.</p>
+          <p>Now imagine someone offers this assertion as evidence of a bug:</p>
+          <pre><code><b>assert</b> resp(Response(<i>500</i>)) <b>is</b> False</code></pre>
+          <p>"A server error looks like a missing collection," they say. What experiment would convince you?</p>
+          <p>I'd keep the three replies and change <em>who gets them</em>. For the first run, we handed them directly to <code>resp</code>. For the second, I called <code>client.collections.exists("Article")</code> and used <code>httpx.MockTransport</code> to supply each reply in place of the server. That left the client's own connection code in the experiment.</p>
+          <figure>
+            <table class="replies" aria-label="Outcomes for the same reply given to the helper and to the client">
+              <thead><tr><th scope="col">HTTP status</th><th scope="col"><code>resp</code> alone</th><th scope="col"><code>exists</code></th></tr></thead>
+              <tbody>
+                <tr><th scope="row">200 · OK</th><td>True</td><td>True</td></tr>
+                <tr><th scope="row">404 · Not found</th><td>False</td><td>False</td></tr>
+                <tr><th scope="row">500 · Server error</th><td>False</td><td><strong>Raises</strong></td></tr>
+              </tbody>
+            </table>
+            <figcaption>The last call raised <code>UnexpectedStatusCodeError</code>. The SDK's <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/mock_tests/test_collection.py#L592-L609">own test</a> also supplies a 500 and expects that exception.</figcaption>
+          </figure>
+          <p>The assertion passes. The conclusion doesn't follow. That test tells us what <code>resp</code> would do <em>if</em> it saw a 500. It can't tell us whether the client ever hands it one.</p>
+        </section>
+        <section id="what-we-tested">
+          <h2>Who gets the first look?</h2>
+          <p>If I were writing this for a synchronous script, I'd start here. Imagine <code>get</code> already knows which collection we're asking about:</p>
+          <pre><code>reply = get()
+found = resp(reply)</code></pre>
+          <p>What would it take to keep a 500 out of <code>resp</code>? Just have <code>get()</code> raise. Python never assigns a reply, so it never runs the second line.</p>
+          <p>That's the order of events in the SDK. Look at the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L392-L398">last argument supplied by <code>exists</code></a>. It tells the connection which replies to accept:</p>
+          <pre><code>status_codes=_ExpectedStatusCodes(
+    ok_in=<mark>[200, 404]</mark>,
+    error=<s>"collection exists"</s>,
+)</code></pre>
+          <p>On the way back, the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/connect/v4.py#L706-L716">connection checks the status</a> before returning the response. It lets a 404 through and raises <code>UnexpectedStatusCodeError</code> for a 500. <strong>"Not found" is a perfectly good answer to an existence check.</strong></p>
+          <p>So I'd let the setup script create the collection on <code>False</code>. If I caught <code>UnexpectedStatusCodeError</code> and returned <code>False</code> too, I'd introduce exactly the bug we were looking for.</p>
+          <p>There's still something odd about my two-line version. Search the <a href="https://github.com/weaviate/weaviate-python-client/blob/8c540052039a4966aabc537fbe9b06d289076013/weaviate/collections/collections/executor.py#L389-L398">end of the real method</a> for <code>resp(</code>. The only match is the definition. Who calls it?</p>
+          <div class="endmark" aria-hidden="true">◆</div>
+        </section>
+      </article>
+    </div>
+  </main>
+  <nav class="turn-page wrap" aria-label="Book navigation">
+    <a rel="next" href="../who-calls-resp/index.html"><span>Chapter 2 →</span>Who calls resp?</a>
+  </nav>
+  <footer class="wrap">
+    <a href="../index.html#contents">← Table of contents</a>
+    <div>Source edition <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013"><code>8c540052</code></a> <a href="../sdk-license.txt">SDK licence</a> <a href="#top">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
