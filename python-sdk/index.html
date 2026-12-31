@@ -4,90 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>After the Quickstart | Inside the Weaviate Python client</title>
-  <meta name="description" content="Learn to read production Python by following one call through the Weaviate client. An illustrated study of the executor, one small example at a time.">
-  <link rel="stylesheet" href="book.css">
-  <link rel="stylesheet" href="contents.css">
-  <script src="book.js" defer></script>
+  <link rel="canonical" href="https://jphwang.com/explainers/python-sdk/">
+  <script>
+    const page = document.querySelector('link[rel="canonical"]').href;
+    location.replace(page + location.search + location.hash);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url=https://jphwang.com/explainers/python-sdk/"></noscript>
 </head>
-<body id="top">
-  <a class="skip" href="#contents">Skip to contents</a>
-  <div class="progress" aria-hidden="true"></div>
-  <header class="mast wrap">
-    <a class="brand" href="#top">
-      <svg viewBox="0 0 44 34" width="40" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-        <path d="M2 7c8-1 15 1 20 5 5-4 12-6 20-5v23c-7-2-14-1-20 2-6-3-13-4-20-2Z" fill="currentColor"/>
-        <path d="M6 2c7 0 11 2 16 6 5-4 9-6 16-6v23c-7 0-11 1-16 5-5-4-9-5-16-5Z" fill="var(--paper)"/>
-        <path d="M22 8v22"/><path d="M28 5v13l3-3 3 2V3" stroke="var(--accent)" fill="var(--accent)"/>
-      </svg>
-      After the Quickstart
-    </a>
-    <div class="tools">
-      <a class="source" href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">SDK source <span aria-hidden="true">↗</span></a>
-      <button id="size" class="reading-tool" type="button" aria-label="Larger text" aria-pressed="false" title="Larger text">Aa</button>
-      <button id="theme" class="reading-tool" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-          <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9.2 9.2 0 1 0 10.9 11Z"/>
-          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
-        </svg>
-      </button>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <div class="cover">
-      <div class="cover-copy">
-        <div class="eyebrow"><span>Production Python</span> An illustrated guide</div>
-        <h1>After the<br><em>Quickstart</em></h1>
-        <p>You know how to use the Weaviate Python client. Now imagine you're the person who has to change it. Where would you start?</p>
-        <a class="sample" href="who-decides/index.html">
-          <span>Start reading <b aria-hidden="true">→</b></span>
-          <em>Who decides what's true?</em>
-        </a>
-      </div>
-      <img class="cover-art" src="art/book.svg" width="560" height="440" alt="A book taken apart to reveal a pair of gears and a circuit diagram between the pages.">
-    </div>
-
-    <nav class="browse" aria-label="Browse the book">
-      <a href="#contents" aria-current="location">Contents</a>
-      <a href="#examples">Run the examples</a>
-      <span>5 chapters</span>
-    </nav>
-
-    <div id="contents" class="directory">
-      <div class="part">
-        <div class="part-title">
-          <img src="art/mechanism.svg" alt="" width="240" height="160">
-          <div class="eyebrow"><span>Study I</span></div>
-          <h2>The executor</h2>
-          <p>Why does a yes-or-no question need an executor?</p>
-        </div>
-        <ol>
-          <li class="published"><a href="who-decides/index.html">Who decides what's true?<small>Can a server error trick <code>collections.exists()</code> into reporting a missing collection?</small></a></li>
-          <li class="published"><a href="who-calls-resp/index.html">Who calls <code>resp</code>?<small>Try the simplest two lines of Python. Now make them work for the async client too.</small></a></li>
-          <li class="published"><a href="how-path-gets-there/index.html">How does <code>path</code> get there?<small>Fix the executor for <code>exists</code>, then see what your change would break in <code>fetch_objects</code>.</small></a></li>
-          <li class="published"><a href="who-checks-the-call/index.html">How does Python know what I can pass?<small>Can a type checker spot a misspelled keyword when the executor accepts <code>**kwargs</code>?</small></a></li>
-          <li class="published"><a href="would-this-test-catch-it/index.html">Would this test catch the bug?<small>Give a passing test the wrong answer. Follow the exception to find out why it still passes.</small></a></li>
-        </ol>
-      </div>
-    </div>
-
-    <div id="examples" class="directory">
-      <div class="opening">
-        <h2>Run the examples</h2>
-        <div>
-          <p>Read straight through or try the examples yourself. We supply the replies, so there's no database to start. For the small examples in Chapters 1 to 3, all you need is <a href="https://www.python-httpx.org/">HTTPX</a>. With <a href="https://docs.astral.sh/uv/">uv</a>, start here:</p>
-          <pre><code>uv run --with httpx python</code></pre>
-          <p>For the optional class comparison in Chapter 2 and the SDK's own executor in Chapter 3, use the <a href="https://github.com/weaviate/weaviate-python-client/tree/8c540052039a4966aabc537fbe9b06d289076013">client at 8c540052</a> instead. From the root of a checkout at that revision, this command starts Python with the local package and its dependencies:</p>
-          <pre><code>uv run --no-project --with . python</code></pre>
-          <p>Keep the session open through Chapter 3. The lines with <code>client</code> and <code>async_client</code> show how an application uses the SDK. Start typing at <code>from httpx import Response</code> in Chapter 1. When an example deliberately raises an exception, continue at the next prompt.</p>
-          <p><a href="who-checks-the-call/index.html#one-letter">Chapter 4</a> uses mypy to check a file. <a href="would-this-test-catch-it/index.html#make-it-lie">Chapter 5</a> runs a pytest experiment against the pinned SDK. Both include setup instructions.</p>
-        </div>
-      </div>
-    </div>
-  </main>
-  <footer class="wrap">
-    <div><strong>After the Quickstart</strong> <span>Independent guide to the Weaviate Python client · <a href="sdk-license.txt">SDK source licence</a></span></div>
-    <a href="#top">Back to top ↑</a>
-  </footer>
+<body>
+  <p>Continue to <a href="https://jphwang.com/explainers/python-sdk/">After the Quickstart on jphwang.com</a>.</p>
 </body>
 </html>

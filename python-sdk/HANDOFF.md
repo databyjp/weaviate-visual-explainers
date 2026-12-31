@@ -1,6 +1,6 @@
 # After the Quickstart: working outline and handoff
 
-**Study I is ready for JP's reading review.** Read [AGENTS.md](AGENTS.md) and [the five-chapter draft](index.html). Wait for feedback on the whole study before extending the book. No Study II chapters are agreed.
+**Study I is published on [jphwang.com](https://jphwang.com/explainers/python-sdk/).** This repository now redirects old links. Use `public/explainers/python-sdk/` in the website repository for edits. Read [AGENTS.md](AGENTS.md) and wait for JP's feedback before extending the book. No Study II chapters are agreed.
 
 JP can teach the Weaviate API. The goal is to open an unfamiliar production file, predict what a change will do and decide how to test it. Two earlier editions introduced too many concepts together. One also made the reader learn a second, miniature SDK. Keep the problem-first progression JP liked in *Architecture Patterns with Python*, but work inside the actual client.
 
@@ -40,7 +40,7 @@ Use testing and maintenance throughout. End a study with a real change or regres
   git -C "$sdk" show "$pin:weaviate/connect/executor.py"
   ```
 
-- Edit the chapter HTML directly. Reuse `book.css`, `book.js`, `contents.css` and `art/plates/`. Keep temporary probes in the repository's `.scratch/` and remove them afterwards.
+- Edit the chapter HTML in the website repository, not the redirect pages here. Reuse `book.css`, `book.js`, `contents.css` and `art/plates/`. Keep temporary probes in the repository's `.scratch/` and remove them afterwards.
 - See [Run the examples](index.html#examples). Test the rendered listings, including deliberate errors. For Study I, `httpx.MockTransport` let us check both clients with 200, 404 and 500 without a database. Check links, mobile code wrapping and no-JavaScript reading before handing back the draft.
 
 ## Keep this handoff current
